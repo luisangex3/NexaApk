@@ -1118,7 +1118,7 @@ private fun AnimeDownloadDetailScreen(
                                             onCheckedChange = { checkedNow -> onToggleFile(alternative.id, checkedNow) }
                                         )
                                         Column(Modifier.weight(1f)) {
-                                            Text(alternative.displayName, color = White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(alternative.displayName, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text("${formatBytes(alternative.sizeBytes)} · alternativa", color = AnimeMuted, fontSize = 9.sp)
                                         }
                                         androidx.compose.material3.TextButton(
