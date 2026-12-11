@@ -2068,10 +2068,10 @@ private fun applyDownloadNetworkPolicy(context: Context, request: DownloadManage
 private fun buildAnimeEpisodeFileName(seriesTitle: String, file: AnimeDownloadFile): String {
     val sourceText = "${file.fileName} ${file.itemTitle}".lowercase(java.util.Locale.ROOT)
     val languageTag = when {
-        Regex("""\\b(doblaje|doblada|dub(?:bed)?)\\b.*\\b(español|espanol|castellano|spanish)\\b|\\b(español|espanol|castellano|spanish)\\b.*\\b(doblaje|doblada|dub(?:bed)?)\\b""")
+        Regex("""\b(doblaje|doblada|dub(?:bed)?)\b.*\b(español|espanol|castellano|spanish)\b|\b(español|espanol|castellano|spanish)\b.*\b(doblaje|doblada|dub(?:bed)?)\b""")
             .containsMatchIn(sourceText) -> "[Doblaje Español]"
-        Regex("""\\b(sub(?:titulada|titulos|titled)?|sub español|sub esp)\\b""").containsMatchIn(sourceText) -> "[Sub Español]"
-        Regex("""\\b(latino|latin spanish|audio latino)\\b""").containsMatchIn(sourceText) -> "[Audio Latino]"
+        Regex("""\b(sub(?:titulada|titulos|titled)?|sub español|sub esp)\b""").containsMatchIn(sourceText) -> "[Sub Español]"
+        Regex("""\b(latino|latin spanish|audio latino)\b""").containsMatchIn(sourceText) -> "[Audio Latino]"
         else -> "[Anime]"
     }
     val safeTitle = seriesTitle.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifBlank { "Anime" }
