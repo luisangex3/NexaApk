@@ -1029,7 +1029,16 @@ private fun AnimeDownloadDetailScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("No encontramos archivos directos autorizados.", color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text("El anime puede estar en el catálogo, pero no haber una copia que Nexa pueda descargar directamente. Puedes comprobar su disponibilidad legal en tu región.", color = AnimeMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                            OutlinedButton(onClick = { onOpenUrl(AnimeProviderLinks.justWatch(anime.title)) }) { Text("Dónde verlo legalmente") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onOpenUrl(AnimeProviderLinks.justWatch(anime.title)) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Dónde verlo", fontSize = 11.sp) }
+                                OutlinedButton(
+                                    onClick = { onOpenUrl(AnimeProviderLinks.crunchyroll(anime.title)) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Crunchyroll", fontSize = 11.sp) }
+                            }
                         }
                     }
                 }
@@ -1233,12 +1242,15 @@ private fun AnimeSuggestionShelf(
     onAnimeClick: (AnimeEntry) -> Unit
 ) {
     if (anime.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(subtitle, color = AnimeMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Box(Modifier.width(3.dp).height(30.dp).clip(RoundedCornerShape(4.dp)).background(AnimeBlue))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(subtitle, color = AnimeMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             items(anime.distinctBy { it.id }, key = { "suggestion-${it.id}" }) { item ->
                 AnimeSuggestionCard(item = item, onClick = { onAnimeClick(item) })
             }
@@ -1249,8 +1261,8 @@ private fun AnimeSuggestionShelf(
 @Composable
 private fun AnimeSuggestionCard(item: AnimeEntry, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.width(116.dp).clip(RoundedCornerShape(14.dp))
-            .background(AnimeCard).clickable(onClick = onClick).padding(7.dp),
+        modifier = Modifier.width(130.dp).clip(RoundedCornerShape(16.dp))
+            .background(AnimeCard).clickable(onClick = onClick).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         if (item.imageUrl.isNotBlank()) {
@@ -1258,15 +1270,15 @@ private fun AnimeSuggestionCard(item: AnimeEntry, onClick: () -> Unit) {
                 model = item.imageUrl,
                 contentDescription = "Portada de ${item.title}",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(11.dp))
             )
         } else {
             Box(
-                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF293345)),
+                Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF293345)),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Default.Movie, contentDescription = null, tint = AnimeBlue, modifier = Modifier.size(32.dp)) }
         }
-        Text(item.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+        Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             item.year?.let { Text(it.toString(), color = AnimeMuted, fontSize = 9.sp) }
             item.score?.let {
@@ -1274,7 +1286,7 @@ private fun AnimeSuggestionCard(item: AnimeEntry, onClick: () -> Unit) {
                 Text("${it / 10.0}", color = Color(0xFFFFD38C), fontSize = 9.sp)
             }
         }
-        Text("Ver anime", color = Color(0xFF8EB7FF), fontSize = 9.sp, fontWeight = FontWeight.Medium)
+        Text("Ver episodios  ›", color = Color(0xFF8EB7FF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
