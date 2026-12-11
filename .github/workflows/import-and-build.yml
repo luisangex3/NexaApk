@@ -39,13 +39,17 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
           echo "Nexa source extracted successfully."
 
-      - name: Commit extracted source to main
+      - name: Commit extracted Android source (keep workflow files untouched)
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          # The GitHub App token is intentionally not granted the special
+          # workflows scope. Keep the packaged workflow template local to this
+          # job and do not attempt to push it to .github/workflows.
+          git reset -- .github/workflows/android.yml || true
           if ! git diff --cached --quiet; then
             git commit -m "Import Nexa Android 0.8.1 source"
             git push origin HEAD:main
@@ -71,7 +75,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdk_platforms="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}/platforms"
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          sdk_platforms="${sdk_root}/platforms"
           if [[ -d "${sdk_platforms}/android-37.0" && ! -e "${sdk_platforms}/android-37" ]]; then
             ln -s android-37.0 "${sdk_platforms}/android-37"
           fi
