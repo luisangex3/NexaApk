@@ -64,26 +64,22 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platforms;android-37.0;build-tools;36.0.0'
+          packages: 'platforms;android-37 build-tools;36.0.0'
 
       - name: Set up Gradle 9.5.0
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.5.0'
 
-      - name: Add Android SDK platform alias
+      - name: Verify Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
           sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
-          sdk_platforms="${sdk_root}/platforms"
-          if [[ -d "${sdk_platforms}/android-37.0" && ! -e "${sdk_platforms}/android-37" ]]; then
-            ln -s android-37.0 "${sdk_platforms}/android-37"
-          fi
-          test -d "${sdk_platforms}/android-37"
-
+          test -d "${sdk_root}/platforms/android-37"
+          test -d "${sdk_root}/build-tools/36.0.0"
       - name: Run tests, lint and build APK
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
