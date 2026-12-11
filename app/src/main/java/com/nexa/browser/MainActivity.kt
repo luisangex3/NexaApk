@@ -176,9 +176,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val copiedLink = readClipboardHttpUrl()
-        if (!copiedLink.isNullOrBlank() &&
-            copiedLink != lastClipboardLinkHandled &&
-            copiedLink != externalUrl
+        if (externalUrl.isNullOrBlank() &&
+            !copiedLink.isNullOrBlank() &&
+            copiedLink != lastClipboardLinkHandled
         ) {
             clipboardUrl = copiedLink
         }
