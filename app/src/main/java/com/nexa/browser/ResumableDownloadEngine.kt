@@ -478,6 +478,17 @@ internal class ResumableDownloadWorker(
                 }
             }
             throw cancelled
+        } catch (error: PermanentDownloadException) {
+            val current = ResumableDownloadEngine.get(applicationContext, id) ?: record
+            val failed = current.copy(
+                status = TransferStatus.FAILED,
+                bytesDownloaded = ResumableDownloadEngine.partFile(applicationContext, id).length(),
+                error = error.localizedMessage ?: "El servidor no permite esta descarga directa.",
+                updatedAt = System.currentTimeMillis()
+            )
+            ResumableDownloadEngine.update(applicationContext, id) { failed }
+            ResumableDownloadEngine.notifyFailed(applicationContext, failed)
+            Result.failure()
         } catch (error: IOException) {
             val current = ResumableDownloadEngine.get(applicationContext, id) ?: record
             val waiting = current.copy(
@@ -575,9 +586,13 @@ internal class ResumableDownloadWorker(
                         val total = match?.groupValues?.getOrNull(3)?.toLongOrNull() ?: -1L
                         val responseEtag = response.header("ETag").orEmpty()
                         val responseModified = response.header("Last-Modified").orEmpty()
-                        val validatorsMatch =
-                            (current.etag.isBlank() || responseEtag.isBlank() || current.etag == responseEtag) &&
-                            (current.lastModified.isBlank() || responseModified.isBlank() || current.lastModified == responseModified)
+                        val etagMatches = current.etag.isBlank() || current.etag == responseEtag
+                        val modifiedMatches = current.lastModified.isBlank() || current.lastModified == responseModified
+                        val hasSavedValidator = current.etag.isNotBlank() || current.lastModified.isNotBlank()
+                        val hasMatchingValidator =
+                            (current.etag.isNotBlank() && current.etag == responseEtag) ||
+                            (current.lastModified.isNotBlank() && current.lastModified == responseModified)
+                        val validatorsMatch = etagMatches && modifiedMatches && (!hasSavedValidator || hasMatchingValidator)
                         if (rangeStart != offset || !validatorsMatch) {
                             if (restarts++ == 0) {
                                 part.delete()
