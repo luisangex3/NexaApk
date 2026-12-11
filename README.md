@@ -170,6 +170,7 @@ Límite de fuentes: el catálogo puede mostrar temporadas y episodios aunque no 
 - El archivo final se publica en `Descargas/Nexa` cuando la transferencia llega a EOF y supera la comprobación de tamaño. El archivo parcial no se muestra como un vídeo terminado.
 - Para descargas de episodios, Nexa construye nombres del tipo `[Doblaje Español] Tokyo Revengers - Capítulo 01.mp4` cuando el título o nombre de archivo de origen identifica el idioma. Cuando no hay metadatos de idioma, usa `[Anime]` y no inventa el doblaje.
 - Las descargas antiguas hechas por Android DownloadManager siguen apareciendo en una sección separada para conservar el historial previo.
+- Al entrar o volver a primer plano, Nexa lee el portapapeles en busca de una URL HTTP/HTTPS copiada y ofrece abrirla con un diálogo de confirmación. No navega automáticamente, ignora el diálogo al abrir un enlace compartido por Intent y recuerda los enlaces descartados para no repetir el aviso.
 
 ### Límites de reanudación
 
