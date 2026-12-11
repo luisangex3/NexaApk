@@ -1,8 +1,8 @@
-# Nexa Android — 0.8.1
+# Nexa Android — 0.9.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
-> **Estado:** proyecto fuente preparado para compilar con GitHub Actions. Esta entrega no contiene una APK ya compilada. El workflow construye una APK Debug y la publica como artefacto descargable.
+> **Estado:** proyecto fuente preparado para compilar con GitHub Actions. El workflow de GitHub Actions compila una APK Debug y la publica como artefacto descargable.
 
 ## Funciones incluidas
 
@@ -20,7 +20,9 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 - Captura del evento de descarga de WebView, enlaces directos comunes y fuentes de vídeo/audio que la página exponga directamente.
 - Conserva User-Agent, cookies y Referer de la sesión web cuando están disponibles.
 - Nombres de archivo únicos para evitar sobreescrituras por descargas repetidas.
-- Permite descargas en segundo plano, notificaciones del sistema y varias tareas en cola.
+- Notificaciones del sistema visibles durante la descarga y después de completarse.
+- La lista actualiza el porcentaje y traduce códigos de error/pausa a mensajes entendibles.
+- Permite descargas en segundo plano y varias tareas en cola.
 - Preferencia **Solo Wi-Fi** para nuevas descargas. Permite Wi-Fi incluso cuando la red Wi-Fi está marcada como medida; excluye datos móviles.
 - Ubicación de destino: `Descargas/Nexa`.
 
@@ -99,10 +101,10 @@ La APK Debug se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 | Gradle | 9.5.0 |
 | Kotlin / Compose compiler plugin | 2.5.0 |
 | Compose BOM | 2026.12.00 |
-| compileSdk | 37 |
+| compileSdk | 37.1 |
 | targetSdk | 36 |
 | minSdk | 26 (Android 8.0) |
-| versionCode / versionName | 9 / 0.8.1 |
+| versionCode / versionName | 10 / 0.9.0 |
 
 ## Seguridad de la clave de IA
 
@@ -132,9 +134,25 @@ Nexa no está afiliada ni certificada por AniList, Internet Archive, JustWatch o
 Las llamadas GraphQL se realizan mediante POST a `https://graphql.anilist.co`. AniList documenta las relaciones entre obras, recomendaciones y búsquedas en https://docs.anilist.co/guide/graphql/queries/media y https://docs.anilist.co/reference/object/recommendation.
 
 
-## Nexa 0.8.1 — ajuste de compilación
+## Nexa 0.8.1 — ajuste de compilación (histórico)
 
 - Incrementa `versionCode` a 9 y `versionName` a `0.8.1`.
 - El workflow instala `platforms;android-37.0` y crea un alias `platforms/android-37` para evitar el desajuste de nombre observado en algunos runners Ubuntu 24.04 de GitHub Actions.
 - Mantiene AGP 9.3.1 con Gradle 9.5.0 y Kotlin/Compose 2.5.0. La tabla oficial de Android indica que AGP 9.3 requiere Gradle 9.5.0; la matriz de Kotlin indica que KGP 2.5.0 admite AGP 9.4.1 o inferior y Gradle 8.14–9.8.1.
 - Este ajuste no equivale a una compilación verificada: el build debe completarse en GitHub Actions cuando el repositorio esté disponible.
+
+
+## Nexa 0.9.0 — navegador, temporadas y transferencias
+
+- Nueva portada centrada en Anime, Navegador, IA, Descargas, Historial y Marcadores; se quitaron los accesos de demostración a fútbol, noticias, subida y Drive.
+- Las búsquedas de texto de la portada abren resultados web. El acceso Anime lleva al catálogo especializado.
+- WebView usa caché normal, vista adaptable y un escaneo menos frecuente de recursos multimedia para evitar trabajo de JavaScript repetido.
+- El ajuste Ahorro de datos permite bloquear imágenes de las páginas. Las portadas del catálogo solicitan la variante medium de AniList cuando está disponible.
+- La ficha de anime muestra la cantidad completa de episodios registrada aunque no haya un archivo descargable para cada uno. Solo los capítulos con un archivo directo permitido activan la casilla.
+- La relación de temporadas sigue vínculos de precuela/secuela hasta dos niveles; los chips muestran el título real y no un número de temporada inventado.
+- Los archivos de anime se ordenan por tamaño dentro de cada episodio. Seleccionar todos preselecciona la versión más ligera de cada capítulo y evita incluir varias calidades del mismo episodio por defecto.
+- El historial muestra fecha y hora de visita.
+- El gestor de transferencias actualiza el porcentaje con mayor frecuencia y muestra causas de error/pausa usando DownloadManager.COLUMN_REASON.
+- GitHub Actions se ejecuta al cambiar el código de app/, las pruebas o la configuración Gradle, además de permitir ejecución manual.
+
+Límite de fuentes: el catálogo puede mostrar temporadas y episodios aunque no haya un archivo descargable autorizado. Nexa mantiene la descarga directa de anime en proveedores con licencias abiertas declaradas y no desbloquea DRM, reproductores protegidos ni restricciones de sitios. La búsqueda en JustWatch y Crunchyroll sirve para descubrir disponibilidad de reproducción; sus planes offline permanecen dentro de sus aplicaciones oficiales.
