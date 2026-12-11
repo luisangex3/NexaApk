@@ -1096,9 +1096,14 @@ private fun DownloadsScreen(
             "Fallidas" -> item.status == TransferStatus.FAILED
             else -> true
         }
+        val bySource = when (sourceFilter) {
+            "Página web" -> item.description.startsWith("Desde ") || item.description.startsWith("Anime ·")
+            "Enlace manual" -> item.description.startsWith("Enlace manual")
+            else -> true
+        }
         val bySearch = searchQuery.isBlank() || item.fileName.contains(searchQuery, true) ||
             item.description.contains(searchQuery, true) || item.error.contains(searchQuery, true)
-        byType && byProgress && bySearch
+        byType && byProgress && bySource && bySearch
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF1D1D1F))) {
@@ -1130,7 +1135,7 @@ private fun DownloadsScreen(
         StorageInfo()
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Descargas", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            Text("${filtered.size} archivos", color = Muted, fontSize = 12.sp)
+            Text("${filtered.size + filteredTransfers.size} archivos", color = Muted, fontSize = 12.sp)
         }
         if (filtered.isEmpty() && filteredTransfers.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
