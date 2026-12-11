@@ -1028,6 +1028,7 @@ private fun DownloadsScreen(
 ) {
     val context = LocalContext.current
     var items by remember { mutableStateOf(emptyList<DownloadItem>()) }
+    var transfers by remember { mutableStateOf(emptyList<TransferRecord>()) }
     var typeFilter by remember { mutableStateOf("Todo") }
     var sourceFilter by remember { mutableStateOf("Todas") }
     var placeFilter by remember { mutableStateOf("Descargas") }
@@ -1040,6 +1041,7 @@ private fun DownloadsScreen(
     LaunchedEffect(refreshKey) {
         while (true) {
             items = queryDownloads(downloadManager)
+            transfers = ResumableDownloadEngine.list(context)
             delay(1000)
         }
     }
@@ -1075,6 +1077,30 @@ private fun DownloadsScreen(
         byType && byProgress && bySource && byPlace && bySearch
     }
 
+    val filteredTransfers = transfers.filter { item ->
+        val kind = classifyFile(item.fileName, item.mimeType).kind
+        val byType = when (typeFilter) {
+            "Vídeos" -> kind == FileKind.VIDEO
+            "Audio" -> kind == FileKind.AUDIO
+            "Imágenes" -> kind == FileKind.IMAGE
+            "Documentos" -> kind == FileKind.DOCUMENT
+            "Comprimidos" -> kind == FileKind.ARCHIVE
+            "APK" -> kind == FileKind.APK
+            "Código" -> kind == FileKind.CODE
+            "Otros" -> kind == FileKind.OTHER
+            else -> true
+        }
+        val byProgress = when (progressFilter) {
+            "En curso" -> item.status in setOf(TransferStatus.QUEUED, TransferStatus.DOWNLOADING, TransferStatus.WAITING)
+            "Completadas" -> item.status == TransferStatus.COMPLETED
+            "Fallidas" -> item.status == TransferStatus.FAILED
+            else -> true
+        }
+        val bySearch = searchQuery.isBlank() || item.fileName.contains(searchQuery, true) ||
+            item.description.contains(searchQuery, true) || item.error.contains(searchQuery, true)
+        byType && byProgress && bySearch
+    }
+
     Column(Modifier.fillMaxSize().background(Color(0xFF1D1D1F))) {
         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showSearch) {
@@ -1106,7 +1132,7 @@ private fun DownloadsScreen(
             Text("Descargas", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             Text("${filtered.size} archivos", color = Muted, fontSize = 12.sp)
         }
-        if (filtered.isEmpty()) {
+        if (filtered.isEmpty() && filteredTransfers.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF777A83), modifier = Modifier.size(54.dp))
@@ -1120,17 +1146,47 @@ private fun DownloadsScreen(
                 }
             }
         } else {
-            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
-                items(filtered, key = { it.id }) { item ->
-                    DownloadRow(
-                        item = item,
-                        onOpen = { openDownloadedFile(context, downloadManager, item) },
-                        onDelete = { downloadManager.remove(item.id); onRefresh() }
-                    )
+            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)) {
+                if (filteredTransfers.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Descargas de Nexa",
+                            color = White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(filteredTransfers, key = { "nexa-${it.id}" }) { transfer ->
+                        ResumableTransferRow(
+                            record = transfer,
+                            onPause = { ResumableDownloadEngine.pause(context, transfer.id); onRefresh() },
+                            onResume = { ResumableDownloadEngine.resume(context, transfer.id); onRefresh() },
+                            onDelete = { ResumableDownloadEngine.delete(context, transfer.id); onRefresh() },
+                            onOpen = { openResumableTransfer(context, transfer) }
+                        )
+                    }
+                }
+                if (filtered.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Descargas anteriores",
+                            color = White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(filtered, key = { "system-${it.id}" }) { item ->
+                        DownloadRow(
+                            item = item,
+                            onOpen = { openDownloadedFile(context, downloadManager, item) },
+                            onDelete = { downloadManager.remove(item.id); onRefresh() }
+                        )
+                    }
                 }
             }
         }
-    }
 
     if (showDirectDialog) {
         AlertDialog(
@@ -1155,6 +1211,132 @@ private fun DownloadsScreen(
             },
             dismissButton = { TextButton(onClick = { showDirectDialog = false }) { Text("Cancelar", color = Muted) } }
         )
+    }
+}
+
+@Composable
+private fun ResumableTransferRow(
+    record: TransferRecord,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onDelete: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val classification = classifyFile(record.fileName, record.mimeType)
+    val progress = record.progress
+    val percent = if (record.totalBytes > 0L) "${(progress * 100).toInt()}%" else ""
+    val statusText = when (record.status) {
+        TransferStatus.QUEUED -> "En cola"
+        TransferStatus.DOWNLOADING -> if (percent.isNotBlank()) "Descargando · $percent" else "Descargando"
+        TransferStatus.WAITING -> "Conexión interrumpida · se reintentará"
+        TransferStatus.PAUSED -> "Pausada · progreso conservado"
+        TransferStatus.FAILED -> record.error.ifBlank { "No se pudo completar" }
+        TransferStatus.COMPLETED -> "Descarga completada"
+    }
+    val tile = when (classification.kind) {
+        FileKind.VIDEO -> Color(0xFF253652)
+        FileKind.AUDIO -> Color(0xFF342A4A)
+        FileKind.IMAGE -> Color(0xFF203C37)
+        FileKind.DOCUMENT -> Color(0xFF493725)
+        FileKind.ARCHIVE -> Color(0xFF483D25)
+        FileKind.APK -> Color(0xFF25402D)
+        FileKind.CODE -> Color(0xFF243C43)
+        FileKind.OTHER -> Color(0xFF33363E)
+    }
+    val tint = when (classification.kind) {
+        FileKind.VIDEO -> Color(0xFF91B7FF)
+        FileKind.AUDIO -> Color(0xFFB79AFF)
+        FileKind.IMAGE -> Color(0xFF83D3C0)
+        FileKind.DOCUMENT -> Color(0xFFFFC477)
+        FileKind.ARCHIVE -> Color(0xFFFFD477)
+        FileKind.APK -> Color(0xFF94D49D)
+        FileKind.CODE -> Color(0xFF8BCBD8)
+        FileKind.OTHER -> Color(0xFFD0D3DC)
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Panel)
+            .clickable(enabled = record.status == TransferStatus.COMPLETED, onClick = onOpen)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(tile),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                when (classification.kind) {
+                    FileKind.VIDEO -> Icons.Default.VideoLibrary
+                    FileKind.AUDIO -> Icons.Default.AudioFile
+                    FileKind.IMAGE -> Icons.Default.Image
+                    FileKind.DOCUMENT -> Icons.Default.Description
+                    FileKind.ARCHIVE -> Icons.Default.FolderZip
+                    FileKind.APK -> Icons.Default.Android
+                    FileKind.CODE -> Icons.Default.Code
+                    FileKind.OTHER -> Icons.Default.InsertDriveFile
+                },
+                contentDescription = classification.kind.label,
+                tint = tint,
+                modifier = Modifier.size(25.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(record.fileName, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                statusText,
+                color = when (record.status) {
+                    TransferStatus.FAILED -> Color(0xFFFF9B9B)
+                    TransferStatus.COMPLETED -> Teal
+                    TransferStatus.WAITING -> Color(0xFFFFC477)
+                    else -> Muted
+                },
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "${formatTransferBytes(record.bytesDownloaded)}${if (record.totalBytes > 0L) " / ${formatTransferBytes(record.totalBytes)} · $percent" else ""}",
+                color = Muted,
+                fontSize = 10.sp
+            )
+            if (record.status in setOf(TransferStatus.QUEUED, TransferStatus.DOWNLOADING, TransferStatus.WAITING)) {
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Color(0xFF3A3C44))) {
+                    if (record.totalBytes > 0L) {
+                        Box(Modifier.fillMaxWidth(progress).height(5.dp).clip(CircleShape).background(Blue))
+                    } else {
+                        Box(Modifier.fillMaxWidth(0.18f).height(5.dp).clip(CircleShape).background(Blue))
+                    }
+                }
+            }
+            if (record.description.isNotBlank()) {
+                Text(record.description, color = Color(0xFF858B98), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            when (record.status) {
+                TransferStatus.DOWNLOADING, TransferStatus.QUEUED -> {
+                    IconButton(onClick = onPause) {
+                        Icon(Icons.Default.Pause, contentDescription = "Pausar descarga", tint = White)
+                    }
+                }
+                TransferStatus.PAUSED, TransferStatus.WAITING, TransferStatus.FAILED -> {
+                    IconButton(onClick = onResume) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "Reanudar descarga", tint = Teal)
+                    }
+                }
+                TransferStatus.COMPLETED -> {
+                    IconButton(onClick = onOpen) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = "Abrir archivo", tint = Teal)
+                    }
+                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar descarga", tint = Muted, modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
