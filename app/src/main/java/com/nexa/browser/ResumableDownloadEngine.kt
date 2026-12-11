@@ -683,7 +683,8 @@ internal class ResumableDownloadWorker(
                         var lastUpdate = SystemClock.elapsedRealtime()
                         body.byteStream().use { input ->
                             FileOutputStream(part, append).use { output ->
-                                val buffer = ByteArray(64 * 1024)
+                                try {
+                                    val buffer = ByteArray(64 * 1024)
                                 while (true) {
                                     coroutineContext.ensureActive()
                                     val count = input.read(buffer)
@@ -707,9 +708,11 @@ internal class ResumableDownloadWorker(
                                         ResumableDownloadEngine.publishProgress(applicationContext, progress, pct)
                                         lastUpdate = now
                                     }
+                                    }
+                                } finally {
+                                    output.flush()
+                                    output.fd.sync()
                                 }
-                                output.flush()
-                                output.fd.sync()
                             }
                         }
 
