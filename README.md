@@ -1,0 +1,140 @@
+# Nexa Android — 0.8.1
+
+Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
+
+> **Estado:** proyecto fuente preparado para compilar con GitHub Actions. Esta entrega no contiene una APK ya compilada. El workflow construye una APK Debug y la publica como artefacto descargable.
+
+## Funciones incluidas
+
+### Navegador
+- WebView con JavaScript, DOM Storage y Safe Browsing.
+- Campo de dirección que también permite buscar en Google.
+- Navegación atrás/recargar, marcadores e historial local.
+- Acepta enlaces `http`/`https` abiertos desde otras aplicaciones.
+- Acepta texto compartido desde el menú Compartir de Android; si contiene una URL HTTP/HTTPS, Nexa abre esa página.
+- Activa cookies de terceros para mejorar la compatibilidad de algunos sitios con reproductores embebidos. Las cookies permanecen en el almacenamiento de WebView.
+- Permite páginas HTTP y contenido mixto en modo de compatibilidad para ampliar el acceso a sitios antiguos. Las conexiones HTTP no están cifradas; evita introducir contraseñas o datos privados en páginas que no usen HTTPS.
+
+### Descargas
+- Descargas HTTP/HTTPS administradas por el servicio nativo `DownloadManager` de Android.
+- Captura del evento de descarga de WebView, enlaces directos comunes y fuentes de vídeo/audio que la página exponga directamente.
+- Conserva User-Agent, cookies y Referer de la sesión web cuando están disponibles.
+- Nombres de archivo únicos para evitar sobreescrituras por descargas repetidas.
+- Permite descargas en segundo plano, notificaciones del sistema y varias tareas en cola.
+- Preferencia **Solo Wi-Fi** para nuevas descargas. Permite Wi-Fi incluso cuando la red Wi-Fi está marcada como medida; excluye datos móviles.
+- Ubicación de destino: `Descargas/Nexa`.
+
+### Detección de archivos y multimedia
+- Clasifica extensiones y tipos MIME: vídeo, audio, imágenes, documentos, archivos comprimidos, APK, código y otros.
+- Analiza fuentes HTML5, etiquetas `<source>`, enlaces, recursos cargados y atributos `data-*` habituales.
+- Observa solicitudes de recursos de la WebView sin bloquearlas ni modificarlas.
+- Consulta APIs públicas disponibles de JW Player, Video.js y DPlayer.
+- Cuando hay varias fuentes directas diferenciadas, permite elegir entre ellas. Solo muestra calidad si la página o el reproductor publica metadatos de resolución/calidad.
+- Muestra un botón inferior de descarga cuando encuentra una fuente directa compatible.
+
+### Búsqueda, temporadas y descargas de anime
+- Búsqueda de un catálogo amplio de anime usando AniList GraphQL (hasta 30 resultados por consulta), con títulos alternativos, portada, sinopsis, formato, año, cantidad de episodios, géneros y puntuación cuando están disponibles.
+- Pantalla de detalle por título con episodios registrados en el catálogo y selector de temporadas/precuela-secuela cuando AniList publica esas relaciones.
+- Buscador adicional de archivos de vídeo en Internet Archive.
+- Nexa solo muestra para descarga directa archivos MP4, M4V, WebM, OGV, MOV o MKV cuyo registro incluya una URL reconocida de Creative Commons BY, BY-SA, BY-ND, CC0 o Public Domain Mark.
+- Muestra la ficha original, el nombre del archivo, formato, tamaño y licencia declarada.
+- Cuando el nombre del archivo contiene una marca de episodio reconocible (por ejemplo, `S01E01`, `Episode 01` o `Capitulo 03`), Nexa lo asocia al episodio correspondiente y permite seleccionarlo individualmente o marcar todos los capítulos disponibles. Los archivos sin número aparecen como archivos completos/extra.
+- Requiere que el usuario revise la ficha original y confirme que la licencia permite la descarga antes de habilitar la descarga individual o por lotes.
+- Los archivos encontrados se añaden al gestor nativo de descargas de Android, en `Descargas/Nexa`, con notificación y soporte para la preferencia Solo Wi-Fi.
+- La lista de episodios de AniList es información de catálogo; solo se puede descargar un episodio cuando el proveedor devuelve un archivo concreto que se puede asociar al episodio por el nombre del archivo (por ejemplo, `S01E01` o `Episode 01`). No se inventan enlaces ni episodios descargables.
+- Si no se encuentra un archivo con licencia reconocida, Nexa ofrece consultar JustWatch para ver la disponibilidad legal según el país. Crunchyroll y otros servicios gestionan las descargas sin conexión dentro de sus propias aplicaciones.
+
+**Importante sobre derechos:** Internet Archive indica que no garantiza el estado de copyright ni la exactitud de la información de derechos que aporta quien sube cada elemento. La licencia que Nexa muestra es una declaración del registro, no una verificación legal independiente. El usuario debe abrir la ficha original y revisar los términos antes de descargar o reutilizar el contenido. La búsqueda del catálogo AniList no significa que un título esté disponible para descarga.
+
+### IA
+- Pantalla de preguntas separada del navegador.
+- Configuración local de endpoint compatible con OpenAI Chat Completions, modelo y clave API.
+- La acción **Buscar en la web** abre una búsqueda de Google. La respuesta de IA por sí sola no está fundamentada en resultados web ni presenta citas automáticas.
+- No se incluye ninguna clave API compartida dentro del proyecto.
+
+## Compatibilidad y límites importantes
+
+Nexa no es un descargador universal y no puede garantizar la descarga desde todas las páginas. La descarga funciona cuando el sitio entrega un archivo o una fuente HTTP/HTTPS directa que la sesión del navegador puede utilizar. Algunos sitios usan enlaces temporales, tokens, reproductores en contextos aislados, DRM, manifiestos HLS/DASH o controles de acceso propios.
+
+Esta versión **no** reconstruye ni descarga streams HLS/DASH (`.m3u8` / `.mpd`), segmentos `.ts`/`.m4s`, direcciones `blob:`, ni contenido protegido por DRM. No evita paywalls, inicios de sesión, restricciones de acceso ni controles de derechos. Las calidades no se inventan: se ofrecen únicamente las variantes directas que el reproductor publique.
+
+La app no incluye reproductor multimedia, funciones de subida ni integración con Google Drive en esta versión. Tampoco incluye todavía un sistema real de varias pestañas independientes.
+
+## Compilar en GitHub (recomendado)
+
+El repositorio ya incluye `.github/workflows/android.yml`.
+
+1. Descarga y descomprime este ZIP.
+2. Crea un repositorio nuevo en GitHub.
+3. Sube **todo el contenido de la carpeta `NexaAndroid`** a la raíz del repositorio. La carpeta `.github/workflows` debe quedar en esa raíz; no dejes el proyecto dentro de una segunda carpeta `NexaAndroid/NexaAndroid`.
+4. Abre la pestaña **Actions** del repositorio. Si GitHub pregunta, habilita GitHub Actions para el repositorio.
+5. Selecciona **Build Android APK** y pulsa **Run workflow**. También se ejecuta al hacer `push` a `main` o `master` y en pull requests.
+6. Cuando termine el workflow, abre la ejecución y descarga el artefacto **`nexa-debug-apk`**. Dentro está `app-debug.apk`.
+
+El workflow instala JDK 21, Android SDK Platform 37 y Gradle 9.5.0; ejecuta lint, pruebas unitarias y `assembleDebug`. Se añadieron pruebas para el filtrado de licencias, detección de números de episodio y ordenación de recomendaciones por géneros compartidos/puntuación. Las versiones están fijadas para que la compilación no dependa de una versión aleatoria del entorno.
+
+## Compilar localmente
+
+Requisitos: JDK 21 y Android SDK Platform 37.
+
+```bash
+./gradlew --version
+./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+```
+
+En Windows:
+
+```bat
+gradlew.bat --version
+gradlew.bat --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+```
+
+La APK Debug se genera en `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Versiones del proyecto
+
+| Componente | Versión |
+|---|---:|
+| Android Gradle Plugin | 9.3.1 |
+| Gradle | 9.5.0 |
+| Kotlin / Compose compiler plugin | 2.5.0 |
+| Compose BOM | 2026.12.00 |
+| compileSdk | 37 |
+| targetSdk | 36 |
+| minSdk | 26 (Android 8.0) |
+| versionCode / versionName | 9 / 0.8.1 |
+
+## Seguridad de la clave de IA
+
+La clave se guarda localmente en las preferencias privadas de la app. Eso es adecuado para una prueba personal, pero cada persona que controle su propio teléfono puede extraerla. Para distribuir Nexa a muchos usuarios, configura un backend y conserva la clave del proveedor únicamente en el servidor; no publiques una clave maestra en la APK ni en el repositorio.
+
+
+## Fuentes de la búsqueda y descargas de anime
+
+- **AniList** — API GraphQL para buscar títulos, formatos, años y cantidades de episodios: https://docs.anilist.co/guide/graphql/queries/media y https://docs.anilist.co/guide/graphql/.
+- **Internet Archive** — Advanced Search y Metadata API para localizar elementos y consultar los metadatos/archivos: https://archive.org/advancedsearch.php y https://archive.org/metadata/. Nexa solo acepta licencias CC reconocidas en el campo `licenseurl`, pero la declaración pertenece al uploader y debe verificarse en la ficha: https://archive.org/details/IDENTIFIER.
+- **JustWatch** — guía de disponibilidad por región: https://www.justwatch.com/.
+- **Crunchyroll** — búsqueda oficial: https://www.crunchyroll.com/search. Las descargas offline de sus títulos permanecen dentro de su propia aplicación y dependen de los términos del servicio.
+
+Nexa no está afiliada ni certificada por AniList, Internet Archive, JustWatch o Crunchyroll. Nexa no aloja episodios ni garantiza que la mayoría de anime comercial tenga una descarga directa autorizada. Para ofrecer descargas directas de catálogos comerciales hará falta integrar proveedores que concedan una licencia o API de distribución.
+
+
+## Nexa 0.8.0 — Recomendaciones y descubrimiento de anime
+
+- La pantalla Anime carga una sección **En tendencia** desde AniList al abrirse.
+- Añade una segunda estantería de **Populares**, independiente de la lista de tendencias y sin duplicados.
+- La ficha de cada anime muestra **Animes relacionados** usando las recomendaciones comunitarias de AniList.
+- Si AniList no devuelve recomendaciones para un título, Nexa ofrece una alternativa basada en géneros compartidos y puntuación del catálogo.
+- Tras una búsqueda se muestra una fila adicional de títulos para seguir explorando, excluyendo duplicados visibles.
+- Las tarjetas de sugerencias abren directamente la ficha de Nexa para consultar temporadas, episodios y fuentes de descarga disponibles.
+- Los datos de recomendaciones y tendencias son públicos y no requieren iniciar sesión. No son recomendaciones personalizadas por historial del usuario.
+
+Las llamadas GraphQL se realizan mediante POST a `https://graphql.anilist.co`. AniList documenta las relaciones entre obras, recomendaciones y búsquedas en https://docs.anilist.co/guide/graphql/queries/media y https://docs.anilist.co/reference/object/recommendation.
+
+
+## Nexa 0.8.1 — ajuste de compilación
+
+- Incrementa `versionCode` a 9 y `versionName` a `0.8.1`.
+- El workflow instala `platforms;android-37.0` y crea un alias `platforms/android-37` para evitar el desajuste de nombre observado en algunos runners Ubuntu 24.04 de GitHub Actions.
+- Mantiene AGP 9.3.1 con Gradle 9.5.0 y Kotlin/Compose 2.5.0. La tabla oficial de Android indica que AGP 9.3 requiere Gradle 9.5.0; la matriz de Kotlin indica que KGP 2.5.0 admite AGP 9.4.1 o inferior y Gradle 8.14–9.8.1.
+- Este ajuste no equivale a una compilación verificada: el build debe completarse en GitHub Actions cuando el repositorio esté disponible.

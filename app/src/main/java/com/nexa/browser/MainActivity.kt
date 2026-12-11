@@ -1,0 +1,1955 @@
+package com.nexa.browser
+
+import android.Manifest
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.StatFs
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image as ComposeImage
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.DecimalFormat
+
+private val Black = Color(0xFF050505)
+private val Panel = Color(0xFF202126)
+private val Panel2 = Color(0xFF292B32)
+private val Muted = Color(0xFFA3A5AD)
+private val Blue = Color(0xFF1976F3)
+private val Teal = Color(0xFF4FC3B2)
+private val White = Color(0xFFF4F4F6)
+
+class MainActivity : ComponentActivity() {
+    private lateinit var downloadManager: DownloadManager
+    private var externalUrl by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        downloadManager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        externalUrl = extractHttpUrl(intent)
+
+        setContent {
+            val permissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { }
+            NexaApp(
+                downloadManager = downloadManager,
+                initialUrl = externalUrl,
+                requestNotificationPermission = {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        externalUrl = extractHttpUrl(intent)
+    }
+
+    private fun extractHttpUrl(intent: Intent?): String? {
+        if (intent == null) return null
+        val direct = intent.dataString?.trim()
+        if (!direct.isNullOrBlank() && (direct.startsWith("https://", true) || direct.startsWith("http://", true))) {
+            return direct
+        }
+        val sharedText = when (intent.action) {
+            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            else -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        }.orEmpty()
+        val match = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE).find(sharedText)?.value
+        return match?.trimEnd('.', ',', ';', ')', ']', '}', '!', '?')
+    }
+
+}
+
+private enum class AppScreen { HOME, BROWSER, DOWNLOADS, AI, ANIME, BOOKMARKS, PROFILE, WINDOWS }
+
+@Composable
+private fun NexaApp(
+    downloadManager: DownloadManager,
+    initialUrl: String?,
+    requestNotificationPermission: () -> Unit
+) {
+    val context = LocalContext.current
+    var screen by remember { mutableStateOf(if (initialUrl.isNullOrBlank()) AppScreen.HOME else AppScreen.BROWSER) }
+    var address by remember { mutableStateOf(initialUrl ?: "https://www.google.com") }
+    var homeQuery by remember { mutableStateOf("") }
+    var aiPrompt by remember { mutableStateOf("") }
+    var downloadMessage by remember { mutableStateOf("") }
+    var showMessage by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var mediaCandidates by remember { mutableStateOf(emptyList<MediaCandidate>()) }
+
+    val webView = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.safeBrowsingEnabled = true
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            var lastScanProgressBucket = -1
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    val bucket = newProgress / 10
+                    if (newProgress >= 65 && view != null && bucket != lastScanProgressBucket) {
+                        lastScanProgressBucket = bucket
+                        scanPageMedia(view) { detected ->
+                            mediaCandidates = mergeMediaCandidates(mediaCandidates, detected)
+                        }
+                    }
+                }
+            }
+            val browserView = this
+            fun publishDirectMedia(rawUrl: String?) {
+                val candidate = mediaCandidateFromDirectUrl(rawUrl ?: return) ?: return
+                // shouldInterceptRequest runs off the UI thread. Compose state is updated
+                // only after posting the result back to the WebView's UI thread.
+                browserView.post {
+                    mediaCandidates = mergeMediaCandidates(mediaCandidates, listOf(candidate))
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    if (!url.isNullOrBlank()) address = url
+                    mediaCandidates = emptyList()
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (!url.isNullOrBlank()) {
+                        BrowserLinkStore.recordVisit(context, url, view?.title.orEmpty())
+                        address = url
+                    }
+                    scanPageMedia(view) { detected -> mediaCandidates = mergeMediaCandidates(mediaCandidates, detected) }
+                }
+
+                override fun onLoadResource(view: WebView?, url: String?) {
+                    publishDirectMedia(url)
+                }
+
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
+                    publishDirectMedia(request?.url?.toString())
+                    // Observe the request without modifying, blocking, or replacing it.
+                    return null
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val target = request?.url?.toString() ?: return false
+                    if (request.isForMainFrame && isLikelyDownloadUrl(target)) {
+                        requestNotificationPermission()
+                        try {
+                            val cookie = CookieManager.getInstance().getCookie(target)
+                            val fileName = enqueueWebDownload(
+                                context = context,
+                                manager = downloadManager,
+                                url = target,
+                                userAgent = view?.settings?.userAgentString,
+                                contentDisposition = null,
+                                mimeType = null,
+                                cookie = cookie,
+                                referer = view?.url
+                            )
+                            downloadMessage = "Descarga añadida: $fileName"
+                            showMessage = true
+                            refreshKey++
+                        } catch (e: Exception) {
+                            downloadMessage = "No se pudo iniciar la descarga: ${e.localizedMessage ?: "error"}"
+                            showMessage = true
+                        }
+                        return true
+                    }
+                    return false
+                }
+            }
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                requestNotificationPermission()
+                val cookie = CookieManager.getInstance().getCookie(url)
+                try {
+                    val fileName = enqueueWebDownload(
+                        context = context,
+                        manager = downloadManager,
+                        url = url,
+                        userAgent = userAgent ?: browserView.settings.userAgentString,
+                        contentDisposition = contentDisposition,
+                        mimeType = mimeType,
+                        cookie = cookie,
+                        referer = browserView.url
+                    )
+                    downloadMessage = "Descarga añadida: $fileName"
+                    showMessage = true
+                    refreshKey++
+                } catch (e: Exception) {
+                    downloadMessage = "No se pudo iniciar la descarga: ${e.localizedMessage ?: "error"}"
+                    showMessage = true
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(initialUrl) {
+        val sharedUrl = initialUrl?.trim()?.takeIf {
+            it.startsWith("https://", true) || it.startsWith("http://", true)
+        }
+        if (!sharedUrl.isNullOrBlank()) {
+            address = sharedUrl
+            screen = AppScreen.BROWSER
+            webView.loadUrl(sharedUrl)
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose { webView.destroy() }
+    }
+
+    BackHandler(enabled = screen != AppScreen.HOME) {
+        when (screen) {
+            AppScreen.BROWSER -> if (webView.canGoBack()) webView.goBack() else screen = AppScreen.HOME
+            else -> screen = AppScreen.HOME
+        }
+    }
+
+    MaterialTheme {
+        Scaffold(
+            containerColor = Black,
+            bottomBar = {
+                if (screen != AppScreen.PROFILE) {
+                    NexaBottomBar(screen = screen, onNavigate = { screen = it })
+                }
+            }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (screen) {
+                    AppScreen.HOME -> HomeScreen(
+                        query = homeQuery,
+                        onQueryChange = { homeQuery = it },
+                        onSearch = {
+                            val typed = homeQuery.trim()
+                            if (typed.isNotEmpty()) {
+                                if (looksLikeUrl(typed)) {
+                                    address = normalizeUrl(typed)
+                                    webView.loadUrl(address)
+                                    screen = AppScreen.BROWSER
+                                } else {
+                                    aiPrompt = typed
+                                    screen = AppScreen.AI
+                                }
+                            }
+                        },
+                        onShortcutSearch = { query ->
+                            val target = "https://www.google.com/search?q=${Uri.encode(query)}"
+                            address = target
+                            webView.loadUrl(target)
+                            screen = AppScreen.BROWSER
+                        },
+                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
+                        onOpenAI = { screen = AppScreen.AI },
+                        onOpenAnime = { screen = AppScreen.ANIME },
+                        onOpenHistory = { screen = AppScreen.WINDOWS }
+                    )
+                    AppScreen.BROWSER -> BrowserScreen(
+                        webView = webView,
+                        address = address,
+                        onAddressChange = { address = it },
+                        onLoad = { entered ->
+                            val target = if (looksLikeUrl(entered)) normalizeUrl(entered) else
+                                "https://www.google.com/search?q=${Uri.encode(entered)}"
+                            address = target
+                            webView.loadUrl(target)
+                        },
+                        onHome = { screen = AppScreen.HOME },
+                        mediaCandidates = mediaCandidates,
+                        onMediaDetected = { mediaCandidates = mergeMediaCandidates(mediaCandidates, it) },
+                        onBookmark = { url, title ->
+                            BrowserLinkStore.addBookmark(context, url, title)
+                            downloadMessage = "Página guardada en marcadores."
+                            showMessage = true
+                        },
+                        onDownloadMedia = { candidate ->
+                            requestNotificationPermission()
+                            try {
+                                val cookie = CookieManager.getInstance().getCookie(candidate.url)
+                                val fileName = enqueueWebDownload(
+                                    context = context,
+                                    manager = downloadManager,
+                                    url = candidate.url,
+                                    userAgent = webView.settings.userAgentString,
+                                    contentDisposition = null,
+                                    mimeType = candidate.mimeType,
+                                    cookie = cookie,
+                                    referer = webView.url
+                                )
+                                downloadMessage = "Descarga añadida: $fileName"
+                                showMessage = true
+                                refreshKey++
+                            } catch (e: Exception) {
+                                downloadMessage = "No se pudo iniciar: ${e.localizedMessage ?: "error"}"
+                                showMessage = true
+                            }
+                        }
+                    )
+                    AppScreen.DOWNLOADS -> DownloadsScreen(
+                        downloadManager = downloadManager,
+                        refreshKey = refreshKey,
+                        onRefresh = { refreshKey++ },
+                        onAddDirectDownload = { url ->
+                            requestNotificationPermission()
+                            enqueueDirectDownload(context, downloadManager, url) { message ->
+                                downloadMessage = message
+                                showMessage = true
+                                refreshKey++
+                            }
+                        }
+                    )
+                    AppScreen.ANIME -> AnimeSearchScreen(
+                        onBack = { screen = AppScreen.HOME },
+                        onOpenUrl = { target ->
+                            address = target
+                            webView.loadUrl(target)
+                            screen = AppScreen.BROWSER
+                        },
+                        onDownloadFile = { file ->
+                            requestNotificationPermission()
+                            try {
+                                val disposition = "attachment; filename=\"${file.displayName.replace("\"", "")}\""
+                                val savedName = enqueueWebDownload(
+                                    context = context,
+                                    manager = downloadManager,
+                                    url = file.downloadUrl,
+                                    userAgent = null,
+                                    contentDisposition = disposition,
+                                    mimeType = file.mimeType,
+                                    cookie = null,
+                                    referer = file.itemPageUrl
+                                )
+                                downloadMessage = "Descarga añadida: $savedName"
+                                showMessage = true
+                                refreshKey++
+                            } catch (e: Exception) {
+                                downloadMessage = "No se pudo iniciar: ${e.localizedMessage ?: "error"}"
+                                showMessage = true
+                            }
+                        }
+                    )
+                    AppScreen.AI -> AiScreen(
+                        initialPrompt = aiPrompt,
+                        onOpenWebSearch = { query ->
+                            val target = "https://www.google.com/search?q=${Uri.encode(query)}"
+                            address = target
+                            webView.loadUrl(target)
+                            screen = AppScreen.BROWSER
+                        },
+                        onOpenProfile = { screen = AppScreen.PROFILE }
+                    )
+                    AppScreen.BOOKMARKS -> SavedLinksScreen(
+                        title = "Marcadores",
+                        isHistory = false,
+                        onOpen = { url -> address = url; webView.loadUrl(url); screen = AppScreen.BROWSER }
+                    )
+                    AppScreen.PROFILE -> ProfileScreen(onBack = { screen = AppScreen.HOME })
+                    AppScreen.WINDOWS -> SavedLinksScreen(
+                        title = "Historial",
+                        isHistory = true,
+                        onOpen = { url -> address = url; webView.loadUrl(url); screen = AppScreen.BROWSER }
+                    )
+                }
+
+                AnimatedVisibility(visible = showMessage, modifier = Modifier.align(Alignment.BottomCenter)) {
+                    Surface(
+                        color = Panel2,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(downloadMessage, color = White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showMessage = false }) { Text("OK", color = Blue) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedLinksScreen(
+    title: String,
+    isHistory: Boolean,
+    onOpen: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var entries by remember(isHistory) {
+        mutableStateOf(if (isHistory) BrowserLinkStore.history(context) else BrowserLinkStore.bookmarks(context))
+    }
+    var query by remember { mutableStateOf("") }
+    val filtered = entries.filter { entry ->
+        query.isBlank() || entry.title.contains(query, true) || entry.url.contains(query, true)
+    }
+
+    Column(Modifier.fillMaxSize().background(Black)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                if (isHistory) Icons.Default.History else Icons.Default.BookmarkBorder,
+                contentDescription = null,
+                tint = Blue,
+                modifier = Modifier.size(27.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(title, color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (isHistory && entries.isNotEmpty()) {
+                TextButton(onClick = {
+                    BrowserLinkStore.clearHistory(context)
+                    entries = emptyList()
+                }) { Text("Borrar", color = Color(0xFFFF9B9B)) }
+            }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            singleLine = true,
+            placeholder = { Text("Buscar páginas…", color = Muted) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Muted) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = White,
+                unfocusedTextColor = White,
+                focusedContainerColor = Panel,
+                unfocusedContainerColor = Panel,
+                focusedBorderColor = Blue,
+                unfocusedBorderColor = Panel2
+            )
+        )
+        if (filtered.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
+                    Icon(
+                        if (isHistory) Icons.Default.History else Icons.Default.BookmarkBorder,
+                        contentDescription = null,
+                        tint = Muted,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (query.isBlank()) "Todavía no hay páginas" else "No hay resultados", color = White, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (isHistory) "Las páginas que visites aparecerán aquí." else "Guarda páginas desde el navegador con el icono de marcador.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        } else {
+            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 20.dp)) {
+                items(filtered, key = { it.url }) { entry ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen(entry.url) }.padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(Panel2),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Cloud, contentDescription = null, tint = Color(0xFF9BBFFF))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(entry.title.ifBlank { entry.url }, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.url, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = {
+                            if (isHistory) BrowserLinkStore.removeHistory(context, entry.url)
+                            else BrowserLinkStore.removeBookmark(context, entry.url)
+                            entries = entries.filterNot { it.url == entry.url }
+                        }) {
+                            Icon(Icons.Default.Close, contentDescription = "Quitar", tint = Muted)
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().padding(start = 74.dp).height(1.dp).background(Color(0xFF292B32)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NexaBottomBar(screen: AppScreen, onNavigate: (AppScreen) -> Unit) {
+    val selected = screen
+    Surface(
+        color = Color(0xFF24262D),
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 18.dp, bottom = 12.dp, top = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 5.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomItem(Icons.Default.History, "Historial", selected == AppScreen.WINDOWS) { onNavigate(AppScreen.WINDOWS) }
+            BottomItem(Icons.Default.Star, "Marcadores", selected == AppScreen.BOOKMARKS) { onNavigate(AppScreen.BOOKMARKS) }
+            BottomItem(Icons.Default.AutoAwesome, "Chat con IA", selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
+            BottomItem(Icons.Default.Download, "Descargar", selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
+            BottomItem(Icons.Default.Person, "Mi perfil", selected == AppScreen.PROFILE) { onNavigate(AppScreen.PROFILE) }
+        }
+    }
+}
+
+@Composable
+private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 5.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = if (active) White else Color(0xFFD6D7DC), modifier = Modifier.size(23.dp))
+        Text(label, color = if (active) White else Color(0xFFD0D1D6), fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onShortcutSearch: (String) -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenAI: () -> Unit,
+    onOpenAnime: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(66.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Box(
+                modifier = Modifier.size(43.dp).clip(RoundedCornerShape(15.dp)).background(Blue),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = White, modifier = Modifier.size(25.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text("Nexa", color = White, fontSize = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.4).sp)
+            Text("✦", color = Teal, fontSize = 22.sp, modifier = Modifier.padding(start = 3.dp, bottom = 22.dp))
+        }
+        Surface(color = Color(0xFF153D79), shape = RoundedCornerShape(30.dp), modifier = Modifier.padding(top = 4.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFFBBD4FF), modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Buscar con inteligencia", color = White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(37.dp))
+        SearchBar(
+            value = query,
+            onValueChange = onQueryChange,
+            hint = "Busca o introduce una URL",
+            onSearch = onSearch,
+            trailing = { Icon(Icons.Default.Search, contentDescription = "Buscar", tint = White, modifier = Modifier.size(24.dp)) }
+        )
+        Spacer(Modifier.height(27.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Shortcut(Icons.Default.Newspaper, "Noticias", Color(0xFF8FCBC1), Modifier.weight(1f)) { onShortcutSearch("noticias de hoy") }
+            Shortcut(Icons.Default.VideoLibrary, "Anime", Color(0xFF8EB7FF), Modifier.weight(1f)) { onOpenAnime() }
+            Shortcut(Icons.Default.SportsSoccer, "Fútbol", Color(0xFFEAECEF), Modifier.weight(1f)) { onShortcutSearch("noticias y resultados de fútbol") }
+            Shortcut(Icons.Default.AutoAwesome, "IA", Color(0xFFB49AFF), Modifier.weight(1f)) { onOpenAI() }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Shortcut(Icons.Default.History, "Historial", Muted, Modifier.weight(1f)) { onOpenHistory() }
+            Shortcut(Icons.Default.Security, "Privacidad", Muted, Modifier.weight(1f)) { onShortcutSearch("privacidad y seguridad en Internet") }
+            Shortcut(Icons.Default.Folder, "Archivos", Muted, Modifier.weight(1f)) { onOpenDownloads() }
+            Shortcut(Icons.Default.Apps, "Herramientas", Muted, Modifier.weight(1f)) { onOpenDownloads() }
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(
+            color = Color(0xFF151922),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF233B60)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Download, tint = Color(0xFF8FB7FF), contentDescription = null, modifier = Modifier.size(23.dp))
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Gestor de descargas", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("MP4, MP3, PDF, ZIP y muchos más", color = Muted, fontSize = 10.sp)
+                }
+                TextButton(onClick = onOpenDownloads) { Text("Abrir", color = Color(0xFF8FB7FF), fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Shortcut(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(15.dp)).background(Color(0xFF15171D)).clickable(onClick = onClick).padding(horizontal = 3.dp, vertical = 11.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(35.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(21.dp))
+        }
+        Text(label, color = Color(0xFFE1E1E5), fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun SearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    onSearch: () -> Unit,
+    trailing: @Composable () -> Unit
+) {
+    Surface(color = Color(0xFF222630), shape = RoundedCornerShape(40.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, contentDescription = null, tint = Muted, modifier = Modifier.size(27.dp))
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = { Text(hint, color = Muted, maxLines = 1) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = White,
+                    unfocusedTextColor = White,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    cursorColor = Blue
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() })
+            )
+            IconButton(onClick = onSearch) { trailing() }
+        }
+    }
+}
+
+@Composable
+private fun BrowserScreen(
+    webView: WebView,
+    address: String,
+    onAddressChange: (String) -> Unit,
+    onLoad: (String) -> Unit,
+    onHome: () -> Unit,
+    mediaCandidates: List<MediaCandidate>,
+    onMediaDetected: (List<MediaCandidate>) -> Unit,
+    onBookmark: (String, String) -> Unit,
+    onDownloadMedia: (MediaCandidate) -> Unit
+) {
+    var typed by remember(address) { mutableStateOf(address) }
+    var selectedUrl by remember { mutableStateOf("") }
+    LaunchedEffect(webView) {
+        // Some pages attach their video source after the initial document load.
+        // Re-scan while the browser is visible, without intercepting protected streams.
+        while (true) {
+            delay(2200)
+            scanPageMedia(webView) { detected -> onMediaDetected(detected) }
+        }
+    }
+    LaunchedEffect(mediaCandidates) {
+        if (mediaCandidates.none { it.url == selectedUrl }) {
+            selectedUrl = mediaCandidates.firstOrNull()?.url.orEmpty()
+        }
+    }
+    val selectedCandidate = mediaCandidates.firstOrNull { it.url == selectedUrl }
+        ?: mediaCandidates.firstOrNull()
+
+    Column(Modifier.fillMaxSize().background(Black)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (webView.canGoBack()) webView.goBack() else onHome() }) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Atrás", tint = White)
+            }
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it; onAddressChange(it) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { Text("Buscar o introducir URL", color = Muted) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = White, unfocusedTextColor = White,
+                    focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                    focusedBorderColor = Blue, unfocusedBorderColor = Panel2
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { onLoad(typed) })
+            )
+            IconButton(onClick = { onLoad(typed) }) { Icon(Icons.Default.Refresh, contentDescription = "Ir", tint = White) }
+            IconButton(onClick = {
+                val currentUrl = webView.url.orEmpty()
+                if (currentUrl.startsWith("http://", true) || currentUrl.startsWith("https://", true)) {
+                    onBookmark(currentUrl, webView.title.orEmpty())
+                }
+            }) { Icon(Icons.Default.BookmarkBorder, contentDescription = "Guardar marcador", tint = White) }
+        }
+        AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
+
+        if (mediaCandidates.isNotEmpty()) {
+            Surface(
+                color = Color(0xFF171B25),
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MediaThumbnail(url = selectedCandidate?.thumbnailUrl, audio = selectedCandidate?.mediaType == "Audio")
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                selectedCandidate?.displayName?.ifBlank { null }
+                                    ?: if (selectedCandidate?.mediaType == "Audio") "Audio descargable detectado" else "Vídeo descargable detectado",
+                                color = White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                listOf(
+                                    selectedCandidate?.extension?.uppercase().orEmpty(),
+                                    selectedCandidate?.source.orEmpty(),
+                                    if (mediaCandidates.size > 1) "${mediaCandidates.size} fuentes" else "Fuente directa"
+                                ).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = Muted,
+                                fontSize = 10.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Teal, modifier = Modifier.size(19.dp))
+                    }
+                    if (mediaCandidates.size > 1) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            items(mediaCandidates, key = { it.url }) { candidate ->
+                                FilterChip(
+                                    selected = selectedCandidate?.url == candidate.url,
+                                    onClick = { selectedUrl = candidate.url },
+                                    label = {
+                                        Text(
+                                            listOf(
+                                                candidate.quality.takeUnless { it == "Original" } ?: "Fuente ${mediaCandidates.indexOf(candidate) + 1}",
+                                                candidate.extension.uppercase()
+                                            ).filter { it.isNotBlank() }.joinToString(" · "),
+                                            fontSize = 11.sp
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.HighQuality, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                        containerColor = Panel,
+                                        labelColor = White,
+                                        selectedContainerColor = Color(0xFF244A83),
+                                        selectedLabelColor = White
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = { selectedCandidate?.let(onDownloadMedia) },
+                        enabled = selectedCandidate != null,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Descargar ${selectedCandidate?.mediaType?.lowercase() ?: "archivo"}")
+                    }
+                    Text(
+                        "Se muestran fuentes directas detectadas en el reproductor o en las solicitudes de la página. No se descargan contenidos DRM ni se omiten controles de acceso.",
+                        color = Color(0xFF9299A8),
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
+                    )
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Download, contentDescription = null, tint = Blue, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Nexa está buscando archivos multimedia directos. El botón aparecerá cuando la página exponga una fuente descargable.", color = Muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+private data class MediaCandidate(
+    val url: String,
+    val mimeType: String,
+    val quality: String,
+    val mediaType: String = "Vídeo",
+    val extension: String = "mp4",
+    val source: String = "Página web",
+    val displayName: String = "Vídeo detectado",
+    val thumbnailUrl: String = ""
+)
+
+@Composable
+private fun MediaThumbnail(url: String?, audio: Boolean) {
+    var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(url) {
+        bitmap = if (!url.isNullOrBlank() && url.startsWith("https://", true)) {
+            withContext(Dispatchers.IO) {
+                var connection: HttpURLConnection? = null
+                try {
+                    val activeConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5000
+                        readTimeout = 7000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Nexa Android Browser")
+                        CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
+                            setRequestProperty("Cookie", it)
+                        }
+                    }
+                    connection = activeConnection
+                    activeConnection.inputStream.use { stream ->
+                        val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+                        BitmapFactory.decodeStream(stream, null, options)
+                    }
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+        } else null
+    }
+    Box(
+        Modifier.size(width = 58.dp, height = 44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF263B60)),
+        contentAlignment = Alignment.Center
+    ) {
+        val image = bitmap
+        if (image != null) {
+            ComposeImage(
+                bitmap = image.asImageBitmap(),
+                contentDescription = if (audio) "Portada del audio" else "Vista previa del vídeo",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Icon(
+                if (audio) Icons.Default.AudioFile else Icons.Default.VideoLibrary,
+                contentDescription = null,
+                tint = Color(0xFF8EB7FF),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+private data class DownloadItem(
+    val id: Long,
+    val title: String,
+    val description: String,
+    val mimeType: String,
+    val status: Int,
+    val bytes: Long,
+    val total: Long,
+    val localUri: String?
+)
+
+@Composable
+private fun DownloadsScreen(
+    downloadManager: DownloadManager,
+    refreshKey: Int,
+    onRefresh: () -> Unit,
+    onAddDirectDownload: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var items by remember { mutableStateOf(emptyList<DownloadItem>()) }
+    var tab by remember { mutableStateOf("Descargar") }
+    var typeFilter by remember { mutableStateOf("Todo") }
+    var sourceFilter by remember { mutableStateOf("Todas") }
+    var placeFilter by remember { mutableStateOf("Descargas") }
+    var progressFilter by remember { mutableStateOf("Todo") }
+    var showDirectDialog by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var directUrl by remember { mutableStateOf("") }
+
+    LaunchedEffect(refreshKey) {
+        while (true) {
+            items = queryDownloads(downloadManager)
+            delay(1800)
+        }
+    }
+
+    val filtered = items.filter { item ->
+        val kind = classifyFile(item.title, item.mimeType).kind
+        val byType = when (typeFilter) {
+            "Vídeos" -> kind == FileKind.VIDEO
+            "Audio" -> kind == FileKind.AUDIO
+            "Imágenes" -> kind == FileKind.IMAGE
+            "Documentos" -> kind == FileKind.DOCUMENT
+            "Comprimidos" -> kind == FileKind.ARCHIVE
+            "APK" -> kind == FileKind.APK
+            "Código" -> kind == FileKind.CODE
+            "Otros" -> kind == FileKind.OTHER
+            else -> true
+        }
+        val byProgress = when (progressFilter) {
+            "En curso" -> item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING
+            "Completadas" -> item.status == DownloadManager.STATUS_SUCCESSFUL
+            "Fallidas" -> item.status == DownloadManager.STATUS_FAILED
+            else -> true
+        }
+        val bySource = when (sourceFilter) {
+            "Página web" -> item.description.startsWith("Desde ")
+            "Enlace manual" -> item.description.startsWith("Enlace manual")
+            else -> true
+        }
+        // Nexa sends every item managed by this app to Downloads/Nexa.
+        // DownloadManager may expose only a content:// URI, not the physical folder path.
+        val byPlace = placeFilter == "Descargas" || placeFilter == "Descargas/Nexa"
+        val bySearch = searchQuery.isBlank() || item.title.contains(searchQuery, true) || item.description.contains(searchQuery, true)
+        byType && byProgress && bySource && byPlace && bySearch
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF1D1D1F))) {
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showSearch) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = { Text("Buscar archivo…", color = Muted) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedContainerColor = Panel, unfocusedContainerColor = Panel, focusedBorderColor = Blue, unfocusedBorderColor = Panel2)
+                )
+                IconButton(onClick = { showSearch = false; searchQuery = "" }) { Icon(Icons.Default.Close, contentDescription = "Cerrar búsqueda", tint = White) }
+            } else {
+                Text("Transferencias", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showSearch = true }) { Icon(Icons.Default.Search, contentDescription = "Buscar archivos", tint = White, modifier = Modifier.size(26.dp)) }
+                IconButton(onClick = { showDirectDialog = true }) { Icon(Icons.Default.Download, contentDescription = "Descargar enlace", tint = White) }
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = White) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            listOf("Descargar", "Subir", "Guardado en Drive").forEach { item ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { tab = item }) {
+                    Text(item, color = if (tab == item) White else Muted, fontWeight = if (tab == item) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp)
+                    Spacer(Modifier.height(7.dp))
+                    if (tab == item) Box(Modifier.width(30.dp).height(3.dp).clip(CircleShape).background(White))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(Color(0xFF292A2D)))
+        if (tab != "Descargar") {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
+                    Icon(if (tab == "Subir") Icons.Default.Upload else Icons.Default.Cloud, contentDescription = null, tint = Muted, modifier = Modifier.size(45.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (tab == "Subir") "Subidas próximamente" else "Drive próximamente", color = White, fontWeight = FontWeight.SemiBold)
+                    Text("Primero estamos priorizando las descargas locales.", color = Muted, fontSize = 12.sp)
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterMenu("Tipo", typeFilter, listOf("Todo", "Vídeos", "Audio", "Imágenes", "Documentos", "Comprimidos", "APK", "Código", "Otros")) { typeFilter = it }
+                FilterMenu("Fuente", sourceFilter, listOf("Todas", "Página web", "Enlace manual")) { sourceFilter = it }
+                FilterMenu("Ubicación", placeFilter, listOf("Descargas", "Descargas/Nexa")) { placeFilter = it }
+                FilterMenu("Progreso", progressFilter, listOf("Todo", "En curso", "Completadas", "Fallidas")) { progressFilter = it }
+            }
+            StorageInfo()
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Descargas", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                Text("${filtered.size} archivos", color = Muted, fontSize = 12.sp)
+            }
+            if (filtered.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF777A83), modifier = Modifier.size(54.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Text("Todavía no hay descargas", color = White, fontWeight = FontWeight.SemiBold)
+                        Text("Abre una página o pega un enlace directo para empezar.", color = Muted, fontSize = 12.sp)
+                        Spacer(Modifier.height(15.dp))
+                        Button(onClick = { showDirectDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
+                            Text("Descargar enlace")
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
+                    items(filtered, key = { it.id }) { item ->
+                        DownloadRow(
+                            item = item,
+                            onOpen = { openDownloadedFile(context, downloadManager, item) },
+                            onDelete = { downloadManager.remove(item.id); onRefresh() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDirectDialog) {
+        AlertDialog(
+            onDismissRequest = { showDirectDialog = false },
+            containerColor = Panel,
+            title = { Text("Descargar enlace", color = White) },
+            text = {
+                OutlinedTextField(
+                    value = directUrl,
+                    onValueChange = { directUrl = it },
+                    placeholder = { Text("https://ejemplo.com/archivo.zip", color = Muted) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Blue, unfocusedBorderColor = Muted)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onAddDirectDownload(directUrl.trim())
+                    directUrl = ""
+                    showDirectDialog = false
+                }, enabled = directUrl.startsWith("http://") || directUrl.startsWith("https://")) { Text("Iniciar", color = Blue) }
+            },
+            dismissButton = { TextButton(onClick = { showDirectDialog = false }) { Text("Cancelar", color = Muted) } }
+        )
+    }
+}
+
+@Composable
+private fun FilterMenu(label: String, selected: String, options: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = selected != options.first(),
+            onClick = { expanded = true },
+            label = { Text(if (selected == options.first()) label else selected, fontSize = 11.sp) },
+            trailingIcon = { Text("⌄", color = Muted, fontSize = 16.sp) },
+            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                containerColor = Panel,
+                labelColor = White,
+                selectedContainerColor = Color(0xFF30333D),
+                selectedLabelColor = White
+            )
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = Panel2) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(option, color = White) }, onClick = { onSelect(option); expanded = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorageInfo() {
+    val (used, total) = remember {
+        try {
+            val stat = StatFs(Environment.getExternalStorageDirectory().path)
+            val totalBytes = stat.totalBytes
+            val available = stat.availableBytes
+            (totalBytes - available).coerceAtLeast(0L) to totalBytes
+        } catch (_: Exception) { 0L to 0L }
+    }
+    val ratio = if (total > 0) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Folder, contentDescription = null, tint = Muted)
+            Spacer(Modifier.width(10.dp))
+            Text(if (total > 0) "${formatBytes(used)} / ${formatBytes(total)}" else "Almacenamiento del dispositivo", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("Almacenamiento", color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0xFF34363D))) {
+            Box(Modifier.fillMaxWidth(ratio).height(4.dp).clip(CircleShape).background(Blue))
+        }
+    }
+}
+
+@Composable
+private fun DownloadRow(item: DownloadItem, onOpen: () -> Unit, onDelete: () -> Unit) {
+    val progress = if (item.total > 0) (item.bytes.toFloat() / item.total.toFloat()).coerceIn(0f, 1f) else 0f
+    val state = when (item.status) {
+        DownloadManager.STATUS_SUCCESSFUL -> "Completada"
+        DownloadManager.STATUS_FAILED -> "Error de descarga"
+        DownloadManager.STATUS_PAUSED -> "Pausada"
+        DownloadManager.STATUS_PENDING -> "En espera"
+        DownloadManager.STATUS_RUNNING -> "Descargando ${"%.0f".format(progress * 100)}%"
+        else -> "Preparando"
+    }
+    val classification = classifyFile(item.title, item.mimeType)
+    val (icon, tint, tile) = when (classification.kind) {
+        FileKind.VIDEO -> Triple(Icons.Default.VideoLibrary, Color(0xFF91B7FF), Color(0xFF253652))
+        FileKind.AUDIO -> Triple(Icons.Default.AudioFile, Color(0xFFB79AFF), Color(0xFF342A4A))
+        FileKind.IMAGE -> Triple(Icons.Default.Image, Color(0xFF83D3C0), Color(0xFF203C37))
+        FileKind.DOCUMENT -> Triple(Icons.Default.Description, Color(0xFFFFC477), Color(0xFF493725))
+        FileKind.ARCHIVE -> Triple(Icons.Default.FolderZip, Color(0xFFFFD477), Color(0xFF483D25))
+        FileKind.APK -> Triple(Icons.Default.Android, Color(0xFF94D49D), Color(0xFF25402D))
+        FileKind.CODE -> Triple(Icons.Default.Code, Color(0xFF8BCBD8), Color(0xFF243C43))
+        FileKind.OTHER -> Triple(Icons.Default.InsertDriveFile, Color(0xFFD0D3DC), Color(0xFF33363E))
+    }
+    var menuExpanded by remember(item.id) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = item.status == DownloadManager.STATUS_SUCCESSFUL, onClick = onOpen).padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            Modifier.size(58.dp).clip(RoundedCornerShape(15.dp)).background(tile),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = classification.kind.label, tint = tint, modifier = Modifier.size(25.dp))
+            Text(classification.extension.uppercase(), color = tint, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(item.title.ifBlank { "Archivo descargado" }, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(classification.kind.label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                if (item.description.isNotBlank()) {
+                    Text("  ·  ${item.description}", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(state, color = Muted, fontSize = 11.sp)
+            Text("${formatBytes(item.bytes)}${if (item.total > 0) " / ${formatBytes(item.total)}" else ""}", color = Muted, fontSize = 10.sp)
+            if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) {
+                Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(CircleShape).background(Color(0xFF3A3C44))) {
+                    Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(Blue))
+                }
+            }
+        }
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Opciones de ${item.title}", tint = Muted)
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, containerColor = Panel2) {
+                if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
+                    DropdownMenuItem(
+                        text = { Text("Abrir archivo", color = White) },
+                        leadingIcon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Teal) },
+                        onClick = { menuExpanded = false; onOpen() }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Eliminar", color = Color(0xFFFF9B9B)) },
+                    leadingIcon = { Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color(0xFFFF9B9B)) },
+                    onClick = { menuExpanded = false; onDelete() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiScreen(initialPrompt: String, onOpenWebSearch: (String) -> Unit, onOpenProfile: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("nexa_ai", Context.MODE_PRIVATE) }
+    var prompt by remember(initialPrompt) { mutableStateOf(initialPrompt) }
+    var answer by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Búsqueda con IA", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Pregunta, explora y encuentra respuestas", color = Muted, fontSize = 12.sp)
+            }
+            IconButton(onClick = onOpenProfile) { Icon(Icons.Default.Settings, contentDescription = "Configurar IA", tint = Muted) }
+        }
+        if (answer.isBlank() && !loading) {
+            Spacer(Modifier.height(46.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(62.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xFF202B47)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF8EADFF), modifier = Modifier.size(34.dp))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text("¿Qué quieres descubrir?", color = White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Haz una pregunta o busca información en Internet.", color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
+        if (loading) {
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = Blue, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text("La IA está preparando la respuesta…", color = Muted, fontSize = 13.sp)
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+        if (answer.isNotBlank()) {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                Text(answer, color = White, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(16.dp))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    placeholder = { Text("Escribe tu pregunta…", color = Muted) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Blue, unfocusedBorderColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent)
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (prompt.isNotBlank()) onOpenWebSearch(prompt) }) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = Muted, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Buscar en la web", color = Muted, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val q = prompt.trim()
+                            if (q.isNotEmpty()) {
+                                loading = true
+                                error = ""
+                                answer = ""
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        callAiEndpoint(
+                                            prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "",
+                                            prefs.getString("model", "") ?: "",
+                                            prefs.getString("api_key", "") ?: "",
+                                            q
+                                        )
+                                    }
+                                    loading = false
+                                    if (result.isSuccess) answer = result.getOrThrow() else error = result.exceptionOrNull()?.message ?: "No se pudo conectar con la IA."
+                                }
+                            }
+                        },
+                        enabled = prompt.isNotBlank() && !loading,
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Preguntar")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("nexa_ai", Context.MODE_PRIVATE) }
+    val downloadPrefs = remember { context.getSharedPreferences("nexa_downloads", Context.MODE_PRIVATE) }
+    var wifiOnly by remember { mutableStateOf(downloadPrefs.getBoolean("wifi_only", false)) }
+    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "") }
+    var model by remember { mutableStateOf(prefs.getString("model", "") ?: "") }
+    var key by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
+    var saved by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Black).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = White) }
+            Text("Configuración", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Proveedor de IA", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Usa una API compatible con el formato OpenAI Chat Completions.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(16.dp))
+        SettingField("URL del endpoint", endpoint, { endpoint = it }, "https://api.ejemplo.com/v1/chat/completions")
+        SettingField("Modelo", model, { model = it }, "Nombre del modelo")
+        SettingField("Clave API", key, { key = it }, "Pega tu clave API", secret = true)
+        Text("La clave se guarda localmente en este teléfono. Para publicar la APK a muchas personas, no incluyas una clave compartida dentro de la aplicación: usa un backend propio.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = {
+            prefs.edit().putString("endpoint", endpoint.trim()).putString("model", model.trim()).putString("api_key", key.trim()).apply()
+            saved = true
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blue), modifier = Modifier.fillMaxWidth()) { Text("Guardar configuración") }
+        if (saved) Text("Configuración guardada en este dispositivo.", color = Teal, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+        Spacer(Modifier.height(28.dp))
+        Text("Descargas", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Descargar solo por Wi‑Fi", color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Evita consumir datos móviles en nuevas descargas.", color = Muted, fontSize = 11.sp)
+            }
+            Switch(
+                checked = wifiOnly,
+                onCheckedChange = { enabled ->
+                    wifiOnly = enabled
+                    downloadPrefs.edit().putBoolean("wifi_only", enabled).apply()
+                }
+            )
+        }
+        Text("Este ajuste se aplica a las descargas nuevas. No reduce el tamaño del archivo.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun SettingField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, secret: Boolean = false) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(label, color = Color(0xFFE5E5E8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = { Text(hint, color = Muted, fontSize = 12.sp) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedContainerColor = Panel, unfocusedContainerColor = Panel, focusedBorderColor = Blue, unfocusedBorderColor = Panel2)
+        )
+    }
+}
+
+@Composable
+private fun SimpleScreen(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, body: String) {
+    Column(Modifier.fillMaxSize().background(Black).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(title, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(body, color = Muted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+private const val MEDIA_SCAN_SCRIPT = """(() => {
+  const output = new Map();
+  const pageTitle = document.querySelector('meta[property="og:title"]')?.content || document.title || '';
+  const pageImage = document.querySelector('meta[property="og:image"]')?.content || document.querySelector('meta[name="twitter:image"]')?.content || '';
+  const videoExt = new Set(['mp4','m4v','mov','webm','ogv','3gp','3g2','avi','mkv','flv','wmv','mpeg','mpg','m2v']);
+  const audioExt = new Set(['mp3','m4a','m4b','aac','wav','ogg','oga','opus','flac','wma','aif','aiff','amr','mid','midi','caf','weba']);
+  const extensionOf = raw => {
+    try {
+      const name = new URL(raw, document.baseURI).pathname.split('/').pop();
+      const dot = name.lastIndexOf('.');
+      return dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
+    } catch (_) { return ''; }
+  };
+  const qualityOf = (label, height, raw) => {
+    const text = String(label || '');
+    const match = text.match(/\b(4320|2160|1440|1080|720|576|480|360|240)\s*p?\b/i)
+      || String(raw || '').match(/[?&](?:quality|height|resolution|res)=?(4320|2160|1440|1080|720|576|480|360|240)(?:p)?(?:\b|&|$)/i);
+    if (match) return match[1] + 'p';
+    const h = Number(height || 0);
+    return h >= 144 && h <= 4320 ? (h + 'p') : 'Original';
+  };
+  const add = (raw, mime, label, height, sourceName, displayName, thumbnailUrl) => {
+    try {
+      if (!raw) return;
+      const url = new URL(String(raw), document.baseURI);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+      const path = url.pathname.toLowerCase();
+      // Manifests and media segments are not ordinary files. They need a dedicated
+      // streaming downloader and must not be mislabeled as an MP4/MP3 download.
+      if (/\.(m3u8|mpd|ts|m4s|ism|isml)$/i.test(path)) return;
+      const ext = extensionOf(url.href);
+      const type = String(mime || '').toLowerCase().split(';')[0];
+      const isVideo = videoExt.has(ext) || type.startsWith('video/');
+      const isAudio = audioExt.has(ext) || type.startsWith('audio/');
+      if (!isVideo && !isAudio) return;
+      const key = url.href;
+      const item = {
+        url: key,
+        mimeType: type,
+        quality: qualityOf(label, height, url.href),
+        mediaType: isAudio ? 'Audio' : 'Vídeo',
+        extension: ext || ({
+          'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov',
+          'audio/mpeg':'mp3', 'audio/mp4':'m4a', 'audio/wav':'wav',
+          'audio/ogg':'ogg', 'audio/aac':'aac', 'audio/flac':'flac'
+        }[type] || (isAudio ? 'audio' : 'video')),
+        source: sourceName || 'Página web',
+        displayName: displayName || pageTitle || (isAudio ? 'Audio detectado' : 'Vídeo detectado'),
+        thumbnailUrl: thumbnailUrl || pageImage || ''
+      };
+      const previous = output.get(key);
+      // Keep the most informative metadata when the same resource is found twice.
+      if (!previous || (previous.quality === 'Original' && item.quality !== 'Original')) output.set(key, item);
+    } catch (_) {}
+  };
+
+  // Standard HTML5 players, including sources added after the initial page load.
+  document.querySelectorAll('video, audio').forEach(media => {
+    const tagType = media.tagName.toLowerCase() === 'audio' ? 'Audio' : 'Vídeo';
+    const attrs = ['data-src','data-video','data-file'];
+    const mediaTitle = media.getAttribute('aria-label') || media.getAttribute('title') || media.getAttribute('data-title') || pageTitle;
+    const poster = media.getAttribute('poster') || pageImage;
+    attrs.forEach(attr => add(media.getAttribute(attr), media.getAttribute('type') || '', media.getAttribute('data-quality') || '', media.getAttribute('height') || media.videoHeight || 0, 'Reproductor HTML5', mediaTitle, poster));
+    media.querySelectorAll('source').forEach(source => add(
+      source.getAttribute('src') || source.getAttribute('data-src'),
+      source.getAttribute('type') || media.getAttribute('type') || (tagType === 'Audio' ? 'audio/*' : 'video/*'),
+      source.getAttribute('label') || source.getAttribute('data-quality') || source.getAttribute('data-res') || '',
+      source.getAttribute('height') || source.getAttribute('data-height') || 0,
+      'Reproductor HTML5', mediaTitle, poster
+    ));
+    add(media.currentSrc, media.getAttribute('type') || (tagType === 'Audio' ? 'audio/*' : 'video/*'), media.getAttribute('data-quality') || '', media.videoHeight || 0, 'Reproductor HTML5', mediaTitle, poster);
+    add(media.getAttribute('src'), media.getAttribute('type') || '', media.getAttribute('data-quality') || '', media.videoHeight || 0, 'Reproductor HTML5', mediaTitle, poster);
+  });
+
+  // JW Player: use its public playlist API when the site exposes it.
+  try {
+    if (typeof window.jwplayer === 'function') {
+      document.querySelectorAll('.jwplayer[id]').forEach(el => {
+        try {
+          const player = window.jwplayer(el.id);
+          const item = player && player.getPlaylistItem && player.getPlaylistItem();
+          (item && item.sources ? item.sources : []).forEach(source => add(
+            source.file, source.type || 'video/*', source.label || source.default || '', source.height || 0, 'JW Player', item.title || pageTitle, item.image || pageImage
+          ));
+        } catch (_) {}
+      });
+    }
+  } catch (_) {}
+
+  // Video.js: currentSources() may list the quality variants made available by the page.
+  try {
+    if (window.videojs && typeof window.videojs.getPlayers === 'function') {
+      Object.values(window.videojs.getPlayers()).forEach(player => {
+        try {
+          const sources = player && player.currentSources ? player.currentSources() : [];
+          (sources || []).forEach(source => add(
+            source.src, source.type || 'video/*', source.label || source.resolution || '', source.height || 0, 'Video.js',
+            player.el && player.el() && player.el().getAttribute('aria-label') || pageTitle,
+            player.el && player.el() && player.el().querySelector('video') && player.el().querySelector('video').poster || pageImage
+          ));
+          const levels = player && player.qualityLevels ? player.qualityLevels() : null;
+          if (levels && typeof levels.length === 'number') {
+            for (let i = 0; i < levels.length; i++) {
+              const level = levels[i];
+              if (level) add(level.src || level.sources && level.sources[0] && level.sources[0].src,
+                level.type || 'video/*', level.label || '', level.height || 0, 'Video.js · calidad', pageTitle, pageImage);
+            }
+          }
+        } catch (_) {}
+      });
+    }
+  } catch (_) {}
+
+  // Additional source tags and common data-* attributes used by dynamic players.
+  document.querySelectorAll('source[src], source[data-src]').forEach(source => {
+    const owner = source.closest('video, audio');
+    add(source.getAttribute('src') || source.getAttribute('data-src'),
+      source.getAttribute('type') || '',
+      source.getAttribute('label') || source.getAttribute('data-quality') || '',
+      source.getAttribute('height') || source.getAttribute('data-height') || 0,
+      'Fuente HTML', owner && (owner.getAttribute('title') || owner.getAttribute('aria-label')) || pageTitle,
+      owner && owner.getAttribute('poster') || pageImage);
+  });
+  document.querySelectorAll('[data-video-url], [data-video], [data-file], [data-src], [data-mp4], [data-webm], [data-source]').forEach(el => {
+    ['data-video-url','data-video','data-file','data-src','data-mp4','data-webm','data-source'].forEach(attr => {
+      const raw = el.getAttribute(attr);
+      if (raw) add(raw, el.getAttribute('type') || '', el.getAttribute('data-quality') || el.getAttribute('data-res') || '',
+        el.getAttribute('data-height') || 0, 'Atributo del reproductor',
+        el.getAttribute('title') || el.getAttribute('aria-label') || pageTitle,
+        el.getAttribute('poster') || pageImage);
+    });
+  });
+
+  // DPlayer exposes an options object in some pages. Read only publicly exposed
+  // direct source URLs; blob URLs, manifests and protected streams are ignored.
+  try {
+    const dplayer = window.dp || window.dplayer;
+    const options = dplayer && dplayer.options;
+    const video = options && options.video;
+    if (video) {
+      add(video.url, video.type || '', '', 0, 'DPlayer', options.video.name || pageTitle, video.pic || pageImage);
+      (video.quality || []).forEach(source => add(
+        source.url, video.type || '', source.name || '', source.height || 0,
+        'DPlayer · calidad', options.video.name || pageTitle, video.pic || pageImage));
+    }
+  } catch (_) {}
+
+  // Some pages expose direct media links or native download attributes.
+  document.querySelectorAll('a[href]').forEach(anchor => {
+    const href = anchor.href || '';
+    if (anchor.hasAttribute('download') || /\.(mp4|m4v|mov|webm|ogv|3gp|avi|mp3|m4a|aac|wav|ogg|opus|flac)(?:[?#]|$)/i.test(href)) {
+      add(href, anchor.getAttribute('type') || '', anchor.getAttribute('data-quality') || anchor.textContent || '', 0, 'Enlace de página');
+    }
+  });
+
+  // Resource Timing catches direct assets loaded by JavaScript-based players even
+  // when they do not leave a visible <source> element in the DOM.
+  try {
+    performance.getEntriesByType('resource').forEach(entry => {
+      add(entry.name, '', '', 0, 'Recurso de página');
+    });
+  } catch (_) {}
+
+  // Direct media embedded as an iframe URL can be caught, but cross-origin frame
+  // contents are intentionally not inspected.
+  document.querySelectorAll('iframe[src]').forEach(frame => {
+    add(frame.getAttribute('src'), frame.getAttribute('type') || '', '', 0, 'Marco integrado');
+  });
+
+  return Array.from(output.values()).slice(0, 20);
+})()"""
+
+private fun scanPageMedia(webView: WebView?, onDetected: (List<MediaCandidate>) -> Unit) {
+    if (webView == null) {
+        onDetected(emptyList())
+        return
+    }
+    try {
+        webView.evaluateJavascript(MEDIA_SCAN_SCRIPT) { raw ->
+            val result = mutableListOf<MediaCandidate>()
+            try {
+                val array = JSONArray(raw ?: "[]")
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val url = item.optString("url")
+                    if (!url.startsWith("https://") && !url.startsWith("http://")) continue
+                    val candidate = mediaCandidateFromDirectUrl(
+                        rawUrl = url,
+                        mimeType = item.optString("mimeType"),
+                        quality = item.optString("quality").ifBlank { "Original" },
+                        source = item.optString("source").ifBlank { "Página web" },
+                        displayName = item.optString("displayName"),
+                        thumbnailUrl = item.optString("thumbnailUrl")
+                    ) ?: continue
+                    result += candidate.copy(
+                        mediaType = item.optString("mediaType").ifBlank { candidate.mediaType },
+                        extension = item.optString("extension").ifBlank { candidate.extension },
+                        displayName = item.optString("displayName").ifBlank { candidate.displayName },
+                        thumbnailUrl = item.optString("thumbnailUrl").takeIf { it.startsWith("https://", true) }.orEmpty()
+                    )
+                }
+            } catch (_: Exception) {
+                // The page may be navigating or return an incomplete JS result.
+            }
+            onDetected(result.distinctBy { it.url }.take(20))
+        }
+    } catch (_: Exception) {
+        onDetected(emptyList())
+    }
+}
+
+private fun mergeMediaCandidates(
+    existing: List<MediaCandidate>,
+    incoming: List<MediaCandidate>
+): List<MediaCandidate> {
+    val merged = LinkedHashMap<String, MediaCandidate>()
+    (existing + incoming).forEach { candidate ->
+        val previous = merged[candidate.url]
+        merged[candidate.url] = if (previous != null && previous.quality != "Original" && candidate.quality == "Original") previous else candidate
+    }
+    return merged.values.toList().takeLast(20)
+}
+
+private fun mediaCandidateFromDirectUrl(
+    rawUrl: String,
+    mimeType: String = "",
+    quality: String = "",
+    source: String = "Página web",
+    displayName: String = "",
+    thumbnailUrl: String = ""
+): MediaCandidate? {
+    val uri = try { Uri.parse(rawUrl) } catch (_: Exception) { return null }
+    if (uri.scheme !in setOf("http", "https")) return null
+    val extension = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
+    val videoExtensions = setOf("mp4", "m4v", "mov", "webm", "ogv", "3gp", "3g2", "avi", "mkv", "flv", "wmv", "mpeg", "mpg", "m2v")
+    val audioExtensions = setOf("mp3", "m4a", "m4b", "aac", "wav", "ogg", "oga", "opus", "flac", "wma", "aif", "aiff", "amr", "mid", "midi", "caf", "weba")
+    val mime = mimeType.substringBefore(';').trim().lowercase()
+    val isAudio = extension in audioExtensions || mime.startsWith("audio/")
+    val isVideo = extension in videoExtensions || mime.startsWith("video/")
+    if (!isAudio && !isVideo) return null
+    val inferredMime = when (extension) {
+        "mp4", "m4v", "m4a" -> if (isAudio) "audio/mp4" else "video/mp4"
+        "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"
+        "flv" -> "video/x-flv"
+        "wmv" -> "video/x-ms-wmv"
+        "webm" -> if (isAudio) "audio/webm" else "video/webm"
+        "mp3" -> "audio/mpeg"
+        "aac" -> "audio/aac"
+        "wav" -> "audio/wav"
+        "ogg", "oga" -> "audio/ogg"
+        "opus" -> "audio/opus"
+        "flac" -> "audio/flac"
+        else -> mime
+    }
+    val qualityMatch = Regex("(?:^|[^0-9])(4320|2160|1440|1080|720|576|480|360|240)p?(?:[^0-9]|$)", RegexOption.IGNORE_CASE).find(quality.ifBlank { rawUrl })
+    val qualityLabel = qualityMatch?.groupValues?.getOrNull(1)?.let { "${it}p" } ?: quality.ifBlank { "Original" }
+    val resolvedExtension = extension.ifBlank {
+        when (mime) {
+            "video/mp4" -> "mp4"
+            "video/webm" -> "webm"
+            "video/quicktime" -> "mov"
+            "audio/mpeg" -> "mp3"
+            "audio/mp4" -> "m4a"
+            "audio/wav", "audio/x-wav" -> "wav"
+            "audio/ogg" -> "ogg"
+            "audio/aac" -> "aac"
+            "audio/flac" -> "flac"
+            else -> if (isAudio) "audio" else "video"
+        }
+    }
+    return MediaCandidate(
+        url = rawUrl,
+        mimeType = inferredMime,
+        quality = qualityLabel,
+        mediaType = if (isAudio) "Audio" else "Vídeo",
+        extension = resolvedExtension,
+        source = source.ifBlank { uri.host ?: "Página web" },
+        displayName = displayName.ifBlank { URLUtil.guessFileName(rawUrl, null, inferredMime).ifBlank { if (isAudio) "Audio detectado" else "Vídeo detectado" } },
+        thumbnailUrl = thumbnailUrl.takeIf { it.startsWith("https://", true) }.orEmpty()
+    )
+}
+
+private fun openDownloadedFile(context: Context, manager: DownloadManager, item: DownloadItem) {
+    try {
+        val uri = manager.getUriForDownloadedFile(item.id)
+            ?: item.localUri?.let { Uri.parse(it) }
+            ?: throw IllegalStateException("El archivo local no está disponible.")
+        val reportedMime = item.mimeType.trim()
+        val mime = if (reportedMime.isNotBlank() && reportedMime != "application/octet-stream") reportedMime else when (classifyFile(item.title, item.mimeType).kind) {
+            FileKind.VIDEO -> "video/*"
+            FileKind.AUDIO -> "audio/*"
+            FileKind.IMAGE -> "image/*"
+            FileKind.DOCUMENT -> if (item.title.endsWith(".pdf", true)) "application/pdf" else "text/*"
+            FileKind.ARCHIVE -> "application/zip"
+            FileKind.APK -> "application/vnd.android.package-archive"
+            FileKind.CODE -> "text/plain"
+            else -> "application/octet-stream"
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(context, e.localizedMessage ?: "No se pudo abrir el archivo.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun queryDownloads(manager: DownloadManager): List<DownloadItem> {
+    val result = mutableListOf<DownloadItem>()
+    val cursor = try { manager.query(DownloadManager.Query()) } catch (_: Exception) { null } ?: return result
+    cursor.use { c ->
+        val idCol = c.getColumnIndex(DownloadManager.COLUMN_ID)
+        val titleCol = c.getColumnIndex(DownloadManager.COLUMN_TITLE)
+        val descCol = c.getColumnIndex(DownloadManager.COLUMN_DESCRIPTION)
+        val mimeCol = c.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE)
+        val statusCol = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
+        val bytesCol = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+        val totalCol = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+        val uriCol = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+        while (c.moveToNext()) {
+            result += DownloadItem(
+                id = if (idCol >= 0) c.getLong(idCol) else 0L,
+                title = if (titleCol >= 0) c.getString(titleCol).orEmpty() else "Archivo",
+                description = if (descCol >= 0) c.getString(descCol).orEmpty() else "",
+                mimeType = if (mimeCol >= 0) c.getString(mimeCol).orEmpty() else "",
+                status = if (statusCol >= 0) c.getInt(statusCol) else -1,
+                bytes = if (bytesCol >= 0) c.getLong(bytesCol) else 0L,
+                total = if (totalCol >= 0) c.getLong(totalCol) else -1L,
+                localUri = if (uriCol >= 0) c.getString(uriCol) else null
+            )
+        }
+    }
+    return result.sortedByDescending { it.id }
+}
+
+
+
+private fun uniqueDownloadName(manager: DownloadManager, suggestedName: String): String {
+    val baseName = suggestedName.trim().ifBlank { "archivo_descargado" }
+    val existing = queryDownloads(manager).map { it.title.lowercase() }.toHashSet()
+    if (baseName.lowercase() !in existing) return baseName
+
+    val extension = baseName.substringAfterLast('.', "").takeIf { it.isNotBlank() && it.length <= 8 }
+    val stem = if (extension == null) baseName else baseName.removeSuffix(".$extension")
+    for (index in 2..999) {
+        val candidate = if (extension == null) "$stem ($index)" else "$stem ($index).$extension"
+        if (candidate.lowercase() !in existing) return candidate
+    }
+    return "${System.currentTimeMillis()}_$baseName"
+}
+
+private fun applyDownloadNetworkPolicy(context: Context, request: DownloadManager.Request) {
+    val wifiOnly = context.getSharedPreferences("nexa_downloads", Context.MODE_PRIVATE)
+        .getBoolean("wifi_only", false)
+    val allowedNetworks = if (wifiOnly) {
+        DownloadManager.Request.NETWORK_WIFI
+    } else {
+        DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
+    }
+    request.setAllowedNetworkTypes(allowedNetworks)
+    // The transport selector enforces Wi-Fi-only mode; metered Wi-Fi remains allowed.
+    request.setAllowedOverMetered(true)
+    request.setAllowedOverRoaming(false)
+}
+
+private fun enqueueWebDownload(
+    context: Context,
+    manager: DownloadManager,
+    url: String,
+    userAgent: String?,
+    contentDisposition: String?,
+    mimeType: String?,
+    cookie: String?,
+    referer: String?
+): String {
+    require(url.startsWith("https://", true) || url.startsWith("http://", true)) {
+        "La página entregó una dirección de descarga no compatible."
+    }
+    val suggestedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+        .replace(Regex("[\\/:*?\"<>|]"), "_")
+        .ifBlank { "archivo_descargado" }
+    val fileName = uniqueDownloadName(manager, suggestedName)
+    val request = DownloadManager.Request(Uri.parse(url)).apply {
+        setTitle(fileName)
+        setDescription("Desde ${Uri.parse(url).host ?: "sitio web"}")
+        if (!mimeType.isNullOrBlank() && !mimeType.contains("*")) setMimeType(mimeType)
+        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        setVisibleInDownloadsUi(true)
+        applyDownloadNetworkPolicy(context, this)
+        allowScanningByMediaScanner()
+        if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
+        addRequestHeader("Accept", "*/*")
+        if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
+        if (!referer.isNullOrBlank()) addRequestHeader("Referer", referer)
+        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Nexa/$fileName")
+    }
+    manager.enqueue(request)
+    return fileName
+}
+
+private fun isLikelyDownloadUrl(url: String): Boolean {
+    val path = Uri.parse(url).lastPathSegment?.lowercase().orEmpty()
+    return path.substringAfterLast('.', "") in setOf(
+        "pdf", "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "zst", "iso",
+        "apk", "xapk", "apks", "aab", "exe", "dmg",
+        "mp3", "m4a", "m4b", "aac", "wav", "ogg", "oga", "opus", "flac", "wma", "aif", "aiff", "amr",
+        "mp4", "m4v", "mov", "mkv", "webm", "ogv", "3gp", "3g2", "avi", "flv", "wmv", "mpeg", "mpg",
+        "jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "heic", "heif", "avif", "tif", "tiff",
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf", "odt", "ods", "odp", "epub",
+        "html", "htm", "css", "js", "mjs", "json", "xml", "kt", "java", "py", "sql", "yaml", "yml", "toml", "gradle", "properties"
+    )
+}
+
+private fun enqueueDirectDownload(context: Context, manager: DownloadManager, rawUrl: String, callback: (String) -> Unit) {
+    val trimmed = rawUrl.trim()
+    if (!looksLikeUrl(trimmed)) {
+        callback("Introduce un enlace http o https válido.")
+        return
+    }
+    val url = normalizeUrl(trimmed)
+    val parsed = Uri.parse(url)
+    if (parsed.scheme !in setOf("http", "https") || parsed.host.isNullOrBlank()) {
+        callback("El enlace no es una dirección HTTP o HTTPS válida.")
+        return
+    }
+    try {
+        val suggestedName = URLUtil.guessFileName(url, null, null)
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .ifBlank { "archivo_descargado" }
+        val filename = uniqueDownloadName(manager, suggestedName)
+        val request = DownloadManager.Request(parsed).apply {
+            setTitle(filename)
+            setDescription("Enlace manual · ${parsed.host ?: "descarga directa"}")
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            setVisibleInDownloadsUi(true)
+            applyDownloadNetworkPolicy(context, this)
+            allowScanningByMediaScanner()
+            addRequestHeader("Accept", "*/*")
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Nexa/$filename")
+        }
+        manager.enqueue(request)
+        callback("Descarga añadida: $filename")
+    } catch (e: Exception) {
+        callback("No se pudo iniciar: ${e.localizedMessage ?: "error"}")
+    }
+}
+
+private fun callAiEndpoint(endpoint: String, model: String, apiKey: String, prompt: String): Result<String> {
+    if (endpoint.isBlank() || model.isBlank() || apiKey.isBlank()) {
+        return Result.failure(IllegalStateException("Configura la URL, el modelo y la clave API desde Mi perfil para activar la IA."))
+    }
+    var connection: HttpURLConnection? = null
+    return try {
+        connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 45000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        val body = JSONObject()
+            .put("model", model)
+            .put("messages", JSONArray()
+                .put(JSONObject().put("role", "system").put("content", "Responde en español de forma clara. No inventes fuentes ni datos."))
+                .put(JSONObject().put("role", "user").put("content", prompt)))
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) {
+            val message = try { JSONObject(response).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+            throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "El proveedor respondió HTTP $code.")
+        }
+        val json = JSONObject(response)
+        val content = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content")
+        if (content.isBlank()) throw IllegalStateException("La respuesta de la IA llegó vacía.")
+        Result.success(content)
+    } catch (e: Exception) {
+        Result.failure(IllegalStateException(e.localizedMessage ?: "No se pudo conectar con el proveedor de IA."))
+    } finally {
+        connection?.disconnect()
+    }
+}
+
+private fun looksLikeUrl(value: String): Boolean =
+    value.startsWith("https://", true) || value.startsWith("http://", true) ||
+        (value.contains('.') && !value.contains(' ') && value.substringAfterLast('.').length in 2..12)
+
+private fun normalizeUrl(value: String): String =
+    if (value.startsWith("http://", true) || value.startsWith("https://", true)) value else "https://$value"
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 0) return "—"
+    if (bytes < 1024) return "$bytes B"
+    val units = arrayOf("KB", "MB", "GB", "TB")
+    var amount = bytes.toDouble()
+    var index = -1
+    do { amount /= 1024.0; index++ } while (amount >= 1024 && index < units.lastIndex)
+    return "${DecimalFormat("0.##").format(amount)} ${units[index]}"
+}
+
