@@ -758,6 +758,7 @@ internal class ResumableDownloadWorker(
         )
     }
 
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
     private fun publishToMediaStore(record: TransferRecord, part: File, mime: String): Uri {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, record.fileName)
