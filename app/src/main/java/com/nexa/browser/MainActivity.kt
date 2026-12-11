@@ -68,6 +68,9 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -141,6 +144,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         downloadManager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        ResumableDownloadEngine.recoverInterrupted(this)
         externalUrl = extractHttpUrl(intent)
 
         setContent {
@@ -445,21 +449,19 @@ private fun NexaApp(
                             webView.loadUrl(target)
                             screen = AppScreen.BROWSER
                         },
-                        onDownloadFile = { file ->
+                        onDownloadFile = { anime, file ->
                             requestNotificationPermission()
                             try {
-                                val disposition = "attachment; filename=\"${file.displayName.replace("\"", "")}\""
-                                val savedName = enqueueWebDownload(
+                                val suggestedName = buildAnimeEpisodeFileName(anime.title, file)
+                                val savedName = ResumableDownloadEngine.enqueue(
                                     context = context,
-                                    manager = downloadManager,
                                     url = file.downloadUrl,
-                                    userAgent = null,
-                                    contentDisposition = disposition,
+                                    suggestedFileName = suggestedName,
                                     mimeType = file.mimeType,
-                                    cookie = null,
+                                    description = "Anime · ${anime.title}",
                                     referer = file.itemPageUrl
                                 )
-                                downloadMessage = "Descarga añadida: $savedName"
+                                downloadMessage = "Descarga añadida a la cola: ${savedName}"
                                 showMessage = true
                                 refreshKey++
                             } catch (e: Exception) {
