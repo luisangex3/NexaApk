@@ -469,7 +469,7 @@ internal object OpenLicenseAnimeSource {
                 }
             }.awaitAll().flatten()
                 .distinctBy { it.id }
-                .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.fileName })
+                .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes }.thenBy { it.fileName })
         }
     }
 
@@ -717,7 +717,17 @@ internal fun AnimeSearchScreen(
                 selectedFileIds = if (checked) selectedFileIds + fileId else selectedFileIds - fileId
             },
             onSelectAll = { checked ->
-                selectedFileIds = if (checked) sourceFiles.map { it.id }.toSet() else emptySet()
+                selectedFileIds = if (checked) {
+                    val lightestPerEpisode = sourceFiles
+                        .filter { it.episodeNumber != null }
+                        .groupBy { it.episodeNumber }
+                        .values
+                        .mapNotNull { variants -> variants.minByOrNull { it.sizeBytes }?.id }
+                    val extras = sourceFiles.filter { it.episodeNumber == null }.map { it.id }
+                    (lightestPerEpisode + extras).toSet()
+                } else {
+                    emptySet()
+                }
             },
             onDownloadSelected = {
                 if (!rightsConfirmed) {
@@ -905,7 +915,9 @@ private fun AnimeDownloadDetailScreen(
     onDownloadOne: (AnimeDownloadFile) -> Unit
 ) {
     val numberedFiles = files.filter { it.episodeNumber != null }
-    val allSelected = files.isNotEmpty() && selectedFileIds.size == files.size
+    val defaultSelectableIds = files.filter { it.episodeNumber == null }.map { it.id } +
+        numberedFiles.groupBy { it.episodeNumber }.values.mapNotNull { variants -> variants.minByOrNull { it.sizeBytes }?.id }
+    val allSelected = defaultSelectableIds.isNotEmpty() && defaultSelectableIds.all { it in selectedFileIds }
     val registeredEpisodes = anime.episodes ?: 0
 
     Column(Modifier.fillMaxSize().background(AnimeBackground).padding(horizontal = 16.dp)) {
@@ -1044,28 +1056,69 @@ private fun AnimeDownloadDetailScreen(
                     Text("La lista procede del catálogo. Solo puedes marcar capítulos cuando Nexa encuentra un archivo directo permitido.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
                 items((1..registeredEpisodes.coerceAtMost(100)).toList(), key = { "episode-$it" }) { episode ->
-                    val matching = numberedFiles.filter { it.episodeNumber == episode }
-                    val checked = matching.isNotEmpty() && matching.all { it.id in selectedFileIds }
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AnimeCard).padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val matching = numberedFiles.filter { it.episodeNumber == episode }.sortedBy { it.sizeBytes }
+                    val preferred = matching.firstOrNull()
+                    val checked = preferred != null && preferred.id in selectedFileIds
+                    var showAlternatives by remember(episode) { mutableStateOf(false) }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AnimeCard).padding(horizontal = 8.dp, vertical = 5.dp)
                     ) {
-                        Checkbox(
-                            checked = checked,
-                            enabled = matching.isNotEmpty(),
-                            onCheckedChange = { checkedNow -> matching.forEach { onToggleFile(it.id, checkedNow) } }
-                        )
-                        Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
-                            Text("Episodio ${episode.toString().padStart(2, '0')}", color = if (matching.isNotEmpty()) Color.White else AnimeMuted, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-                            if (matching.isNotEmpty()) Text(matching.joinToString { it.displayName }, color = AnimeMuted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = checked,
+                                enabled = preferred != null,
+                                onCheckedChange = { checkedNow -> preferred?.let { onToggleFile(it.id, checkedNow) } }
+                            )
+                            Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
+                                Text("Episodio ${episode.toString().padStart(2, '0')}", color = if (preferred != null) Color.White else AnimeMuted, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                if (preferred != null) {
+                                    Text(
+                                        "${preferred.displayName} · ${formatBytes(preferred.sizeBytes)} · versión más ligera",
+                                        color = AnimeMuted, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    )
+                                } else {
+                                    Text("Sin archivo autorizado", color = AnimeMuted, fontSize = 9.sp)
+                                }
+                            }
+                            if (preferred != null) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { onOpenUrl(preferred.itemPageUrl) },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                ) { Text("Fuente", color = Color(0xFF8EB7FF), fontSize = 10.sp) }
+                            }
                         }
-                        if (matching.isNotEmpty()) {
+                        if (matching.size > 1) {
                             androidx.compose.material3.TextButton(
-                                onClick = { onOpenUrl(matching.first().itemPageUrl) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("Fuente", color = Color(0xFF8EB7FF), fontSize = 10.sp) }
-                        } else {
-                            Text("Sin archivo autorizado", color = AnimeMuted, fontSize = 9.sp)
+                                onClick = { showAlternatives = !showAlternatives },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 45.dp, end = 4.dp, top = 0.dp, bottom = 2.dp)
+                            ) {
+                                Text(
+                                    if (showAlternatives) "Ocultar ${matching.size - 1} alternativas" else "Ver ${matching.size - 1} versiones más",
+                                    color = Color(0xFF8EB7FF),
+                                    fontSize = 10.sp
+                                )
+                            }
+                            if (showAlternatives) {
+                                matching.drop(1).forEach { alternative ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(start = 42.dp, end = 6.dp, bottom = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = alternative.id in selectedFileIds,
+                                            onCheckedChange = { checkedNow -> onToggleFile(alternative.id, checkedNow) }
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(alternative.displayName, color = White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${formatBytes(alternative.sizeBytes)} · alternativa", color = AnimeMuted, fontSize = 9.sp)
+                                        }
+                                        androidx.compose.material3.TextButton(
+                                            onClick = { onOpenUrl(alternative.itemPageUrl) },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                                        ) { Text("Fuente", color = Color(0xFF8EB7FF), fontSize = 9.sp) }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
