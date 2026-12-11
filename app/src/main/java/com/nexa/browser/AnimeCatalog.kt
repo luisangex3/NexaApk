@@ -133,7 +133,7 @@ internal object AnimeCatalogRepository {
                   id
                   title { romaji english native }
                   description(asHtml: false)
-                  coverImage { large }
+                  coverImage { medium large }
                   format
                   episodes
                   seasonYear
@@ -193,7 +193,7 @@ internal object AnimeCatalogRepository {
                             .replace(Regex("<[^>]*>"), " ")
                             .replace(Regex("\\s+"), " ")
                             .trim(),
-                        imageUrl = item.optJSONObject("coverImage")?.optString("large").orEmpty(),
+                        imageUrl = item.optJSONObject("coverImage")?.let { cover -> cover.optString("medium").ifBlank { cover.optString("large") } }.orEmpty(),
                         format = item.optString("format", "ANIME"),
                         episodes = item.optInt("episodes").takeIf { it > 0 },
                         year = item.optInt("seasonYear").takeIf { it > 0 },
@@ -217,7 +217,7 @@ internal object AnimeCatalogRepository {
                       id
                       title { romaji english native }
                       description(asHtml: false)
-                      coverImage { large }
+                      coverImage { medium large }
                       format
                       episodes
                       seasonYear
@@ -261,7 +261,7 @@ internal object AnimeCatalogRepository {
                   id
                   title { romaji english native }
                   description(asHtml: false)
-                  coverImage { large }
+                  coverImage { medium large }
                   format
                   episodes
                   seasonYear
@@ -301,7 +301,7 @@ internal object AnimeCatalogRepository {
                   id
                   title { romaji english native }
                   description(asHtml: false)
-                  coverImage { large }
+                  coverImage { medium large }
                   format
                   episodes
                   seasonYear
@@ -352,7 +352,7 @@ internal object AnimeCatalogRepository {
             nativeTitle = titles?.optString("native")?.takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
             description = item.optString("description").orEmpty()
                 .replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim(),
-            imageUrl = item.optJSONObject("coverImage")?.optString("large").orEmpty(),
+            imageUrl = item.optJSONObject("coverImage")?.let { cover -> cover.optString("medium").ifBlank { cover.optString("large") } }.orEmpty(),
             format = item.optString("format", "ANIME"),
             episodes = item.optInt("episodes").takeIf { it > 0 },
             year = item.optInt("seasonYear").takeIf { it > 0 },
@@ -363,9 +363,26 @@ internal object AnimeCatalogRepository {
     }
 
     suspend fun relatedSeasons(animeId: Int): List<AnimeEntry> = withContext(Dispatchers.IO) {
+        // AniList often links only the next/previous cour directly. Follow one more
+        // relation hop so a long franchise can show more than the immediate sequel.
+        val firstLevel = fetchSeasonRelations(animeId)
+        val secondLevel = coroutineScope {
+            firstLevel.map { season ->
+                async(Dispatchers.IO) { runCatching { fetchSeasonRelations(season.id) }.getOrDefault(emptyList()) }
+            }.awaitAll().flatten()
+        }
+        (firstLevel + secondLevel)
+            .asSequence()
+            .filter { it.id != animeId && it.format in setOf("TV", "TV_SHORT", "ONA") }
+            .distinctBy { it.id }
+            .sortedWith(compareBy<AnimeEntry> { it.year ?: 0 }.thenBy { it.id })
+            .toList()
+    }
+
+    private suspend fun fetchSeasonRelations(animeId: Int): List<AnimeEntry> = withContext(Dispatchers.IO) {
         val graphQl = """
-            query RelatedAnime(${ '$' }id: Int) {
-              Media(id: ${ '$' }id, type: ANIME) {
+            query RelatedAnime($id: Int) {
+              Media(id: $id, type: ANIME) {
                 relations {
                   edges {
                     relationType
@@ -373,7 +390,7 @@ internal object AnimeCatalogRepository {
                       id
                       title { romaji english native }
                       description(asHtml: false)
-                      coverImage { large }
+                      coverImage { medium large }
                       format
                       episodes
                       seasonYear
@@ -394,7 +411,7 @@ internal object AnimeCatalogRepository {
             headers = mapOf(
                 "Content-Type" to "application/json; charset=utf-8",
                 "Accept" to "application/json",
-                "User-Agent" to "NexaAndroid/0.8.0 (anime relations)"
+                "User-Agent" to "NexaAndroid/0.9.0 (anime season relations)"
             )
         ))
         val edges = root.optJSONObject("data")?.optJSONObject("Media")
@@ -404,35 +421,8 @@ internal object AnimeCatalogRepository {
                 val edge = edges.optJSONObject(index) ?: continue
                 if (edge.optString("relationType") !in setOf("PREQUEL", "SEQUEL")) continue
                 val item = edge.optJSONObject("node") ?: continue
-                val format = item.optString("format")
-                if (format !in setOf("TV", "TV_SHORT", "ONA")) continue
-                val titles = item.optJSONObject("title")
-                val id = item.optInt("id")
-                val title = titles?.optString("english")?.takeIf { it.isNotBlank() && it != "null" }
-                    ?: titles?.optString("romaji")?.takeIf { it.isNotBlank() && it != "null" }
-                    ?: titles?.optString("native")?.takeIf { it.isNotBlank() && it != "null" }
-                    ?: continue
-                val genreArray = item.optJSONArray("genres")
-                val genres = buildList {
-                    if (genreArray != null) for (genreIndex in 0 until genreArray.length()) {
-                        genreArray.optString(genreIndex)?.takeIf { it.isNotBlank() }?.let(::add)
-                    }
-                }
-                add(
-                    AnimeEntry(
-                        id = id,
-                        title = title,
-                        nativeTitle = titles.optString("native").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
-                        description = item.optString("description").orEmpty().replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim(),
-                        imageUrl = item.optJSONObject("coverImage")?.optString("large").orEmpty(),
-                        format = format,
-                        episodes = item.optInt("episodes").takeIf { it > 0 },
-                        year = item.optInt("seasonYear").takeIf { it > 0 },
-                        score = item.optInt("averageScore").takeIf { it > 0 },
-                        genres = genres,
-                        pageUrl = item.optString("siteUrl").ifBlank { "https://anilist.co/anime/$id" }
-                    )
-                )
+                val parsed = parseAnimeItem(item) ?: continue
+                if (parsed.format in setOf("TV", "TV_SHORT", "ONA")) add(parsed)
             }
         }.distinctBy { it.id }
     }
@@ -454,12 +444,12 @@ internal object OpenLicenseAnimeSource {
         require(cleaned.length >= 2) { "Escribe un título más largo." }
         val safeQuery = cleaned.replace(Regex("[+\\-!(){}\\[\\]^\\\"~*?:\\\\]"), " ")
             .replace(Regex("\\s+"), " ").trim()
-        val query = "mediatype:movies AND (title:(\"$safeQuery\") OR subject:(\"$safeQuery\"))"
+        val query = "mediatype:movies AND (title:(\"$safeQuery\") OR subject:(\"$safeQuery\") OR description:(\"$safeQuery\"))"
         val searchUri = Uri.parse(SEARCH_ENDPOINT).buildUpon()
             .appendQueryParameter("q", query)
             .appendQueryParameter("fl[]", "identifier")
             .appendQueryParameter("fl[]", "title")
-            .appendQueryParameter("rows", "16")
+            .appendQueryParameter("rows", "24")
             .appendQueryParameter("page", "1")
             .appendQueryParameter("output", "json")
             .build()
@@ -470,7 +460,7 @@ internal object OpenLicenseAnimeSource {
                 val id = docs.optJSONObject(index)?.optString("identifier").orEmpty()
                 if (id.matches(Regex("[A-Za-z0-9._-]{1,120}"))) add(id)
             }
-        }.distinct().take(12)
+        }.distinct().take(18)
 
         coroutineScope {
             identifiers.map { identifier ->
@@ -537,12 +527,19 @@ internal object OpenLicenseAnimeSource {
     }
 
     internal fun parseEpisodeNumber(fileName: String): Int? {
-        val patterns = listOf(
+        val explicitPatterns = listOf(
             Regex("(?i)(?:s\\d{1,2}e|episode|episodio|ep|capitulo|cap)[ ._-]*0?(\\d{1,3})(?!\\d)"),
             Regex("(?i)(?:^|[ ._-])0?(\\d{1,3})[ ._-]*(?:episode|episodio|ep)(?:[ ._-]|$)")
         )
-        return patterns.firstNotNullOfOrNull { regex -> regex.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull() }
-            ?.takeIf { it in 1..999 }
+        val explicit = explicitPatterns.firstNotNullOfOrNull { regex ->
+            regex.find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        }
+        if (explicit != null) return explicit.takeIf { it in 1..999 }
+
+        // Common anime release names: "[Group] Title - 01 [1080p].mkv".
+        val fansubNumber = Regex("(?i)\\s[-–]\\s*0?(\\d{1,3})(?=\\s*(?:\\[|\\(|\\.|$))")
+            .find(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return fansubNumber?.takeIf { it in 1..99 && it !in 1900..2099 }
     }
 }
 
@@ -962,11 +959,11 @@ private fun AnimeDownloadDetailScreen(
                                 FilterChip(
                                     selected = season.id == anime.id,
                                     onClick = { if (season.id != anime.id) onSelectSeason(season) },
-                                    label = { Text("Temporada ${index + 1}", fontSize = 11.sp) }
+                                    label = { Text("${index + 1}. ${season.title}", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 )
                             }
                         }
-                        Text("Las temporadas se agrupan usando las relaciones de precuela/secuela del catálogo.", color = AnimeMuted, fontSize = 10.sp)
+                        Text("${seasons.size} partes relacionadas encontradas. Se muestran sus títulos y el año registrado para evitar confundir temporadas diferentes.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
                     }
                 }
             }
@@ -993,7 +990,7 @@ private fun AnimeDownloadDetailScreen(
                             "Nexa busca archivos de vídeo en Internet Archive y solo muestra los que incluyen una licencia Creative Commons o de dominio público reconocida. La licencia la declara quien subió el material; revisa la ficha original antes de descargar.",
                             color = Color(0xFFC6D1CA), fontSize = 11.sp, lineHeight = 16.sp
                         )
-                        Text("La búsqueda no garantiza que exista una copia descargable de este anime.", color = Color(0xFF9DAFA3), fontSize = 10.sp)
+                        Text("El catálogo puede mostrar todos los episodios aunque todavía no exista un archivo autorizado para descargar. No se inventan enlaces.", color = Color(0xFF9DAFA3), fontSize = 10.sp, lineHeight = 14.sp)
                     }
                 }
             }
@@ -1018,7 +1015,7 @@ private fun AnimeDownloadDetailScreen(
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = AnimeCard), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("No encontramos archivos descargables con licencia abierta.", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("No encontramos archivos directos autorizados.", color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text("El anime puede estar en el catálogo, pero no haber una copia que Nexa pueda descargar directamente. Puedes comprobar su disponibilidad legal en tu región.", color = AnimeMuted, fontSize = 11.sp, lineHeight = 16.sp)
                             OutlinedButton(onClick = { onOpenUrl(AnimeProviderLinks.justWatch(anime.title)) }) { Text("Dónde verlo legalmente") }
                         }
@@ -1041,10 +1038,10 @@ private fun AnimeDownloadDetailScreen(
                 }
             }
 
-            if (numberedFiles.isNotEmpty() && registeredEpisodes > 0) {
+            if (registeredEpisodes > 0) {
                 item {
-                    Text("Capítulos con archivo directo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Solo se habilitan capítulos que coinciden con un archivo encontrado.", color = AnimeMuted, fontSize = 10.sp)
+                    Text("Episodios de esta temporada", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("La lista procede del catálogo. Solo puedes marcar capítulos cuando Nexa encuentra un archivo directo permitido.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
                 items((1..registeredEpisodes.coerceAtMost(100)).toList(), key = { "episode-$it" }) { episode ->
                     val matching = numberedFiles.filter { it.episodeNumber == episode }
@@ -1068,7 +1065,7 @@ private fun AnimeDownloadDetailScreen(
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) { Text("Fuente", color = Color(0xFF8EB7FF), fontSize = 10.sp) }
                         } else {
-                            Text("No disponible", color = AnimeMuted, fontSize = 9.sp)
+                            Text("Sin archivo autorizado", color = AnimeMuted, fontSize = 9.sp)
                         }
                     }
                 }
