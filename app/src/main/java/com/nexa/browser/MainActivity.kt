@@ -49,7 +49,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.ArrowBack
@@ -68,15 +67,11 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.SportsSoccer
-import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -381,12 +376,6 @@ private fun NexaApp(
                                 }
                             }
                         },
-                        onShortcutSearch = { query ->
-                            val target = "https://www.google.com/search?q=${Uri.encode(query)}"
-                            address = target
-                            webView.loadUrl(target)
-                            screen = AppScreen.BROWSER
-                        },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenAI = { screen = AppScreen.AI },
                         onOpenAnime = { screen = AppScreen.ANIME },
@@ -671,7 +660,6 @@ private fun HomeScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
-    onShortcutSearch: (String) -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenAI: () -> Unit,
     onOpenAnime: () -> Unit,
