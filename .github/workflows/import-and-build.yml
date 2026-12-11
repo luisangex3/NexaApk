@@ -29,15 +29,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat nexa_payload/part_00.b64 nexa_payload/part_01.b64 nexa_payload/part_02.b64 | base64 --decode > /tmp/nexa-source.tar.xz
-          mkdir -p /tmp/nexa-source
-          tar -xJf /tmp/nexa-source.tar.xz -C /tmp/nexa-source
-          cp -a /tmp/nexa-source/. .
-          rm -rf nexa_payload
+          if [[ -f settings.gradle.kts && -f app/build.gradle.kts && -f app/src/main/AndroidManifest.xml ]]; then
+            echo "Nexa source is already present in the repository; skipping archive import."
+          elif [[ -f nexa_payload/part_00.b64 && -f nexa_payload/part_01.b64 && -f nexa_payload/part_02.b64 ]]; then
+            cat nexa_payload/part_00.b64 nexa_payload/part_01.b64 nexa_payload/part_02.b64 | base64 --decode > /tmp/nexa-source.tar.xz
+            mkdir -p /tmp/nexa-source
+            tar -xJf /tmp/nexa-source.tar.xz -C /tmp/nexa-source
+            cp -a /tmp/nexa-source/. .
+            rm -rf nexa_payload
+          else
+            echo "Neither a complete Nexa source tree nor the source archive was found."
+            exit 1
+          fi
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
-          echo "Nexa source extracted successfully."
+          echo "Nexa source is ready for compilation."
 
       - name: Commit extracted Android source (keep workflow files untouched)
         shell: bash
