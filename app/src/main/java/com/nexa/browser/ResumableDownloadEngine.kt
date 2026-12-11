@@ -290,6 +290,21 @@ internal object ResumableDownloadEngine {
         notificationManager(context).notify(notificationId(id), notification)
     }
 
+    internal fun notifyWaiting(context: Context, record: TransferRecord) {
+        ensureNotificationChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentTitle("Esperando conexión")
+            .setContentText(record.fileName)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("${record.fileName}\n${record.error}"))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppPendingIntent(context, record.id.hashCode()))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        notificationManager(context).notify(notificationId(record.id), notification)
+    }
+
     internal fun notifyFailed(context: Context, record: TransferRecord) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_error)
@@ -501,6 +516,19 @@ internal class ResumableDownloadWorker(
         } catch (error: IOException) {
             coroutineContext.ensureActive()
             val current = ResumableDownloadEngine.get(applicationContext, id) ?: record
+            val message = error.localizedMessage.orEmpty()
+            if (message.contains("no space left", true) || message.contains("enospc", true) ||
+                message.contains("insufficient storage", true) || message.contains("not enough space", true)) {
+                val failed = current.copy(
+                    status = TransferStatus.FAILED,
+                    bytesDownloaded = ResumableDownloadEngine.partFile(applicationContext, id).length(),
+                    error = "No hay espacio suficiente para continuar la descarga.",
+                    updatedAt = System.currentTimeMillis()
+                )
+                ResumableDownloadEngine.update(applicationContext, id) { failed }
+                ResumableDownloadEngine.notifyFailed(applicationContext, failed)
+                return Result.failure()
+            }
             val waiting = current.copy(
                 status = TransferStatus.WAITING,
                 bytesDownloaded = ResumableDownloadEngine.partFile(applicationContext, id).length(),
@@ -508,6 +536,7 @@ internal class ResumableDownloadWorker(
                 updatedAt = System.currentTimeMillis()
             )
             ResumableDownloadEngine.update(applicationContext, id) { waiting }
+            ResumableDownloadEngine.notifyWaiting(applicationContext, waiting)
             Result.retry()
         } catch (error: Exception) {
             val current = ResumableDownloadEngine.get(applicationContext, id) ?: record
