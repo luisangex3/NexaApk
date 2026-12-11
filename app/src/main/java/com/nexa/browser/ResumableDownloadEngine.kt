@@ -27,6 +27,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -475,13 +477,11 @@ internal class ResumableDownloadWorker(
     @Volatile
     private var activeCall: okhttp3.Call? = null
 
-    override fun onStopped() {
-        activeCall?.cancel()
-        activeCall = null
-        super.onStopped()
-    }
-
+    @OptIn(InternalCoroutinesApi::class)
     override suspend fun doWork(): Result {
+        coroutineContext[Job]?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
+            if (cause is CancellationException) activeCall?.cancel()
+        }
         val id = inputData.getString("transfer_id") ?: return Result.failure()
         var record = ResumableDownloadEngine.get(applicationContext, id) ?: return Result.failure()
         if (record.status == TransferStatus.PAUSED) return Result.failure()
