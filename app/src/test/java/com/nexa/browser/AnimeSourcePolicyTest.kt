@@ -29,6 +29,9 @@ class AnimeSourcePolicyTest {
         assertEquals(1, OpenLicenseAnimeSource.parseEpisodeNumber("Solo.Leveling.S01E01.1080p.mp4"))
         assertEquals(12, OpenLicenseAnimeSource.parseEpisodeNumber("Anime_Episode_012.webm"))
         assertEquals(3, OpenLicenseAnimeSource.parseEpisodeNumber("capitulo-03-final.mp4"))
+        assertEquals(1, OpenLicenseAnimeSource.parseEpisodeNumber("[SubsPlease] Tokyo Revengers - 01 [1080p].mkv"))
+        assertEquals(12, OpenLicenseAnimeSource.parseEpisodeNumber("Anime - 12 [720p].mp4"))
         assertEquals(null, OpenLicenseAnimeSource.parseEpisodeNumber("Anime.2024.1080p.mp4"))
+        assertEquals(null, OpenLicenseAnimeSource.parseEpisodeNumber("Anime - 2024 [1080p].mp4"))
     }
 }
