@@ -586,7 +586,7 @@ private fun httpRequest(
 internal fun AnimeSearchScreen(
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    onDownloadFile: (AnimeDownloadFile) -> Unit
+    onDownloadFile: (AnimeEntry, AnimeDownloadFile) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<AnimeEntry>()) }
@@ -734,13 +734,13 @@ internal fun AnimeSearchScreen(
                     downloadMessage = "Primero revisa la ficha y la licencia declarada por la fuente."
                 } else {
                     val selected = sourceFiles.filter { it.id in selectedFileIds }
-                    selected.forEach(onDownloadFile)
+                    selected.forEach { file -> onDownloadFile(selectedAnime!!, file) }
                     downloadMessage = "Se enviaron ${selected.size} archivo(s) al gestor de descargas."
                 }
             },
             onDownloadOne = { file ->
                 if (rightsConfirmed) {
-                    onDownloadFile(file)
+                    onDownloadFile(selectedAnime!!, file)
                     downloadMessage = "Descarga añadida: ${file.displayName}"
                 } else {
                     downloadMessage = "Revisa la ficha y confirma la licencia antes de descargar."
