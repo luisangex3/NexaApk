@@ -6,6 +6,11 @@ on:
     paths:
       - 'nexa_payload/**'
       - '.github/workflows/import-and-build.yml'
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
   workflow_dispatch:
 
 permissions:
