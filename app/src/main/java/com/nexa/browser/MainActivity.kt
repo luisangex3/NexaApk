@@ -1878,6 +1878,26 @@ private fun applyDownloadNetworkPolicy(context: Context, request: DownloadManage
     request.setAllowedOverRoaming(false)
 }
 
+private fun buildAnimeEpisodeFileName(seriesTitle: String, file: AnimeDownloadFile): String {
+    val sourceText = "${file.fileName} ${file.itemTitle}".lowercase(java.util.Locale.ROOT)
+    val languageTag = when {
+        Regex("""\\b(doblaje|doblada|dub(?:bed)?)\\b.*\\b(español|espanol|castellano|spanish)\\b|\\b(español|espanol|castellano|spanish)\\b.*\\b(doblaje|doblada|dub(?:bed)?)\\b""")
+            .containsMatchIn(sourceText) -> "[Doblaje Español]"
+        Regex("""\\b(sub(?:titulada|titulos|titled)?|sub español|sub esp)\\b""").containsMatchIn(sourceText) -> "[Sub Español]"
+        Regex("""\\b(latino|latin spanish|audio latino)\\b""").containsMatchIn(sourceText) -> "[Audio Latino]"
+        else -> "[Anime]"
+    }
+    val safeTitle = seriesTitle.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifBlank { "Anime" }
+    val episode = file.episodeNumber
+    val extension = file.fileName.substringAfterLast('.', "").takeIf { it.length in 2..8 }
+    return if (episode != null) {
+        val base = "$languageTag $safeTitle - Capítulo ${episode.toString().padStart(2, '0')}"
+        if (extension != null) "$base.$extension" else base
+    } else {
+        "$languageTag $safeTitle - ${file.displayName}"
+    }
+}
+
 private fun enqueueWebDownload(
     context: Context,
     manager: DownloadManager,
@@ -1892,25 +1912,19 @@ private fun enqueueWebDownload(
         "La página entregó una dirección de descarga no compatible."
     }
     val suggestedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        .replace(Regex("[\\/:*?\"<>|]"), "_")
+        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
         .ifBlank { "archivo_descargado" }
-    val fileName = uniqueDownloadName(manager, suggestedName)
-    val request = DownloadManager.Request(Uri.parse(url)).apply {
-        setTitle(fileName)
-        setDescription("Desde ${Uri.parse(url).host ?: "sitio web"}")
-        if (!mimeType.isNullOrBlank() && !mimeType.contains("*")) setMimeType(mimeType)
-        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        setVisibleInDownloadsUi(true)
-        applyDownloadNetworkPolicy(context, this)
-        allowScanningByMediaScanner()
-        if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
-        addRequestHeader("Accept", "*/*")
-        if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
-        if (!referer.isNullOrBlank()) addRequestHeader("Referer", referer)
-        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Nexa/$fileName")
-    }
-    manager.enqueue(request)
-    return fileName
+    val host = Uri.parse(url).host ?: "sitio web"
+    return ResumableDownloadEngine.enqueue(
+        context = context,
+        url = url,
+        suggestedFileName = suggestedName,
+        mimeType = mimeType.orEmpty(),
+        description = "Desde $host",
+        userAgent = userAgent.orEmpty(),
+        referer = referer.orEmpty(),
+        cookie = cookie.orEmpty()
+    )
 }
 
 private fun isLikelyDownloadUrl(url: String): Boolean {
@@ -1942,19 +1956,13 @@ private fun enqueueDirectDownload(context: Context, manager: DownloadManager, ra
         val suggestedName = URLUtil.guessFileName(url, null, null)
             .replace(Regex("[\\\\/:*?\"<>|]"), "_")
             .ifBlank { "archivo_descargado" }
-        val filename = uniqueDownloadName(manager, suggestedName)
-        val request = DownloadManager.Request(parsed).apply {
-            setTitle(filename)
-            setDescription("Enlace manual · ${parsed.host ?: "descarga directa"}")
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setVisibleInDownloadsUi(true)
-            applyDownloadNetworkPolicy(context, this)
-            allowScanningByMediaScanner()
-            addRequestHeader("Accept", "*/*")
-            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Nexa/$filename")
-        }
-        manager.enqueue(request)
-        callback("Descarga añadida: $filename")
+        val filename = ResumableDownloadEngine.enqueue(
+            context = context,
+            url = url,
+            suggestedFileName = suggestedName,
+            description = "Enlace manual · ${parsed.host ?: "descarga directa"}"
+        )
+        callback("Descarga añadida a la cola: $filename")
     } catch (e: Exception) {
         callback("No se pudo iniciar: ${e.localizedMessage ?: "error"}")
     }
