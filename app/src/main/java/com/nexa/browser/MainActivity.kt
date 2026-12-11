@@ -3,6 +3,7 @@ package com.nexa.browser
 import android.Manifest
 import android.app.DownloadManager
 import android.content.Context
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -140,6 +141,8 @@ private val White = Color(0xFFF4F4F6)
 class MainActivity : ComponentActivity() {
     private lateinit var downloadManager: DownloadManager
     private var externalUrl by mutableStateOf<String?>(null)
+    private var clipboardUrl by mutableStateOf<String?>(null)
+    private var lastClipboardLinkHandled: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,6 +157,11 @@ class MainActivity : ComponentActivity() {
             NexaApp(
                 downloadManager = downloadManager,
                 initialUrl = externalUrl,
+                clipboardUrl = clipboardUrl,
+                onClipboardHandled = {
+                    lastClipboardLinkHandled = clipboardUrl
+                    clipboardUrl = null
+                },
                 requestNotificationPermission = {
                     if (Build.VERSION.SDK_INT >= 33 &&
                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -165,10 +173,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        val copiedLink = readClipboardHttpUrl()
+        if (!copiedLink.isNullOrBlank() &&
+            copiedLink != lastClipboardLinkHandled &&
+            copiedLink != externalUrl
+        ) {
+            clipboardUrl = copiedLink
+        }
+    }
+
+    private fun readClipboardHttpUrl(): String? {
+        return try {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip ?: return null
+            if (clip.itemCount <= 0) return null
+            val copiedText = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+            extractHttpUrlFromText(copiedText)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         externalUrl = extractHttpUrl(intent)
+        if (!externalUrl.isNullOrBlank()) clipboardUrl = null
     }
 
     private fun extractHttpUrl(intent: Intent?): String? {
@@ -181,7 +213,11 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             else -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
         }.orEmpty()
-        val match = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE).find(sharedText)?.value
+        return extractHttpUrlFromText(sharedText)
+    }
+
+    private fun extractHttpUrlFromText(text: String): String? {
+        val match = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE).find(text)?.value
         return match?.trimEnd('.', ',', ';', ')', ']', '}', '!', '?')
     }
 
@@ -193,9 +229,15 @@ private enum class AppScreen { HOME, BROWSER, DOWNLOADS, AI, ANIME, BOOKMARKS, P
 private fun NexaApp(
     downloadManager: DownloadManager,
     initialUrl: String?,
+    clipboardUrl: String?,
+    onClipboardHandled: () -> Unit,
     requestNotificationPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    var showClipboardPrompt by remember { mutableStateOf(false) }
+    LaunchedEffect(clipboardUrl) {
+        showClipboardPrompt = !clipboardUrl.isNullOrBlank() && initialUrl.isNullOrBlank()
+    }
     var screen by remember { mutableStateOf(if (initialUrl.isNullOrBlank()) AppScreen.HOME else AppScreen.BROWSER) }
     var address by remember { mutableStateOf(initialUrl ?: "https://www.google.com") }
     var homeQuery by remember { mutableStateOf("") }
@@ -619,6 +661,51 @@ private fun SavedLinksScreen(
                 }
             }
         }
+    }
+
+    val pendingClipboardLink = clipboardUrl
+    if (showClipboardPrompt && !pendingClipboardLink.isNullOrBlank()) {
+        val host = runCatching { Uri.parse(pendingClipboardLink).host }.getOrNull().orEmpty()
+        AlertDialog(
+            onDismissRequest = {
+                showClipboardPrompt = false
+                onClipboardHandled()
+            },
+            containerColor = Panel,
+            title = { Text("¿Quieres abrir este enlace?", color = White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Encontramos un enlace web que copiaste.", color = Muted, fontSize = 13.sp)
+                    Text(
+                        host.ifBlank { pendingClipboardLink },
+                        color = Color(0xFF8FB7FF),
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        address = pendingClipboardLink
+                        webView.loadUrl(pendingClipboardLink)
+                        screen = AppScreen.BROWSER
+                        showClipboardPrompt = false
+                        onClipboardHandled()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                ) { Text("Ir al enlace") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showClipboardPrompt = false
+                        onClipboardHandled()
+                    }
+                ) { Text("Ahora no", color = Muted) }
+            }
+        )
     }
 }
 
