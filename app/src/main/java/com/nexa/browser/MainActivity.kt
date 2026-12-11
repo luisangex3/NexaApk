@@ -1192,6 +1192,7 @@ private fun DownloadsScreen(
                 }
             }
         }
+    }
 
     if (showDirectDialog) {
         AlertDialog(
