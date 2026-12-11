@@ -555,6 +555,51 @@ private fun NexaApp(
             }
         }
     }
+
+    val pendingClipboardLink = clipboardUrl
+    if (showClipboardPrompt && !pendingClipboardLink.isNullOrBlank()) {
+        val host = runCatching { Uri.parse(pendingClipboardLink).host }.getOrNull().orEmpty()
+        AlertDialog(
+            onDismissRequest = {
+                showClipboardPrompt = false
+                onClipboardHandled()
+            },
+            containerColor = Panel,
+            title = { Text("¿Quieres abrir este enlace?", color = White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Encontramos un enlace web que copiaste.", color = Muted, fontSize = 13.sp)
+                    Text(
+                        host.ifBlank { pendingClipboardLink },
+                        color = Color(0xFF8FB7FF),
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        address = pendingClipboardLink
+                        webView.loadUrl(pendingClipboardLink)
+                        screen = AppScreen.BROWSER
+                        showClipboardPrompt = false
+                        onClipboardHandled()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                ) { Text("Ir al enlace") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showClipboardPrompt = false
+                        onClipboardHandled()
+                    }
+                ) { Text("Ahora no", color = Muted) }
+            }
+        )
+    }
 }
 
 @Composable
@@ -663,50 +708,6 @@ private fun SavedLinksScreen(
         }
     }
 
-    val pendingClipboardLink = clipboardUrl
-    if (showClipboardPrompt && !pendingClipboardLink.isNullOrBlank()) {
-        val host = runCatching { Uri.parse(pendingClipboardLink).host }.getOrNull().orEmpty()
-        AlertDialog(
-            onDismissRequest = {
-                showClipboardPrompt = false
-                onClipboardHandled()
-            },
-            containerColor = Panel,
-            title = { Text("¿Quieres abrir este enlace?", color = White, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Encontramos un enlace web que copiaste.", color = Muted, fontSize = 13.sp)
-                    Text(
-                        host.ifBlank { pendingClipboardLink },
-                        color = Color(0xFF8FB7FF),
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        address = pendingClipboardLink
-                        webView.loadUrl(pendingClipboardLink)
-                        screen = AppScreen.BROWSER
-                        showClipboardPrompt = false
-                        onClipboardHandled()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
-                ) { Text("Ir al enlace") }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showClipboardPrompt = false
-                        onClipboardHandled()
-                    }
-                ) { Text("Ahora no", color = Muted) }
-            }
-        )
-    }
 }
 
 @Composable
