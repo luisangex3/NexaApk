@@ -203,12 +203,20 @@ private fun NexaApp(
     var showMessage by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var mediaCandidates by remember { mutableStateOf(emptyList<MediaCandidate>()) }
+    val browserPrefs = remember { context.getSharedPreferences("nexa_browser_settings", Context.MODE_PRIVATE) }
+    var dataSaver by remember { mutableStateOf(browserPrefs.getBoolean("data_saver", false)) }
 
     val webView = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
+            settings.loadsImagesAutomatically = !dataSaver
+            settings.blockNetworkImage = dataSaver
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
             settings.allowFileAccess = false
             settings.allowContentAccess = true
             settings.javaScriptCanOpenWindowsAutomatically = false
@@ -220,7 +228,7 @@ private fun NexaApp(
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     val bucket = newProgress / 10
-                    if (newProgress >= 65 && view != null && bucket != lastScanProgressBucket) {
+                    if (newProgress == 100 && view != null && bucket != lastScanProgressBucket) {
                         lastScanProgressBucket = bucket
                         scanPageMedia(view) { detected ->
                             mediaCandidates = mergeMediaCandidates(mediaCandidates, detected)
@@ -239,6 +247,7 @@ private fun NexaApp(
             }
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    lastScanProgressBucket = -1
                     if (!url.isNullOrBlank()) address = url
                     mediaCandidates = emptyList()
                 }
@@ -314,6 +323,12 @@ private fun NexaApp(
         }
     }
 
+    LaunchedEffect(dataSaver) {
+        webView.settings.loadsImagesAutomatically = !dataSaver
+        webView.settings.blockNetworkImage = dataSaver
+        browserPrefs.edit().putBoolean("data_saver", dataSaver).apply()
+    }
+
     LaunchedEffect(initialUrl) {
         val sharedUrl = initialUrl?.trim()?.takeIf {
             it.startsWith("https://", true) || it.startsWith("http://", true)
@@ -358,8 +373,10 @@ private fun NexaApp(
                                     webView.loadUrl(address)
                                     screen = AppScreen.BROWSER
                                 } else {
-                                    aiPrompt = typed
-                                    screen = AppScreen.AI
+                                    val target = "https://www.google.com/search?q=${Uri.encode(typed)}"
+                                    address = target
+                                    webView.loadUrl(target)
+                                    screen = AppScreen.BROWSER
                                 }
                             }
                         },
@@ -372,7 +389,9 @@ private fun NexaApp(
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenAI = { screen = AppScreen.AI },
                         onOpenAnime = { screen = AppScreen.ANIME },
-                        onOpenHistory = { screen = AppScreen.WINDOWS }
+                        onOpenHistory = { screen = AppScreen.WINDOWS },
+                        onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
+                        onOpenBrowser = { screen = AppScreen.BROWSER }
                     )
                     AppScreen.BROWSER -> BrowserScreen(
                         webView = webView,
@@ -473,7 +492,12 @@ private fun NexaApp(
                         isHistory = false,
                         onOpen = { url -> address = url; webView.loadUrl(url); screen = AppScreen.BROWSER }
                     )
-                    AppScreen.PROFILE -> ProfileScreen(onBack = { screen = AppScreen.HOME })
+                    AppScreen.PROFILE -> ProfileScreen(
+                        onBack = { screen = AppScreen.HOME },
+                        dataSaver = dataSaver,
+                        onDataSaverChange = { dataSaver = it },
+                        requestNotificationPermission = requestNotificationPermission
+                    )
                     AppScreen.WINDOWS -> SavedLinksScreen(
                         title = "Historial",
                         isHistory = true,
@@ -645,13 +669,15 @@ private fun HomeScreen(
     onOpenDownloads: () -> Unit,
     onOpenAI: () -> Unit,
     onOpenAnime: () -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenBrowser: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(66.dp))
+        Spacer(Modifier.height(42.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Box(
                 modifier = Modifier.size(43.dp).clip(RoundedCornerShape(15.dp)).background(Blue),
@@ -663,56 +689,59 @@ private fun HomeScreen(
             Text("Nexa", color = White, fontSize = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.4).sp)
             Text("✦", color = Teal, fontSize = 22.sp, modifier = Modifier.padding(start = 3.dp, bottom = 22.dp))
         }
-        Surface(color = Color(0xFF153D79), shape = RoundedCornerShape(30.dp), modifier = Modifier.padding(top = 4.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFFBBD4FF), modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Buscar con inteligencia", color = White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-            }
-        }
-        Spacer(Modifier.height(37.dp))
+        Text(
+            "Navega, descubre anime y descarga tus archivos",
+            color = Muted,
+            fontSize = 12.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Spacer(Modifier.height(28.dp))
         SearchBar(
             value = query,
             onValueChange = onQueryChange,
-            hint = "Busca o introduce una URL",
+            hint = "Buscar en la web o introducir una URL",
             onSearch = onSearch,
             trailing = { Icon(Icons.Default.Search, contentDescription = "Buscar", tint = White, modifier = Modifier.size(24.dp)) }
         )
-        Spacer(Modifier.height(27.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Shortcut(Icons.Default.Newspaper, "Noticias", Color(0xFF8FCBC1), Modifier.weight(1f)) { onShortcutSearch("noticias de hoy") }
+        Spacer(Modifier.height(26.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Explorar", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenAnime) { Text("Ver anime", color = Color(0xFF8FB7FF), fontSize = 12.sp) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Shortcut(Icons.Default.VideoLibrary, "Anime", Color(0xFF8EB7FF), Modifier.weight(1f)) { onOpenAnime() }
-            Shortcut(Icons.Default.SportsSoccer, "Fútbol", Color(0xFFEAECEF), Modifier.weight(1f)) { onShortcutSearch("noticias y resultados de fútbol") }
-            Shortcut(Icons.Default.AutoAwesome, "IA", Color(0xFFB49AFF), Modifier.weight(1f)) { onOpenAI() }
+            Shortcut(Icons.Default.Search, "Navegador", Color(0xFF83D3C0), Modifier.weight(1f)) { onOpenBrowser() }
+            Shortcut(Icons.Default.AutoAwesome, "Chat con IA", Color(0xFFB49AFF), Modifier.weight(1f)) { onOpenAI() }
         }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Spacer(Modifier.height(22.dp))
+        Text("Tu actividad", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Shortcut(Icons.Default.Download, "Descargas", Color(0xFF8FB7FF), Modifier.weight(1f)) { onOpenDownloads() }
             Shortcut(Icons.Default.History, "Historial", Muted, Modifier.weight(1f)) { onOpenHistory() }
-            Shortcut(Icons.Default.Security, "Privacidad", Muted, Modifier.weight(1f)) { onShortcutSearch("privacidad y seguridad en Internet") }
-            Shortcut(Icons.Default.Folder, "Archivos", Muted, Modifier.weight(1f)) { onOpenDownloads() }
-            Shortcut(Icons.Default.Apps, "Herramientas", Muted, Modifier.weight(1f)) { onOpenDownloads() }
+            Shortcut(Icons.Default.BookmarkBorder, "Marcadores", Color(0xFFFFD58B), Modifier.weight(1f)) { onOpenBookmarks() }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(22.dp))
         Surface(
             color = Color(0xFF151922),
             shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)
         ) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF233B60)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Download, tint = Color(0xFF8FB7FF), contentDescription = null, modifier = Modifier.size(23.dp))
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF233B60)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Download, tint = Color(0xFF8FB7FF), contentDescription = null, modifier = Modifier.size(24.dp))
                 }
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Gestor de descargas", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("MP4, MP3, PDF, ZIP y muchos más", color = Muted, fontSize = 10.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Gestor de descargas", color = White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Progreso, archivos y estado de cada tarea", color = Muted, fontSize = 10.sp)
                 }
                 TextButton(onClick = onOpenDownloads) { Text("Abrir", color = Color(0xFF8FB7FF), fontWeight = FontWeight.SemiBold) }
             }
         }
     }
 }
-
 @Composable
 private fun Shortcut(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -785,7 +814,7 @@ private fun BrowserScreen(
         // Some pages attach their video source after the initial document load.
         // Re-scan while the browser is visible, without intercepting protected streams.
         while (true) {
-            delay(2200)
+            delay(5500)
             scanPageMedia(webView) { detected -> onMediaDetected(detected) }
         }
     }
