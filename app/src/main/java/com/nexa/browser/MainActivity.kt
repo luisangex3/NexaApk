@@ -554,9 +554,8 @@ private fun NexaApp(
                 }
             }
         }
-    }
 
-    val pendingClipboardLink = clipboardUrl
+        val pendingClipboardLink = clipboardUrl
     if (showClipboardPrompt && !pendingClipboardLink.isNullOrBlank()) {
         val host = runCatching { Uri.parse(pendingClipboardLink).host }.getOrNull().orEmpty()
         AlertDialog(
@@ -599,6 +598,7 @@ private fun NexaApp(
                 ) { Text("Ahora no", color = Muted) }
             }
         )
+    }
     }
 }
 
