@@ -381,7 +381,7 @@ internal object AnimeCatalogRepository {
 
     private suspend fun fetchSeasonRelations(animeId: Int): List<AnimeEntry> = withContext(Dispatchers.IO) {
         val graphQl = """
-            query RelatedAnime(${'
+            query RelatedAnime(${ '
                 relations {
                   edges {
                     relationType
@@ -1402,8 +1402,8 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1024L -> "%.0f KB".format(Locale.ROOT, bytes / 1024.0)
     else -> "$bytes B"
 }
-}id: Int) {
-              Media(id: ${'
+ }id: Int) {
+              Media(id: ${ '
                 relations {
                   edges {
                     relationType
@@ -2424,7 +2424,7 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1024L -> "%.0f KB".format(Locale.ROOT, bytes / 1024.0)
     else -> "$bytes B"
 }
-}id, type: ANIME) {
+ }id, type: ANIME) {
                 relations {
                   edges {
                     relationType
