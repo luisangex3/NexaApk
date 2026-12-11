@@ -457,6 +457,15 @@ internal class ResumableDownloadWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
 
+    @Volatile
+    private var activeCall: okhttp3.Call? = null
+
+    override fun onStopped() {
+        activeCall?.cancel()
+        activeCall = null
+        super.onStopped()
+    }
+
     override suspend fun doWork(): Result {
         val id = inputData.getString("transfer_id") ?: return Result.failure()
         var record = ResumableDownloadEngine.get(applicationContext, id) ?: return Result.failure()
@@ -490,6 +499,7 @@ internal class ResumableDownloadWorker(
             ResumableDownloadEngine.notifyFailed(applicationContext, failed)
             Result.failure()
         } catch (error: IOException) {
+            coroutineContext.ensureActive()
             val current = ResumableDownloadEngine.get(applicationContext, id) ?: record
             val waiting = current.copy(
                 status = TransferStatus.WAITING,
@@ -540,9 +550,12 @@ internal class ResumableDownloadWorker(
                     }
                 }
 
+            val call = OkHttpClientHolder.client.newCall(requestBuilder.build())
+            activeCall = call
             val response = try {
-                OkHttpClientHolder.client.newCall(requestBuilder.build()).execute()
+                call.execute()
             } catch (e: IOException) {
+                activeCall = null
                 throw e
             }
 
@@ -688,6 +701,7 @@ internal class ResumableDownloadWorker(
                 }
             } finally {
                 response.close()
+                if (activeCall === call) activeCall = null
             }
 
             if (!restartFromZero) throw IOException("No se pudo continuar la descarga.")
