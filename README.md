@@ -156,3 +156,21 @@ Las llamadas GraphQL se realizan mediante POST a `https://graphql.anilist.co`. A
 - GitHub Actions se ejecuta al cambiar el código de app/, las pruebas o la configuración Gradle, además de permitir ejecución manual.
 
 Límite de fuentes: el catálogo puede mostrar temporadas y episodios aunque no haya un archivo descargable autorizado. Nexa mantiene la descarga directa de anime en proveedores con licencias abiertas declaradas y no desbloquea DRM, reproductores protegidos ni restricciones de sitios. La búsqueda en JustWatch y Crunchyroll sirve para descubrir disponibilidad de reproducción; sus planes offline permanecen dentro de sus aplicaciones oficiales.
+
+
+## Nexa 0.10.0 — descargas persistentes y reanudables
+
+- Se incorpora un motor de descargas basado en WorkManager y OkHttp para URLs HTTP/HTTPS que entregan archivos directos.
+- Cada transferencia se registra localmente y sigue visible al cerrar y volver a abrir Nexa. Al iniciar la app se recuperan tareas que quedaron en cola o interrumpidas.
+- Las descargas largas muestran una notificación de progreso de Android y actualizan su porcentaje, tamaño recibido y estado.
+- Se añaden controles en la pantalla de Transferencias: pausar, continuar, reintentar, abrir y eliminar.
+- La pausa cancela la conexión activa y conserva el archivo parcial `.part`.
+- En una interrupción de red, WorkManager reintenta cuando vuelve a haber conectividad. Si el servidor responde con HTTP Range/206, Nexa continúa desde el último byte y comprueba `ETag`, `Last-Modified` y `Content-Range`.
+- Si el servidor no acepta Range o cambió el recurso, Nexa reinicia esa descarga en vez de concatenar fragmentos incompatibles.
+- El archivo final se publica en `Descargas/Nexa` cuando la transferencia llega a EOF y supera la comprobación de tamaño. El archivo parcial no se muestra como un vídeo terminado.
+- Para descargas de episodios, Nexa construye nombres del tipo `[Doblaje Español] Tokyo Revengers - Capítulo 01.mp4` cuando el título o nombre de archivo de origen identifica el idioma. Cuando no hay metadatos de idioma, usa `[Anime]` y no inventa el doblaje.
+- Las descargas antiguas hechas por Android DownloadManager siguen apareciendo en una sección separada para conservar el historial previo.
+
+### Límites de reanudación
+
+La reanudación byte a byte requiere que el servidor ofrezca HTTP Range y devuelva una respuesta 206 coherente. Si el servidor solo entrega una respuesta completa 200, Nexa vuelve a descargar desde cero para evitar archivos dañados. Enlaces temporales, sesiones caducadas, DRM y listas de streaming (HLS/DASH) no se convierten en archivos directos. WorkManager puede continuar tareas después de cerrar la interfaz o de que Android termine el proceso; si el usuario fuerza la detención de la aplicación desde Ajustes, Android detiene las tareas hasta que la vuelva a abrir.
