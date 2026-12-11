@@ -562,6 +562,23 @@ internal class ResumableDownloadWorker(
             val current = ResumableDownloadEngine.get(applicationContext, id) ?: return Result.failure()
             if (current.status == TransferStatus.PAUSED) return Result.failure()
             val offset = part.length()
+            val resumeValidator = current.etag.takeIf { it.isNotBlank() && !it.startsWith("W/", true) }
+                ?: current.lastModified.takeIf { it.isNotBlank() }
+            if (offset > 0L && resumeValidator.isNullOrBlank()) {
+                if (part.exists() && !part.delete()) {
+                    throw IOException("No se pudo reiniciar el archivo parcial de forma segura.")
+                }
+                ResumableDownloadEngine.update(applicationContext, id) {
+                    it.copy(
+                        bytesDownloaded = 0L,
+                        totalBytes = -1L,
+                        etag = "",
+                        lastModified = "",
+                        updatedAt = System.currentTimeMillis()
+                    )
+                }
+                continue
+            }
 
             val requestBuilder = Request.Builder()
                 .url(current.url)
@@ -573,9 +590,7 @@ internal class ResumableDownloadWorker(
                     if (current.cookie.isNotBlank()) header("Cookie", current.cookie)
                     if (offset > 0L) {
                         header("Range", "bytes=$offset-")
-                        val validator = current.etag.takeIf { it.isNotBlank() && !it.startsWith("W/") }
-                            ?: current.lastModified.takeIf { it.isNotBlank() }
-                        if (!validator.isNullOrBlank()) header("If-Range", validator)
+                        header("If-Range", resumeValidator!!)
                     }
                 }
 
