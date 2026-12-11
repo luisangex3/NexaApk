@@ -608,6 +608,11 @@ private fun SavedLinksScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(entry.title.ifBlank { entry.url }, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(entry.url, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${android.text.format.DateFormat.getDateFormat(context).format(java.util.Date(entry.updatedAt))} · ${android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(entry.updatedAt))}",
+                                color = Color(0xFF777D8A),
+                                fontSize = 9.sp
+                            )
                         }
                         IconButton(onClick = {
                             if (isHistory) BrowserLinkStore.removeHistory(context, entry.url)
@@ -1018,7 +1023,8 @@ private data class DownloadItem(
     val status: Int,
     val bytes: Long,
     val total: Long,
-    val localUri: String?
+    val localUri: String?,
+    val reason: Int
 )
 
 @Composable
@@ -1030,7 +1036,6 @@ private fun DownloadsScreen(
 ) {
     val context = LocalContext.current
     var items by remember { mutableStateOf(emptyList<DownloadItem>()) }
-    var tab by remember { mutableStateOf("Descargar") }
     var typeFilter by remember { mutableStateOf("Todo") }
     var sourceFilter by remember { mutableStateOf("Todas") }
     var placeFilter by remember { mutableStateOf("Descargas") }
@@ -1043,7 +1048,7 @@ private fun DownloadsScreen(
     LaunchedEffect(refreshKey) {
         while (true) {
             items = queryDownloads(downloadManager)
-            delay(1800)
+            delay(1000)
         }
     }
 
@@ -1097,59 +1102,39 @@ private fun DownloadsScreen(
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = White) }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            listOf("Descargar", "Subir", "Guardado en Drive").forEach { item ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { tab = item }) {
-                    Text(item, color = if (tab == item) White else Muted, fontWeight = if (tab == item) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp)
-                    Spacer(Modifier.height(7.dp))
-                    if (tab == item) Box(Modifier.width(30.dp).height(3.dp).clip(CircleShape).background(White))
-                }
-            }
-        }
         Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(Color(0xFF292A2D)))
-        if (tab != "Descargar") {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterMenu("Tipo", typeFilter, listOf("Todo", "Vídeos", "Audio", "Imágenes", "Documentos", "Comprimidos", "APK", "Código", "Otros")) { typeFilter = it }
+            FilterMenu("Fuente", sourceFilter, listOf("Todas", "Página web", "Enlace manual")) { sourceFilter = it }
+            FilterMenu("Ubicación", placeFilter, listOf("Descargas", "Descargas/Nexa")) { placeFilter = it }
+            FilterMenu("Progreso", progressFilter, listOf("Todo", "En curso", "Completadas", "Fallidas")) { progressFilter = it }
+        }
+        StorageInfo()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Descargas", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            Text("${filtered.size} archivos", color = Muted, fontSize = 12.sp)
+        }
+        if (filtered.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
-                    Icon(if (tab == "Subir") Icons.Default.Upload else Icons.Default.Cloud, contentDescription = null, tint = Muted, modifier = Modifier.size(45.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF777A83), modifier = Modifier.size(54.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text(if (tab == "Subir") "Subidas próximamente" else "Drive próximamente", color = White, fontWeight = FontWeight.SemiBold)
-                    Text("Primero estamos priorizando las descargas locales.", color = Muted, fontSize = 12.sp)
+                    Text("Todavía no hay descargas", color = White, fontWeight = FontWeight.SemiBold)
+                    Text("Abre una página o pega un enlace directo para empezar.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(15.dp))
+                    Button(onClick = { showDirectDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
+                        Text("Descargar enlace")
+                    }
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterMenu("Tipo", typeFilter, listOf("Todo", "Vídeos", "Audio", "Imágenes", "Documentos", "Comprimidos", "APK", "Código", "Otros")) { typeFilter = it }
-                FilterMenu("Fuente", sourceFilter, listOf("Todas", "Página web", "Enlace manual")) { sourceFilter = it }
-                FilterMenu("Ubicación", placeFilter, listOf("Descargas", "Descargas/Nexa")) { placeFilter = it }
-                FilterMenu("Progreso", progressFilter, listOf("Todo", "En curso", "Completadas", "Fallidas")) { progressFilter = it }
-            }
-            StorageInfo()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Descargas", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                Text("${filtered.size} archivos", color = Muted, fontSize = 12.sp)
-            }
-            if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF777A83), modifier = Modifier.size(54.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text("Todavía no hay descargas", color = White, fontWeight = FontWeight.SemiBold)
-                        Text("Abre una página o pega un enlace directo para empezar.", color = Muted, fontSize = 12.sp)
-                        Spacer(Modifier.height(15.dp))
-                        Button(onClick = { showDirectDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
-                            Text("Descargar enlace")
-                        }
-                    }
-                }
-            } else {
-                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
-                    items(filtered, key = { it.id }) { item ->
-                        DownloadRow(
-                            item = item,
-                            onOpen = { openDownloadedFile(context, downloadManager, item) },
-                            onDelete = { downloadManager.remove(item.id); onRefresh() }
-                        )
-                    }
+            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
+                items(filtered, key = { it.id }) { item ->
+                    DownloadRow(
+                        item = item,
+                        onOpen = { openDownloadedFile(context, downloadManager, item) },
+                        onDelete = { downloadManager.remove(item.id); onRefresh() }
+                    )
                 }
             }
         }
@@ -1230,16 +1215,39 @@ private fun StorageInfo() {
     }
 }
 
+private fun downloadFailureReason(reason: Int): String = when (reason) {
+    DownloadManager.ERROR_CANNOT_RESUME -> "Conexión interrumpida: no se pudo reanudar"
+    DownloadManager.ERROR_DEVICE_NOT_FOUND -> "No se encontró el almacenamiento"
+    DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "Ya existe un archivo con ese nombre"
+    DownloadManager.ERROR_FILE_ERROR -> "Error al guardar el archivo"
+    DownloadManager.ERROR_HTTP_DATA_ERROR -> "Error al recibir datos del servidor"
+    DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Espacio de almacenamiento insuficiente"
+    DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "El enlace redirige demasiadas veces"
+    DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "El servidor rechazó la descarga"
+    DownloadManager.ERROR_UNKNOWN -> "Error de descarga desconocido"
+    in 400..499 -> "El servidor rechazó la solicitud (HTTP $reason)"
+    in 500..599 -> "El servidor tuvo un problema (HTTP $reason)"
+    else -> "Error de descarga · código $reason"
+}
+
+private fun downloadPauseReason(reason: Int): String = when (reason) {
+    DownloadManager.PAUSED_QUEUED_FOR_WIFI -> "En pausa · esperando Wi‑Fi"
+    DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "En pausa · esperando conexión"
+    DownloadManager.PAUSED_WAITING_TO_RETRY -> "En pausa · reintentando conexión"
+    else -> "Descarga en pausa"
+}
+
 @Composable
 private fun DownloadRow(item: DownloadItem, onOpen: () -> Unit, onDelete: () -> Unit) {
     val progress = if (item.total > 0) (item.bytes.toFloat() / item.total.toFloat()).coerceIn(0f, 1f) else 0f
+    val percent = if (item.total > 0) "${(progress * 100).toInt()}%" else ""
     val state = when (item.status) {
-        DownloadManager.STATUS_SUCCESSFUL -> "Completada"
-        DownloadManager.STATUS_FAILED -> "Error de descarga"
-        DownloadManager.STATUS_PAUSED -> "Pausada"
-        DownloadManager.STATUS_PENDING -> "En espera"
-        DownloadManager.STATUS_RUNNING -> "Descargando ${"%.0f".format(progress * 100)}%"
-        else -> "Preparando"
+        DownloadManager.STATUS_SUCCESSFUL -> "Descarga completada"
+        DownloadManager.STATUS_FAILED -> downloadFailureReason(item.reason)
+        DownloadManager.STATUS_PAUSED -> downloadPauseReason(item.reason)
+        DownloadManager.STATUS_PENDING -> "En cola"
+        DownloadManager.STATUS_RUNNING -> if (percent.isNotBlank()) "Descargando · $percent" else "Descargando"
+        else -> "Preparando descarga"
     }
     val classification = classifyFile(item.title, item.mimeType)
     val (icon, tint, tile) = when (classification.kind) {
@@ -1274,8 +1282,12 @@ private fun DownloadRow(item: DownloadItem, onOpen: () -> Unit, onDelete: () -> 
                     Text("  ·  ${item.description}", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Text(state, color = Muted, fontSize = 11.sp)
-            Text("${formatBytes(item.bytes)}${if (item.total > 0) " / ${formatBytes(item.total)}" else ""}", color = Muted, fontSize = 10.sp)
+            Text(state, color = if (item.status == DownloadManager.STATUS_FAILED) Color(0xFFFF9B9B) else Muted, fontSize = 11.sp, maxLines = 2)
+            Text(
+                "${formatBytes(item.bytes)}${if (item.total > 0) " / ${formatBytes(item.total)} · $percent" else ""}",
+                color = Muted,
+                fontSize = 10.sp
+            )
             if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) {
                 Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(CircleShape).background(Color(0xFF3A3C44))) {
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(Blue))
@@ -1401,7 +1413,12 @@ private fun AiScreen(initialPrompt: String, onOpenWebSearch: (String) -> Unit, o
 }
 
 @Composable
-private fun ProfileScreen(onBack: () -> Unit) {
+private fun ProfileScreen(
+    onBack: () -> Unit,
+    dataSaver: Boolean,
+    onDataSaverChange: (Boolean) -> Unit,
+    requestNotificationPermission: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("nexa_ai", Context.MODE_PRIVATE) }
     val downloadPrefs = remember { context.getSharedPreferences("nexa_downloads", Context.MODE_PRIVATE) }
@@ -1448,6 +1465,28 @@ private fun ProfileScreen(onBack: () -> Unit) {
             )
         }
         Text("Este ajuste se aplica a las descargas nuevas. No reduce el tamaño del archivo.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 6.dp))
+
+        Spacer(Modifier.height(22.dp))
+        Text("Navegador", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Ahorro de datos", color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Reduce las imágenes de las páginas. Las portadas del catálogo usan versiones ligeras.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+            Switch(checked = dataSaver, onCheckedChange = onDataSaverChange)
+        }
+
+        Spacer(Modifier.height(22.dp))
+        Text("Notificaciones", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Android mostrará el progreso mientras descarga y avisará cuando termine o falle.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        OutlinedButton(
+            onClick = requestNotificationPermission,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+        ) {
+            Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("Permitir notificaciones de descargas")
+        }
     }
 }
 
@@ -1799,6 +1838,7 @@ private fun queryDownloads(manager: DownloadManager): List<DownloadItem> {
         val bytesCol = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
         val totalCol = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
         val uriCol = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+        val reasonCol = c.getColumnIndex(DownloadManager.COLUMN_REASON)
         while (c.moveToNext()) {
             result += DownloadItem(
                 id = if (idCol >= 0) c.getLong(idCol) else 0L,
@@ -1808,7 +1848,8 @@ private fun queryDownloads(manager: DownloadManager): List<DownloadItem> {
                 status = if (statusCol >= 0) c.getInt(statusCol) else -1,
                 bytes = if (bytesCol >= 0) c.getLong(bytesCol) else 0L,
                 total = if (totalCol >= 0) c.getLong(totalCol) else -1L,
-                localUri = if (uriCol >= 0) c.getString(uriCol) else null
+                localUri = if (uriCol >= 0) c.getString(uriCol) else null,
+                reason = if (reasonCol >= 0) c.getInt(reasonCol) else 0
             )
         }
     }
