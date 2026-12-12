@@ -108,6 +108,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -408,6 +409,18 @@ private fun NexaApp(
 
     val activeTab = browserTabs.firstOrNull { it.id == activeTabId }
     val webView = activeTab?.webView
+    val latestBrowserTabs by rememberUpdatedState(browserTabs)
+
+    fun navigateInActiveTab(target: String) {
+        address = target
+        val activeView = browserTabs.firstOrNull { it.id == activeTabId }?.webView
+        if (activeView != null) {
+            activeView.loadUrl(target)
+        } else {
+            createBrowserTab(false, target)
+        }
+        screen = AppScreen.BROWSER
+    }
 
     LaunchedEffect(Unit) {
         if (browserTabs.isEmpty()) createBrowserTab(false, initialUrl ?: "about:blank")
@@ -430,8 +443,8 @@ private fun NexaApp(
 
     DisposableEffect(Unit) {
         onDispose {
-            browserTabs.forEach(::destroyBrowserTab)
-            browserTabs.mapNotNull { it.profileName }.distinct().forEach { name ->
+            latestBrowserTabs.forEach(::destroyBrowserTab)
+            latestBrowserTabs.mapNotNull { it.profileName }.distinct().forEach { name ->
                 runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(name) }
             }
         }
@@ -446,8 +459,10 @@ private fun NexaApp(
     }
 
     LaunchedEffect(dataSaver) {
-        webView.settings.loadsImagesAutomatically = !dataSaver
-        webView.settings.blockNetworkImage = dataSaver
+        browserTabs.forEach { tab ->
+            tab.webView.settings.loadsImagesAutomatically = !dataSaver
+            tab.webView.settings.blockNetworkImage = dataSaver
+        }
         browserPrefs.edit().putBoolean("data_saver", dataSaver).apply()
     }
 
@@ -477,7 +492,7 @@ private fun NexaApp(
         Scaffold(
             containerColor = Black,
             bottomBar = {
-                if (screen != AppScreen.PROFILE) {
+                if (screen !in setOf(AppScreen.PROFILE, AppScreen.TABS)) {
                     NexaBottomBar(screen = screen, onNavigate = { screen = it })
                 }
             }
@@ -492,8 +507,7 @@ private fun NexaApp(
                             if (typed.isNotEmpty()) {
                                 if (looksLikeUrl(typed)) {
                                     address = normalizeUrl(typed)
-                                    webView.loadUrl(address)
-                                    screen = AppScreen.BROWSER
+                                    navigateInActiveTab(address)
                                 } else {
                                     searchReturnScreen = AppScreen.HOME
                                     searchInitialQuery = typed
@@ -518,18 +532,50 @@ private fun NexaApp(
                         initialQuery = searchInitialQuery,
                         onBack = { screen = searchReturnScreen },
                         onOpenWeb = { target ->
-                            address = target
-                            webView.loadUrl(target)
-                            screen = AppScreen.BROWSER
+                            navigateInActiveTab(target)
                         },
                         onOpenAnime = { title ->
                             animeInitialQuery = title
                             screen = AppScreen.ANIME
                         }
                     )
-                    AppScreen.BROWSER -> BrowserScreen(
+                    AppScreen.TABS -> BrowserTabsScreen(
+                        tabs = browserTabs.map { tab ->
+                            NexaBrowserTabInfo(
+                                id = tab.id,
+                                title = tab.title,
+                                url = tab.url,
+                                host = runCatching { Uri.parse(tab.url).host.orEmpty().removePrefix("www.") }.getOrDefault(""),
+                                isIncognito = tab.isIncognito,
+                                isActive = tab.id == activeTabId
+                            )
+                        },
+                        incognitoSelected = browserTabs.firstOrNull { it.id == activeTabId }?.isIncognito ?: false,
+                        incognitoSupported = incognitoSupported,
+                        onBack = { screen = AppScreen.BROWSER },
+                        onSelectMode = { privateMode ->
+                            if (privateMode && browserTabs.none { it.isIncognito }) {
+                                createBrowserTab(true)
+                            } else if (!privateMode && browserTabs.none { !it.isIncognito }) {
+                                createBrowserTab(false)
+                            }
+                        },
+                        onNewTab = { privateMode -> createBrowserTab(privateMode); screen = AppScreen.BROWSER },
+                        onSelectTab = { id ->
+                            activeTabId = id
+                            mediaCandidates = emptyList()
+                            screen = AppScreen.BROWSER
+                        },
+                        onCloseTab = { id -> closeBrowserTab(id) },
+                        onCloseAll = { privateMode -> closeBrowserTabGroup(privateMode) }
+                    )
+                    AppScreen.BROWSER -> if (webView != null && activeTab != null) BrowserScreen(
                         webView = webView,
                         address = address,
+                        tabCount = browserTabs.size,
+                        incognito = activeTab.isIncognito,
+                        onOpenTabs = { screen = AppScreen.TABS },
+                        onNewTab = { createBrowserTab(activeTab.isIncognito); screen = AppScreen.BROWSER },
                         onAddressChange = { address = it },
                         onLoad = { entered ->
                             val term = entered.trim()
@@ -576,7 +622,9 @@ private fun NexaApp(
                                 showMessage = true
                             }
                         }
-                    )
+                    ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Blue)
+                    }
                     AppScreen.DOWNLOADS -> DownloadsScreen(
                         downloadManager = downloadManager,
                         refreshKey = refreshKey,
@@ -598,11 +646,7 @@ private fun NexaApp(
                             searchInitialQuery = query
                             screen = AppScreen.SEARCH
                         },
-                        onOpenUrl = { target ->
-                            address = target
-                            webView.loadUrl(target)
-                            screen = AppScreen.BROWSER
-                        },
+                        onOpenUrl = { target -> navigateInActiveTab(target) },
                         onDownloadFile = { anime, file ->
                             requestNotificationPermission()
                             try {
@@ -636,10 +680,21 @@ private fun NexaApp(
                     AppScreen.BOOKMARKS -> SavedLinksScreen(
                         title = "Marcadores",
                         isHistory = false,
-                        onOpen = { url -> address = url; webView.loadUrl(url); screen = AppScreen.BROWSER }
+                        onOpen = { url -> navigateInActiveTab(url) }
                     )
-                    AppScreen.PROFILE -> ProfileScreen(
+                    AppScreen.PROFILE -> NexaProfileDashboard(
+                        history = BrowserLinkStore.history(context),
+                        bookmarkCount = BrowserLinkStore.bookmarks(context).size,
+                        downloadCount = ResumableDownloadEngine.list(context).size + queryDownloads(downloadManager).size,
                         onBack = { screen = AppScreen.HOME },
+                        onOpenHistory = { screen = AppScreen.WINDOWS },
+                        onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
+                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
+                        onOpenRecent = { url -> navigateInActiveTab(url) },
+                        onOpenSettings = { screen = AppScreen.SETTINGS }
+                    )
+                    AppScreen.SETTINGS -> ProfileScreen(
+                        onBack = { screen = AppScreen.PROFILE },
                         dataSaver = dataSaver,
                         onDataSaverChange = { dataSaver = it },
                         requestNotificationPermission = requestNotificationPermission
@@ -647,7 +702,7 @@ private fun NexaApp(
                     AppScreen.WINDOWS -> SavedLinksScreen(
                         title = "Historial",
                         isHistory = true,
-                        onOpen = { url -> address = url; webView.loadUrl(url); screen = AppScreen.BROWSER }
+                        onOpen = { url -> navigateInActiveTab(url) }
                     )
                 }
 
