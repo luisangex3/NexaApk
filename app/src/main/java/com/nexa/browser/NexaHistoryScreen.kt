@@ -148,51 +148,88 @@ internal fun NexaHistoryScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     items(visible, key = { it.url }) { entry ->
                         val host = Uri.parse(entry.url).host.orEmpty().removePrefix("www.")
                         val favicon = if (host.isNotBlank()) "https://$host/favicon.ico" else ""
                         var faviconFailed by remember(entry.url) { mutableStateOf(false) }
                         Row(
-                            Modifier.fillMaxWidth().clickable { onOpenLink(entry.url) }
-                                .padding(horizontal = 18.dp, vertical = 11.dp),
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(Color(0xFF121A27))
+                                .clickable { onOpenLink(entry.url) }
+                                .padding(horizontal = 11.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
-                                    .background(Color(0xFF182336)),
+                                Modifier.size(width = 72.dp, height = 92.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1B2A40)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (favicon.isNotBlank() && !faviconFailed) {
+                                val preview = entry.thumbnailUrl.ifBlank { favicon }
+                                if (preview.isNotBlank() && (!faviconFailed || entry.thumbnailUrl.isNotBlank())) {
                                     AsyncImage(
-                                        model = favicon,
-                                        contentDescription = localizedNexaText(language, "site_icon"),
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(25.dp),
+                                        model = preview,
+                                        contentDescription = if (entry.thumbnailUrl.isNotBlank()) "Portada de ${entry.title}" else localizedNexaText(language, "site_icon"),
+                                        contentScale = if (entry.thumbnailUrl.isNotBlank()) ContentScale.Crop else ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize(),
                                         onError = { faviconFailed = true }
                                     )
                                 } else {
-                                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9BBFFF))
+                                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9BBFFF), modifier = Modifier.size(27.dp))
                                 }
                             }
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Spacer(Modifier.width(12.dp))
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     entry.title.ifBlank { host },
                                     color = Color.White,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(entry.url, color = Color(0xFF9AA6B8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(formatHistoryDate(entry.updatedAt), color = Color(0xFF768398), fontSize = 9.sp)
+                                if (entry.description.isNotBlank()) {
+                                    Text(
+                                        entry.description,
+                                        color = Color(0xFF9AA6B8),
+                                        fontSize = 10.sp,
+                                        lineHeight = 14.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                } else {
+                                    Text(
+                                        host,
+                                        color = Color(0xFF8998AC),
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    formatHistoryDate(entry.updatedAt),
+                                    color = Color(0xFF768398),
+                                    fontSize = 9.sp
+                                )
                             }
                             IconButton(onClick = {
                                 BrowserLinkStore.removeHistory(context, entry.url)
                                 refresh()
-                            }) { Icon(Icons.Default.Close, contentDescription = localizedNexaText(language, "remove"), tint = Color(0xFF8D99AA), modifier = Modifier.size(18.dp)) }
+                            }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = localizedNexaText(language, "remove"),
+                                    tint = Color(0xFF8D99AA),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
