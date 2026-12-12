@@ -232,6 +232,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppScreen { HOME, SEARCH, BROWSER, TABS, DOWNLOADS, AI, ANIME, BOOKMARKS, PROFILE, SETTINGS, WINDOWS }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun NexaApp(
     downloadManager: DownloadManager,
@@ -1519,6 +1520,7 @@ private data class DownloadItem(
     val reason: Int
 )
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun DownloadsScreen(
     downloadManager: DownloadManager,
@@ -1529,6 +1531,10 @@ private fun DownloadsScreen(
     val context = LocalContext.current
     var items by remember { mutableStateOf(emptyList<DownloadItem>()) }
     var transfers by remember { mutableStateOf(emptyList<TransferRecord>()) }
+    var streamTransfers by remember { mutableStateOf(emptyList<Media3StreamDownload>()) }
+    val media3Ready = remember(context) {
+        runCatching { NexaMedia3DownloadEngine.getDownloadManager(context) }.isSuccess
+    }
     var typeFilter by remember { mutableStateOf("Todo") }
     var sourceFilter by remember { mutableStateOf("Todas") }
     var placeFilter by remember { mutableStateOf("Descargas") }
@@ -1542,7 +1548,14 @@ private fun DownloadsScreen(
         while (true) {
             items = queryDownloads(downloadManager)
             transfers = ResumableDownloadEngine.list(context)
-            delay(1000)
+            streamTransfers = if (media3Ready) {
+                withContext(Dispatchers.IO) {
+                    runCatching { NexaMedia3DownloadEngine.list(context) }.getOrDefault(emptyList())
+                }
+            } else {
+                emptyList()
+            }
+            delay(1500)
         }
     }
 
@@ -1606,6 +1619,21 @@ private fun DownloadsScreen(
         byType && byProgress && bySource && bySearch
     }
 
+    val filteredStreamTransfers = streamTransfers.filter { item ->
+        val byType = typeFilter == "Todo" || typeFilter == "Vídeos"
+        val byProgress = when (progressFilter) {
+            "En curso" -> item.isDownloading || item.isPaused
+            "Completadas" -> item.isCompleted
+            "Fallidas" -> item.isFailed
+            else -> true
+        }
+        val bySource = sourceFilter == "Todas" || sourceFilter == "Página web"
+        val bySearch = searchQuery.isBlank() || item.title.contains(searchQuery, true) ||
+            item.url.contains(searchQuery, true) || item.type.contains(searchQuery, true)
+        val byPlace = placeFilter == "Descargas" || placeFilter == "Descargas/Nexa"
+        byType && byProgress && bySource && bySearch && byPlace
+    }
+
     Column(Modifier.fillMaxSize().background(Color(0xFF1D1D1F))) {
         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showSearch) {
@@ -1635,9 +1663,9 @@ private fun DownloadsScreen(
         StorageInfo()
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Descargas", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            Text("${filtered.size + filteredTransfers.size} archivos", color = Muted, fontSize = 12.sp)
+            Text("${filtered.size + filteredTransfers.size + filteredStreamTransfers.size} archivos", color = Muted, fontSize = 12.sp)
         }
-        if (filtered.isEmpty() && filteredTransfers.isEmpty()) {
+        if (filtered.isEmpty() && filteredTransfers.isEmpty() && filteredStreamTransfers.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF777A83), modifier = Modifier.size(54.dp))
@@ -1652,6 +1680,26 @@ private fun DownloadsScreen(
             }
         } else {
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)) {
+                if (filteredStreamTransfers.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Streaming offline",
+                            color = White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(filteredStreamTransfers, key = { "stream-${it.id}" }) { transfer ->
+                        Media3StreamTransferRow(
+                            transfer = transfer,
+                            onPause = { NexaMedia3DownloadEngine.pause(context, transfer.id); onRefresh() },
+                            onResume = { NexaMedia3DownloadEngine.resume(context, transfer.id); onRefresh() },
+                            onRetry = { NexaMedia3DownloadEngine.retry(context, transfer.id); onRefresh() },
+                            onDelete = { NexaMedia3DownloadEngine.remove(context, transfer.id); onRefresh() }
+                        )
+                    }
+                }
                 if (filteredTransfers.isNotEmpty()) {
                     item {
                         Text(
@@ -1717,6 +1765,87 @@ private fun DownloadsScreen(
             },
             dismissButton = { TextButton(onClick = { showDirectDialog = false }) { Text("Cancelar", color = Muted) } }
         )
+    }
+}
+
+@Composable
+private fun Media3StreamTransferRow(
+    transfer: Media3StreamDownload,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRetry: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val stateText = when {
+        transfer.isCompleted -> "Descarga offline terminada"
+        transfer.isFailed -> "Error al descargar · código ${transfer.failureReason}"
+        transfer.isPaused -> "Pausada · progreso conservado"
+        transfer.isDownloading -> if (transfer.percent >= 0f) {
+            "Descargando · ${transfer.percent.toInt()}%"
+        } else {
+            "Preparando descarga"
+        }
+        else -> "En cola"
+    }
+    val megabytes = transfer.bytesDownloaded / (1024L * 1024L)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 5.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF151A23))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(43.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF223755)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color(0xFF9CC2FF), modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(transfer.title, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${transfer.type} · ${megabytes} MB", color = Muted, fontSize = 10.sp)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar descarga", tint = Muted)
+            }
+        }
+        Text(stateText, color = if (transfer.isFailed) Color(0xFFFF8B83) else Color(0xFF9AB9E8), fontSize = 11.sp)
+        if (transfer.isDownloading || transfer.isCompleted || transfer.isPaused) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { if (transfer.percent >= 0f) (transfer.percent / 100f).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = Blue,
+                trackColor = Color(0xFF303846)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                transfer.isDownloading -> OutlinedButton(onClick = onPause) {
+                    Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Pausar", fontSize = 11.sp)
+                }
+                transfer.isPaused -> Button(onClick = onResume, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Reanudar", fontSize = 11.sp)
+                }
+                transfer.isFailed -> OutlinedButton(onClick = onRetry) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Reintentar", fontSize = 11.sp)
+                }
+                transfer.isCompleted -> Text("Guardado para uso sin conexión", color = Teal, fontSize = 10.sp, modifier = Modifier.padding(vertical = 10.dp))
+                else -> OutlinedButton(onClick = onPause) {
+                    Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Pausar", fontSize = 11.sp)
+                }
+            }
+        }
     }
 }
 
