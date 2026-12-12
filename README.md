@@ -191,3 +191,17 @@ La reanudación byte a byte requiere que el servidor ofrezca HTTP Range, devuelv
 ### Límites reales de detección
 
 Los resultados web son páginas para abrir dentro del navegador de Nexa. Que una página trate de una serie no significa que proporcione un archivo descargable. El panel de descarga aparece solo cuando el navegador expone una URL HTTP/HTTPS directa que se puede tratar como archivo. Algunos sitios entregan vídeo mediante reproductores protegidos, DRM, HLS/DASH o sesiones de corta duración; Nexa no convierte esos recursos en archivos descargables ni garantiza que todas las páginas ofrezcan descarga directa.
+
+
+## Nexa 0.12.0 — navegador y espacio personal renovados
+
+- El inicio tiene un buscador propio que combina resultados del catálogo AniList con páginas web relacionadas.
+- La búsqueda de páginas usa resultados web dentro de Nexa; los resultados se abren en el navegador integrado.
+- Fichas de anime conservan temporadas y episodios del catálogo y muestran páginas relacionadas. Las descargas solo aparecen cuando el navegador detecta un archivo multimedia directo compatible expuesto por la página.
+- Se incorpora el modelo de pestañas con una WebView persistente por pestaña, contador visible y acceso rápido a la cuadrícula de pestañas.
+- La vista de pestañas separa Normal e Incógnito; el modo privado usa un perfil WebView aislado cuando Android System WebView admite MULTI_PROFILE.
+- Se elimina la limpieza duplicada que destruía la WebView activa al cambiar de pantalla o pestaña; la actividad libera las pestañas al salir.
+- El perfil Mi Nexa se centra en funciones reales: historial, marcadores, descargas, páginas recientes, pestañas y ajustes. No muestra puntos, VIP ni Drive ficticios.
+- Se muestran el modo de navegación y las acciones de nueva pestaña, pestañas y marcadores en el navegador.
+
+**Fuentes web y medios:** Nexa puede abrir páginas web normales y detectar archivos directos que la página exponga. No convierte reproductores protegidos en archivos descargables ni integra descargadores específicos para fuentes que distribuyen capítulos sin autorización. La detección no garantiza que todas las páginas expongan MP4 descargables.
