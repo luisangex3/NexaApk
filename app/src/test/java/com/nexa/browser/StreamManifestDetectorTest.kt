@@ -68,6 +68,23 @@ class StreamManifestDetectorTest {
     }
 
     @Test
+    fun capturesPublicManifestUrlFromAnEmbeddedPlayerDocumentReference() {
+        val html = """
+            <html><head><title>Episode player</title></head><body>
+              <iframe src="/embedded/player/master.m3u8?episode=1"></iframe>
+              <iframe src="https://player.example/embed/episode.mpd"></iframe>
+              <iframe src="https://player.example/embed/page"></iframe>
+            </body></html>
+        """.trimIndent()
+
+        val results = StreamManifestDetector.extract(pageUrl, html)
+
+        assertEquals(2, results.size)
+        assertTrue(results.any { it.url == "https://media.example/embedded/player/master.m3u8?episode=1" })
+        assertTrue(results.any { it.url == "https://player.example/embed/episode.mpd" })
+    }
+
+    @Test
     fun ignoresDirectFilesBlobDataAndNonHttpUrls() {
         assertNull(StreamManifestDetector.fromUrl("blob:https://media.example/id", pageUrl))
         assertNull(StreamManifestDetector.fromUrl("data:application/vnd.apple.mpegurl,abc", pageUrl))

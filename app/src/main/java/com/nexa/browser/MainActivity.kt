@@ -1521,8 +1521,8 @@ private fun BrowserScreen(
                         Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color(0xFF8EBBFF), modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Streaming descargable", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text("Solo HLS/DASH sin cifrado detectado", color = Muted, fontSize = 10.sp)
+                            Text("Capítulo disponible offline", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Nexa comprueba que no tenga cifrado ni DRM", color = Muted, fontSize = 10.sp)
                         }
                         Text("${streamCandidates.size}", color = Color(0xFF9CC2FF), fontSize = 11.sp)
                     }
@@ -1553,7 +1553,7 @@ private fun BrowserScreen(
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(7.dp))
-                        Text("Descargar offline ${selectedStream?.type?.label.orEmpty()}")
+                        Text("Descargar capítulo offline")
                     }
                 }
             }
@@ -2799,6 +2799,151 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
   try {
     performance.getEntriesByType('resource').forEach(entry => addStream(entry.name, 'Recurso de red'));
   } catch (_) {}
+
+  // Inspect only same-origin iframe documents. Cross-origin player frames are never
+  // traversed; their public network requests can still be observed by WebView callbacks.
+  const visitedFrameWindows = new WeakSet();
+  const resolveFrameUrl = (raw, frameBase) => {
+    try {
+      const url = new URL(String(raw), frameBase);
+      return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : '';
+    } catch (_) { return ''; }
+  };
+  const scanSameOriginFrame = (frame, depth) => {
+    if (depth > 3) return;
+    try {
+      const frameDoc = frame.contentDocument;
+      const frameWin = frame.contentWindow;
+      if (!frameDoc || !frameWin || frameWin.location.origin !== window.location.origin) return;
+      if (visitedFrameWindows.has(frameWin)) return;
+      visitedFrameWindows.add(frameWin);
+
+      const frameBase = frameDoc.baseURI || frameWin.location.href;
+      const frameTitle =
+        frameDoc.querySelector('meta[property="og:title"]')?.content ||
+        frameDoc.title ||
+        pageTitle;
+      const framePoster =
+        frameDoc.querySelector('meta[property="og:image"]')?.content ||
+        frameDoc.querySelector('meta[name="twitter:image"]')?.content ||
+        pageImage;
+      const addFrame = (raw, mime, label, height, sourceName, name, poster) => {
+        const absolute = resolveFrameUrl(raw, frameBase);
+        if (absolute) add(absolute, mime, label, height, sourceName, name || frameTitle, poster || framePoster);
+      };
+      const addFrameStream = (raw, sourceName) => {
+        const absolute = resolveFrameUrl(raw, frameBase);
+        if (absolute) addStream(absolute, sourceName);
+      };
+
+      frameDoc.querySelectorAll('video, audio').forEach(media => {
+        const isAudio = media.tagName.toLowerCase() === 'audio';
+        const mediaName = media.getAttribute('aria-label') ||
+          media.getAttribute('title') ||
+          media.getAttribute('data-title') ||
+          frameTitle;
+        const poster = media.getAttribute('poster') || framePoster;
+        ['src', 'data-src', 'data-video', 'data-file', 'data-video-url'].forEach(attr => {
+          const raw = media.getAttribute(attr);
+          addFrame(raw, media.getAttribute('type') || (isAudio ? 'audio/*' : 'video/*'),
+            media.getAttribute('data-quality') || '', media.getAttribute('height') || media.videoHeight || 0,
+            'Iframe · HTML5', mediaName, poster);
+          addFrameStream(raw, 'Iframe · HTML5');
+        });
+        addFrame(media.currentSrc, media.getAttribute('type') || (isAudio ? 'audio/*' : 'video/*'),
+          media.getAttribute('data-quality') || '', media.videoHeight || 0,
+          'Iframe · HTML5', mediaName, poster);
+        addFrameStream(media.currentSrc, 'Iframe · HTML5');
+      });
+
+      frameDoc.querySelectorAll('source[src], source[data-src]').forEach(source => {
+        const raw = source.getAttribute('src') || source.getAttribute('data-src');
+        addFrame(raw, source.getAttribute('type') || '', source.getAttribute('label') ||
+          source.getAttribute('data-quality') || '', source.getAttribute('height') || '',
+          'Iframe · source', frameTitle, framePoster);
+        addFrameStream(raw, 'Iframe · source');
+      });
+
+      frameDoc.querySelectorAll('[data-video-url], [data-video], [data-file], [data-src], [data-mp4], [data-webm], [data-source]').forEach(el => {
+        ['data-video-url', 'data-video', 'data-file', 'data-src', 'data-mp4', 'data-webm', 'data-source'].forEach(attr => {
+          const raw = el.getAttribute(attr);
+          if (!raw) return;
+          addFrame(raw, el.getAttribute('type') || '',
+            el.getAttribute('data-quality') || el.getAttribute('data-res') || '',
+            el.getAttribute('data-height') || '', 'Iframe · atributo público',
+            el.getAttribute('title') || el.getAttribute('aria-label') || frameTitle,
+            el.getAttribute('poster') || framePoster);
+          addFrameStream(raw, 'Iframe · atributo público');
+        });
+      });
+
+      frameDoc.querySelectorAll('a[href]').forEach(anchor => {
+        const href = anchor.href || '';
+        if (anchor.hasAttribute('download') ||
+            /\.(mp4|m4v|mov|webm|ogv|3gp|avi|mp3|m4a|aac|wav|ogg|opus|flac)(?:[?#]|$)/i.test(href)) {
+          addFrame(href, anchor.getAttribute('type') || '',
+            anchor.getAttribute('data-quality') || anchor.textContent || '', 0,
+            'Iframe · enlace público', anchor.getAttribute('download') || frameTitle, framePoster);
+        }
+        addFrameStream(href, 'Iframe · enlace público');
+      });
+
+      // Read only documented player source lists made public by this same-origin frame.
+      try {
+        if (typeof frameWin.jwplayer === 'function') {
+          frameDoc.querySelectorAll('.jwplayer[id]').forEach(el => {
+            try {
+              const player = frameWin.jwplayer(el.id);
+              const item = player && player.getPlaylistItem && player.getPlaylistItem();
+              (item && item.sources ? item.sources : []).forEach(source => {
+                addFrame(source.file, source.type || 'video/*', source.label || '',
+                  source.height || 0, 'Iframe · JW Player', item.title || frameTitle, item.image || framePoster);
+                addFrameStream(source.file, 'Iframe · JW Player');
+              });
+            } catch (_) {}
+          });
+        }
+      } catch (_) {}
+      try {
+        if (frameWin.videojs && typeof frameWin.videojs.getPlayers === 'function') {
+          Object.values(frameWin.videojs.getPlayers()).forEach(player => {
+            try {
+              (player && player.currentSources ? player.currentSources() : []).forEach(source => {
+                addFrame(source.src, source.type || 'video/*', source.label || source.resolution || '',
+                  source.height || 0, 'Iframe · Video.js', frameTitle, framePoster);
+                addFrameStream(source.src, 'Iframe · Video.js');
+              });
+            } catch (_) {}
+          });
+        }
+      } catch (_) {}
+      try {
+        const dp = frameWin.dp || frameWin.dplayer;
+        const video = dp && dp.options && dp.options.video;
+        if (video) {
+          addFrame(video.url, video.type || '', '', 0, 'Iframe · DPlayer', dp.options.video.name || frameTitle, video.pic || framePoster);
+          addFrameStream(video.url, 'Iframe · DPlayer');
+          (video.quality || []).forEach(source => {
+            addFrame(source.url, video.type || '', source.name || '', source.height || 0,
+              'Iframe · DPlayer calidad', frameTitle, video.pic || framePoster);
+            addFrameStream(source.url, 'Iframe · DPlayer calidad');
+          });
+        }
+      } catch (_) {}
+
+      try {
+        frameWin.performance.getEntriesByType('resource').forEach(entry => {
+          addFrame(entry.name, '', '', 0, 'Iframe · recurso público', frameTitle, framePoster);
+          addFrameStream(entry.name, 'Iframe · recurso de red');
+        });
+      } catch (_) {}
+
+      frameDoc.querySelectorAll('iframe').forEach(child => scanSameOriginFrame(child, depth + 1));
+    } catch (_) {
+      // Cross-origin and sandboxed frames are intentionally skipped.
+    }
+  };
+  document.querySelectorAll('iframe').forEach(frame => scanSameOriginFrame(frame, 1));
 
   return {
     html: (document.documentElement?.outerHTML || '').slice(0, 600000),
