@@ -278,7 +278,8 @@ internal class JsonLdMediaExtractor : MediaExtractor {
         val pageImage = document.selectFirst("meta[property='og:image']")?.attr("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
 
-        fun walk(value: Any?, inheritedMime: String = "", inheritedName: String = "") {
+        fun walk(value: Any?, inheritedMime: String = "", inheritedName: String = "", depth: Int = 0) {
+            if (depth > 24) return
             when (value) {
                 is JSONObject -> {
                     val mime = value.optString("encodingFormat").ifBlank { inheritedMime }
@@ -296,16 +297,16 @@ internal class JsonLdMediaExtractor : MediaExtractor {
                         if (candidate != null) output.putIfAbsent(candidate.url, candidate)
                     }
                     val graph = value.opt("@graph")
-                    if (graph != null) walk(graph, mime, name)
+                    if (graph != null) walk(graph, mime, name, depth + 1)
                     val keys = value.keys()
                     while (keys.hasNext()) {
                         val key = keys.next()
                         if (key == "@graph" || key == "contentUrl" || key == "embedUrl") continue
                         val child = value.opt(key)
-                        if (child is JSONObject || child is JSONArray) walk(child, mime, name)
+                        if (child is JSONObject || child is JSONArray) walk(child, mime, name, depth + 1)
                     }
                 }
-                is JSONArray -> for (index in 0 until value.length()) walk(value.opt(index), inheritedMime, inheritedName)
+                is JSONArray -> for (index in 0 until value.length().coerceAtMost(200)) walk(value.opt(index), inheritedMime, inheritedName, depth + 1)
             }
         }
 
