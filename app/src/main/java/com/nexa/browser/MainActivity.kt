@@ -145,6 +145,7 @@ private val Blue = Color(0xFF1976F3)
 private val Teal = Color(0xFF4FC3B2)
 private val White = Color(0xFFF4F4F6)
 
+@androidx.media3.common.util.UnstableApi
 class MainActivity : ComponentActivity() {
     private lateinit var downloadManager: DownloadManager
     private var externalUrl by mutableStateOf<String?>(null)
