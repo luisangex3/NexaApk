@@ -96,40 +96,12 @@ internal fun NexaSeekeeHomeScreen(
 
         Text("Busca lo que quieres ver", color = SeekeeText, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 31.sp)
         Text(
-            "Escribe el nombre de un anime o una temporada. Nexa buscará resultados de la fuente seleccionada.",
+            "Escribe el nombre de un anime o pega una dirección web. Nexa te mostrará páginas y episodios relacionados.",
             color = SeekeeMuted,
             fontSize = 12.sp,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 7.dp, bottom = 22.dp)
         )
-
-        Surface(
-            color = SeekeeCard,
-            shape = RoundedCornerShape(20.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, SeekeeLine),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                Modifier.padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF24364A)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9DC3FF), modifier = Modifier.size(23.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Fuente de búsqueda", color = SeekeeMuted, fontSize = 10.sp)
-                    Text("www3.dramasfree.com", color = SeekeeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Búsqueda limitada a esta fuente", color = SeekeeMuted, fontSize = 10.sp)
-                }
-                Surface(color = Color(0xFF1E3D33), shape = CircleShape) {
-                    Text("ACTIVA", color = Color(0xFF83D8B0), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
-                }
-            }
-        }
 
         if (recentSearches.isNotEmpty()) {
             Text("Búsquedas recientes", color = SeekeeText, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 27.dp, bottom = 10.dp))
@@ -174,10 +146,10 @@ internal fun DramasFreeSearchScreen(
         try {
             results = DramasFreeSearchSource.search(term)
             if (results.isEmpty()) {
-                error = "No encontramos páginas de www3.dramasfree.com para “$term”."
+                error = "No encontramos resultados para “$term”."
             }
         } catch (exception: Exception) {
-            error = exception.localizedMessage ?: "No se pudo consultar DramasFree."
+            error = exception.localizedMessage ?: "No se pudo completar la búsqueda."
         } finally {
             loading = false
         }
@@ -190,7 +162,6 @@ internal fun DramasFreeSearchScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Resultados de búsqueda", color = SeekeeText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Fuente: www3.dramasfree.com", color = SeekeeMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Surface(color = Color(0xFF1B2E47), shape = CircleShape) {
                 Text("${results.size}", color = Color(0xFF9FC3FF), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
@@ -201,7 +172,7 @@ internal fun DramasFreeSearchScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     CircularProgressIndicator(color = SeekeeBlue, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-                    Text("Buscando en DramasFree…", color = SeekeeMuted, fontSize = 12.sp)
+                    Text("Buscando resultados…", color = SeekeeMuted, fontSize = 12.sp)
                 }
             }
         } else if (results.isEmpty()) {
@@ -209,9 +180,9 @@ internal fun DramasFreeSearchScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.Search, contentDescription = null, tint = SeekeeBlue, modifier = Modifier.size(44.dp))
                     Text(error.ifBlank { "Busca un anime desde la barra inferior." }, color = SeekeeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("La búsqueda se limita al dominio configurado. Puedes abrir la página fuente para consultar su catálogo.", color = SeekeeMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Text("Comprueba el título o prueba con otra búsqueda.", color = SeekeeMuted, fontSize = 11.sp, lineHeight = 16.sp)
                     Button(onClick = { onOpenSource("https://www3.dramasfree.com/") }, colors = ButtonDefaults.buttonColors(containerColor = SeekeeBlue)) {
-                        Text("Abrir DramasFree")
+                        Text("Abrir sitio web")
                     }
                 }
             }
@@ -250,26 +221,6 @@ private fun DramasFreeResultCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AsyncImage(
-                    model = "https://${result.sourceHost}/favicon.ico",
-                    contentDescription = "Icono de ${result.sourceHost}",
-                    modifier = Modifier.size(19.dp).clip(CircleShape),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(result.sourceHost, color = SeekeeMuted, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box {
-                    Text("•••", color = SeekeeMuted, fontSize = 18.sp, modifier = Modifier.clickable { menuExpanded = true }.padding(horizontal = 5.dp, vertical = 1.dp))
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Abrir página original") }, onClick = { menuExpanded = false; onOpenSource(result.pageUrl) })
-                    }
-                }
-            }
-
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SeekeeCard).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
