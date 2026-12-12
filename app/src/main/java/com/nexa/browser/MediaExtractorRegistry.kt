@@ -108,8 +108,16 @@ internal object DirectMediaUrl {
         val isAudioByExtension = pathExtension in audioExtensions
         val isVideoByMime = mime in videoMimeToExtension
         val isAudioByMime = mime in audioMimeToExtension
-        val isVideo = isVideoByExtension || isVideoByMime
-        val isAudio = isAudioByExtension || isAudioByMime
+        val isVideo = when {
+            isVideoByExtension -> true
+            isAudioByExtension -> false
+            else -> isVideoByMime
+        }
+        val isAudio = when {
+            isAudioByExtension -> true
+            isVideoByExtension -> false
+            else -> isAudioByMime
+        }
         if (!isVideo && !isAudio) return null
 
         val resolvedExtension = pathExtension.takeIf { it in videoExtensions || it in audioExtensions }
@@ -393,7 +401,7 @@ internal class RuntimePlayerApiMediaExtractor : MediaExtractor {
 
 /** Ordered registry. Site-specific public extractors can be added without touching the browser. */
 internal object MediaExtractorRegistry {
-    private val extractors: List<MediaExtractor> = listOf(
+    private val builtInExtractors = listOf(
         RuntimePlayerApiMediaExtractor(),
         Html5MediaExtractor(),
         OpenGraphMediaExtractor(),
@@ -401,13 +409,32 @@ internal object MediaExtractorRegistry {
         JsLiteralMediaExtractor(),
         DownloadAttributeMediaExtractor()
     )
+    private val lock = Any()
+    private val extensions = mutableListOf<MediaExtractor>()
 
-    fun extractorIds(): List<String> = extractors.map { it.id }
+    /** Register an additional in-app extractor module. Duplicate ids are rejected. */
+    fun register(extractor: MediaExtractor): Boolean = synchronized(lock) {
+        if (extractor.id.isBlank() || builtInExtractors.any { it.id == extractor.id } ||
+            extensions.any { it.id == extractor.id }) return@synchronized false
+        extensions += extractor
+        true
+    }
+
+    fun unregister(id: String): Boolean = synchronized(lock) {
+        val existing = extensions.firstOrNull { it.id == id } ?: return@synchronized false
+        extensions.remove(existing)
+    }
+
+    private fun currentExtractors(): List<MediaExtractor> = synchronized(lock) {
+        builtInExtractors + extensions.toList()
+    }
+
+    fun extractorIds(): List<String> = currentExtractors().map { it.id }
 
     fun extract(context: MediaExtractionContext, limit: Int = 40): List<ExtractedMediaResource> {
         if (context.pageUrl.isBlank() || limit <= 0) return emptyList()
         val merged = LinkedHashMap<String, ExtractedMediaResource>()
-        extractors.forEach { extractor ->
+        currentExtractors().forEach { extractor ->
             runCatching { extractor.extract(context) }.getOrDefault(emptyList()).forEach { candidate ->
                 val previous = merged[candidate.url]
                 if (previous == null || score(candidate) > score(previous)) {
