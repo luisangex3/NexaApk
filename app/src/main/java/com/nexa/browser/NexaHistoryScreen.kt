@@ -152,9 +152,8 @@ internal fun NexaHistoryScreen(
                 ) {
                     items(visible, key = { it.url }) { entry ->
                         val host = Uri.parse(entry.url).host.orEmpty().removePrefix("www.")
-                        val favicon = if (host.isNotBlank()) {
-                            "https://www.google.com/s2/favicons?domain=${Uri.encode(host)}&sz=64"
-                        } else ""
+                        val favicon = if (host.isNotBlank()) "https://$host/favicon.ico" else ""
+                        var faviconFailed by remember(entry.url) { mutableStateOf(false) }
                         Row(
                             Modifier.fillMaxWidth().clickable { onOpenLink(entry.url) }
                                 .padding(horizontal = 18.dp, vertical = 11.dp),
@@ -165,12 +164,13 @@ internal fun NexaHistoryScreen(
                                     .background(Color(0xFF182336)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (favicon.isNotBlank()) {
+                                if (favicon.isNotBlank() && !faviconFailed) {
                                     AsyncImage(
                                         model = favicon,
                                         contentDescription = localizedNexaText(language, "site_icon"),
                                         contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(25.dp)
+                                        modifier = Modifier.size(25.dp),
+                                        onError = { faviconFailed = true }
                                     )
                                 } else {
                                     Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9BBFFF))
