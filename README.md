@@ -1,4 +1,4 @@
-# Nexa Android — 0.9.0
+# Nexa Android — 0.13.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
@@ -205,3 +205,36 @@ Los resultados web son páginas para abrir dentro del navegador de Nexa. Que una
 - Se muestran el modo de navegación y las acciones de nueva pestaña, pestañas y marcadores en el navegador.
 
 **Fuentes web y medios:** Nexa puede abrir páginas web normales y detectar archivos directos que la página exponga. No convierte reproductores protegidos en archivos descargables ni integra descargadores específicos para fuentes que distribuyen capítulos sin autorización. La detección no garantiza que todas las páginas expongan MP4 descargables.
+
+
+## Nexa 0.13.0 — extractores multimedia modulares
+
+- Se crea `MediaExtractorRegistry`, un registro que ejecuta módulos independientes y unifica candidatos por URL.
+- Extractores incluidos: fuentes HTML5 (`video/audio/source` y atributos `data-*`), metadatos Open Graph/Twitter, JSON-LD (`contentUrl`), URLs directas legibles dentro de JavaScript, enlaces HTML con descarga explícita y candidatos publicados por APIs de reproductores accesibles desde la página (JW Player, Video.js, DPlayer y HTML5).
+- Los módulos implementan `MediaExtractor` y pueden registrarse o retirarse dentro de la aplicación sin modificar el navegador.
+- Los candidatos se normalizan contra la URL de la página; se aceptan solo URLs HTTP/HTTPS que anuncian un archivo multimedia directo por extensión o MIME exacto.
+- Se rechazan expresamente `blob:`, `data:`, manifiestos HLS/DASH (`m3u8`, `mpd`), segmentos (`ts`, `m4s`) y otros formatos de streaming que no son archivos directos.
+- El WebView entrega una instantánea HTML acotada y las fuentes que publica el reproductor; el registro Kotlin realiza el análisis y deduplicación.
+- Se elimina una segunda llamada redundante al final de carga de página para evitar escaneos duplicados.
+- El gestor de descargas existente sigue siendo el motor principal para las URLs directas compatibles.
+
+### Búsqueda de plataformas
+
+- Se añaden pestañas de búsqueda de YouTube y Facebook en los resultados de Nexa.
+- Utilizan resultados web públicos por dominio y abren la página dentro del navegador.
+- No requieren una API Key ni consumen la cuota de YouTube Data API, pero su cobertura depende del buscador público.
+- La búsqueda no ofrece por sí misma archivos descargables: solo los recursos directos compatibles que la página exponga pueden pasar al gestor.
+
+### Evaluación de yt-dlp-android
+
+No se añade todavía el wrapper `youtubedl-android`: el proyecto consultado publica la librería bajo GPL-3.0 y empaqueta yt-dlp/Python; FFmpeg y Aria2 son componentes adicionales. Nexa no tiene aún una licencia raíz propia definida y la inclusión afectaría las obligaciones de distribución y el tamaño de la APK. Se conserva la arquitectura modular para evaluar un motor externo separado cuando se definan licencia, alcance y formatos autorizados.
+
+### Pruebas añadidas
+
+- HTML5 y calidad declarada.
+- Open Graph y JSON-LD.
+- URLs directas literales en scripts legibles.
+- Rechazo de HLS/DASH, segmentos, blob y data URLs.
+- Recursos de APIs públicas de reproductores.
+- Deduplicación, MIME exacto, y registro/retirada de módulos.
+- Construcción de consultas para YouTube y Facebook.
