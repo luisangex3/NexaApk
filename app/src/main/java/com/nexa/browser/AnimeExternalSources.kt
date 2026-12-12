@@ -65,24 +65,6 @@ internal object AnimeExternalSources {
             url = "https://ww1.123flmsfree.com/es/detail/drama/vSXeCjVtO3juMvZKA0TxV-My-Instant-Death-Ability-is-So-Overpowered-No-One-/1"
         ),
         AnimeExternalSource(
-            id = "playspelis",
-            name = "PlaySpelis",
-            detail = "Portal de vídeo · catálogo externo",
-            url = "https://video.playspelis.com"
-        ),
-        AnimeExternalSource(
-            id = "peliculaplay",
-            name = "PeliculaPlay",
-            detail = "Portal de películas y series",
-            url = "https://peliculaplay.com"
-        ),
-        AnimeExternalSource(
-            id = "solo-latino",
-            name = "Solo Latino",
-            detail = "Portal de contenido en español",
-            url = "https://latino.solo-latino.com"
-        ),
-        AnimeExternalSource(
             id = "dramasfree-attack-titan",
             name = "DramasFree",
             detail = "Attack on Titan · temporada 1",
