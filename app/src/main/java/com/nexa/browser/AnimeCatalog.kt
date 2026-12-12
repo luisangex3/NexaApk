@@ -909,7 +909,7 @@ internal fun AnimeSearchScreen(
     }
 
     val visibleResults = when (selectedFilter) {
-        "Series" -> results.filter { it.format in listOf("TV", "TV_SHORT", "ONA") }
+        "Series" -> results.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
         "Películas" -> results.filter { it.format == "MOVIE" }
         else -> results
     }
