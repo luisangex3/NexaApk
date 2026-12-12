@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppScreen { HOME, SEARCH, BROWSER, TABS, DOWNLOADS, AI, ANIME, BOOKMARKS, PROFILE, SETTINGS, WINDOWS }
 
-@OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.media3.common.util.UnstableApi
 @Composable
 private fun NexaApp(
     downloadManager: DownloadManager,
@@ -1520,7 +1520,7 @@ private data class DownloadItem(
     val reason: Int
 )
 
-@OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.media3.common.util.UnstableApi
 @Composable
 private fun DownloadsScreen(
     downloadManager: DownloadManager,
