@@ -242,7 +242,7 @@ private fun NexaApp(
         showClipboardPrompt = !clipboardUrl.isNullOrBlank() && initialUrl.isNullOrBlank()
     }
     var screen by remember { mutableStateOf(if (initialUrl.isNullOrBlank()) AppScreen.HOME else AppScreen.BROWSER) }
-    var address by remember { mutableStateOf(initialUrl ?: "https://www.google.com") }
+    var address by remember { mutableStateOf(initialUrl.orEmpty()) }
     var homeQuery by remember { mutableStateOf("") }
     var searchInitialQuery by remember { mutableStateOf("") }
     var animeInitialQuery by remember { mutableStateOf("") }
@@ -451,10 +451,16 @@ private fun NexaApp(
                         address = address,
                         onAddressChange = { address = it },
                         onLoad = { entered ->
-                            val target = if (looksLikeUrl(entered)) normalizeUrl(entered) else
-                                "https://www.google.com/search?q=${Uri.encode(entered)}"
-                            address = target
-                            webView.loadUrl(target)
+                            val term = entered.trim()
+                            if (looksLikeUrl(term)) {
+                                val target = normalizeUrl(term)
+                                address = target
+                                webView.loadUrl(target)
+                            } else if (term.length >= 2) {
+                                homeQuery = term
+                                searchInitialQuery = term
+                                screen = AppScreen.SEARCH
+                            }
                         },
                         onHome = { screen = AppScreen.HOME },
                         mediaCandidates = mediaCandidates,
@@ -467,20 +473,22 @@ private fun NexaApp(
                         onDownloadMedia = { candidate ->
                             requestNotificationPermission()
                             try {
-                                val cookie = CookieManager.getInstance().getCookie(candidate.url)
-                                val fileName = enqueueWebDownload(
+                                val cookie = CookieManager.getInstance().getCookie(candidate.url).orEmpty()
+                                val suggestedName = buildPageMediaFileName(webView.title.orEmpty(), candidate)
+                                val fileName = ResumableDownloadEngine.enqueue(
                                     context = context,
-                                    manager = downloadManager,
                                     url = candidate.url,
-                                    userAgent = webView.settings.userAgentString,
-                                    contentDisposition = null,
+                                    suggestedFileName = suggestedName,
                                     mimeType = candidate.mimeType,
-                                    cookie = cookie,
-                                    referer = webView.url
+                                    description = webView.title?.ifBlank { "Descarga del navegador" } ?: "Descarga del navegador",
+                                    userAgent = webView.settings.userAgentString.orEmpty(),
+                                    referer = webView.url.orEmpty(),
+                                    cookie = cookie
                                 )
-                                downloadMessage = "Descarga añadida: $fileName"
+                                downloadMessage = "Descarga añadida a la cola: $fileName"
                                 showMessage = true
                                 refreshKey++
+                                screen = AppScreen.DOWNLOADS
                             } catch (e: Exception) {
                                 downloadMessage = "No se pudo iniciar: ${e.localizedMessage ?: "error"}"
                                 showMessage = true
@@ -2150,6 +2158,8 @@ private fun mediaCandidateFromDirectUrl(
     val uri = try { Uri.parse(rawUrl) } catch (_: Exception) { return null }
     if (uri.scheme !in setOf("http", "https")) return null
     val extension = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
+    if (extension in setOf("m3u8", "mpd", "ts", "m4s", "ism", "isml") ||
+        rawUrl.startsWith("blob:", true) || rawUrl.startsWith("data:", true)) return null
     val videoExtensions = setOf("mp4", "m4v", "mov", "webm", "ogv", "3gp", "3g2", "avi", "mkv", "flv", "wmv", "mpeg", "mpg", "m2v")
     val audioExtensions = setOf("mp3", "m4a", "m4b", "aac", "wav", "ogg", "oga", "opus", "flac", "wma", "aif", "aiff", "amr", "mid", "midi", "caf", "weba")
     val mime = mimeType.substringBefore(';').trim().lowercase()
@@ -2283,6 +2293,32 @@ private fun applyDownloadNetworkPolicy(context: Context, request: DownloadManage
     // The transport selector enforces Wi-Fi-only mode; metered Wi-Fi remains allowed.
     request.setAllowedOverMetered(true)
     request.setAllowedOverRoaming(false)
+}
+
+private fun buildPageMediaFileName(pageTitle: String, candidate: MediaCandidate): String {
+    val rawTitle = pageTitle.ifBlank { candidate.displayName }.trim()
+    val sourceText = "$rawTitle ${candidate.displayName}".lowercase(java.util.Locale.ROOT)
+    val languageTag = when {
+        Regex("""\\b(doblaje|doblada|dub(?:bed)?)\\b.*\\b(español|espanol|castellano|spanish)\\b|\\b(español|espanol|castellano|spanish)\\b.*\\b(doblaje|doblada|dub(?:bed)?)\\b""")
+            .containsMatchIn(sourceText) -> "[Doblaje Español]"
+        Regex("""\\b(sub(?:titulada|titulos|titled)?|sub español|sub esp)\\b""")
+            .containsMatchIn(sourceText) -> "[Sub Español]"
+        Regex("""\\b(latino|latin spanish|audio latino)\\b""").containsMatchIn(sourceText) -> "[Audio Latino]"
+        else -> "[Vídeo]"
+    }
+    val episode = Regex("""(?i)(?:s\\d{1,2}e|episode|episodio|ep|capítulo|capitulo|cap)[ ._-]*0?(\\d{1,3})""")
+        .find(sourceText)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    val cleanTitle = rawTitle
+        .replace(Regex("""(?i)\\b(episode|episodio|ep|capítulo|capitulo|cap)\\s*0?\\d{1,3}.*$"""), "")
+        .replace(Regex("[\\\\/:*?\"<>|]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .take(100)
+        .ifBlank { "Descarga Nexa" }
+    val quality = candidate.quality.takeIf { it.matches(Regex("\\d{3,4}p")) }?.let { " $it" }.orEmpty()
+    val episodePart = episode?.let { " - Capítulo ${it.toString().padStart(2, '0')}" }.orEmpty()
+    val extension = candidate.extension.takeIf { it.matches(Regex("[a-z0-9]{2,6}")) } ?: "mp4"
+    return "$languageTag $cleanTitle$episodePart$quality.$extension"
 }
 
 private fun buildAnimeEpisodeFileName(seriesTitle: String, file: AnimeDownloadFile): String {
