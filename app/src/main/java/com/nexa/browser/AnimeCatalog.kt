@@ -287,7 +287,7 @@ internal object AnimeCatalogRepository {
      */
     suspend fun searchAcrossCatalogs(title: String): List<AnimeEntry> = withContext(Dispatchers.IO) {
         val primary = runCatching { search(title) }
-        val primaryItems = primary.getOrDefault(emptyList())
+        val primaryItems = primary.getOrDefault(emptyList()).filter { it.isGeneralAudience() }
         if (primaryItems.isNotEmpty()) return@withContext primaryItems
 
         val (kitsu, jikan) = coroutineScope {
@@ -299,8 +299,33 @@ internal object AnimeCatalogRepository {
             throw IllegalStateException("No se pudieron consultar AniList, Kitsu ni Jikan. Comprueba tu conexión e inténtalo de nuevo.")
         }
         (kitsu.getOrDefault(emptyList()) + jikan.getOrDefault(emptyList()))
+            .filter { it.isGeneralAudience() }
             .distinctBy { it.id }
             .take(30)
+    }
+
+    /** Search only domains configured in the Fuentes directory, never arbitrary result hosts. */
+    suspend fun searchSourcePages(title: String): List<NexaSearchResult> = coroutineScope {
+        val term = title.trim().replace(Regex("\\s+"), " ").take(90)
+        if (term.length < 2) return@coroutineScope emptyList()
+
+        val attempts = AnimeExternalSources.catalogs.map { source ->
+            async(Dispatchers.IO) {
+                val domain = source.searchDomain ?: return@async emptyList()
+                runCatching {
+                    NexaWebSearch.search("site:$domain \"$term\" anime")
+                        .filter { page ->
+                            val host = page.host.lowercase(Locale.ROOT).removePrefix("www.")
+                            val onSource = host == domain || host.endsWith(".$domain")
+                            val text = "${page.title} ${page.snippet}".lowercase(Locale.ROOT)
+                            val clearlyRestricted = listOf("hentai", "ecchi", "xxx", "18+", "adult only", "porn").any(text::contains)
+                            onSource && !clearlyRestricted
+                        }
+                        .take(6)
+                }.getOrDefault(emptyList())
+            }
+        }
+        attempts.awaitAll().flatten().distinctBy { it.url }.take(12)
     }
 
     /** Community suggestions for a specific title, ordered by AniList recommendation rating. */
