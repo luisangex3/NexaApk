@@ -133,7 +133,7 @@ jobs:
                   if "NexaLiveMediaSmokeTest" in case.attrib.get("classname", ""):
                       matches.append((case.attrib.get("name", "unknown"), case))
           expected = {
-              "extractsLiveMdnCc0Html5VideoSourcesAndChecksDirectFiles",
+              "recognizesAndChecksLiveMdnCc0DirectMediaFiles",
               "extractsLiveWikimediaCommonsOriginalWebmLinkAndChecksFile",
           }
           names = {name for name, _ in matches}
@@ -145,7 +145,7 @@ jobs:
               case.find("failure") is not None or case.find("error") is not None or case.find("skipped") is not None
               for _, case in matches
           ):
-              sys.exit("The live MDN/Wikimedia smoke tests did not both run and pass.")
+              sys.exit("The live MDN/Wikimedia media smoke tests did not both run and pass.")
           PY
 
       - name: Upload APK
