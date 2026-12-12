@@ -330,8 +330,8 @@ internal object AnimeCatalogRepository {
     /** Community suggestions for a specific title, ordered by AniList recommendation rating. */
     suspend fun recommendations(animeId: Int): List<AnimeEntry> = withContext(Dispatchers.IO) {
         val graphQl = """
-            query AnimeRecommendations(${ '$' }id: Int) {
-              Media(id: ${ ' {
+            query AnimeRecommendations(${'$'}id: Int) {
+              Media(id: ${'$'}id, type: ANIME) {
                 recommendations(page: 1, perPage: 18, sort: RATING_DESC) {
                   nodes {
                     mediaRecommendation {
@@ -372,48 +372,6 @@ internal object AnimeCatalogRepository {
                 parseAnimeItem(media)?.let(::add)
             }
         }.distinctBy { it.id }.filter { it.id != animeId && it.isGeneralAudience() }
-    }
-
- }id, type: ANIME, isAdult: false) {
-                recommendations(page: 1, perPage: 18, sort: RATING_DESC) {
-                  nodes {
-                    mediaRecommendation {
-                      id
-                      title { romaji english native }
-                      description(asHtml: false)
-                      coverImage { medium large }
-                      format
-                      episodes
-                      seasonYear
-                      averageScore
-                      genres
-                      siteUrl
-                    }
-                  }
-                }
-              }
-            }
-        """.trimIndent()
-        val payload = JSONObject().put("query", graphQl).put("variables", JSONObject().put("id", animeId))
-        val root = JSONObject(httpRequest(
-            url = ENDPOINT,
-            method = "POST",
-            requestBody = payload.toString(),
-            headers = mapOf(
-                "Content-Type" to "application/json; charset=utf-8",
-                "Accept" to "application/json",
-                "User-Agent" to "NexaAndroid/0.8.0 (anime recommendations)"
-            )
-        ))
-        if (root.has("errors")) return@withContext emptyList()
-        val nodes = root.optJSONObject("data")?.optJSONObject("Media")
-            ?.optJSONObject("recommendations")?.optJSONArray("nodes") ?: return@withContext emptyList()
-        buildList {
-            for (index in 0 until nodes.length()) {
-                val media = nodes.optJSONObject(index)?.optJSONObject("mediaRecommendation") ?: continue
-                parseAnimeItem(media)?.let(::add)
-            }
-        }.distinctBy { it.id }.filter { it.id != animeId }
     }
 
     /** Trending discovery shelf shown when the user opens the Anime section. */
@@ -2108,7 +2066,6 @@ private fun AnimeDownloadDetailScreen(
     }
 }
 
-@Composable
 @Composable
 private fun AnimeSearchDetailScreen(
     anime: AnimeEntry,
