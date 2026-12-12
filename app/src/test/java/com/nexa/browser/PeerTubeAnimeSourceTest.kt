@@ -79,6 +79,39 @@ class PeerTubeAnimeSourceTest {
     }
 
     @Test
+    fun recognizesStandardCreativeCommonsLicenseIdWhenDescriptionHasNoUrl() {
+        val json = JSONObject(
+            """
+            {
+              "data": [
+                {
+                  "uuid": "license-id-only",
+                  "url": "https://peertube.example/videos/watch/license-id-only",
+                  "name": "Open Anime Episode 04",
+                  "downloadEnabled": true,
+                  "description": "Open animated short",
+                  "licence": { "id": 3, "label": "Attribution - Share Alike" },
+                  "account": { "displayName": "Open Creator" },
+                  "files": [
+                    {
+                      "fileDownloadUrl": "https://cdn.example/open-anime-04.webm",
+                      "size": 4000000
+                    }
+                  ]
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+
+        val files = PeerTubeAnimeSource.parseVideos(json, "https://peertube.example")
+
+        assertEquals(1, files.size)
+        assertEquals("https://creativecommons.org/licenses/by-sa/4.0/", files.single().licenseUrl)
+        assertEquals(4, files.single().episodeNumber)
+    }
+
+    @Test
     fun rejectsVideosWithoutExplicitCreativeCommonsOrPublicDomainUrl() {
         val json = JSONObject(
             """
