@@ -384,6 +384,81 @@ internal class DownloadAttributeMediaExtractor : MediaExtractor {
     }
 }
 
+/**
+ * Finds media files only when the page exposes an explicit download action.
+ * It supports extensionless endpoints when the button provides a media MIME type.
+ * It does not inspect playback configuration or hidden player state.
+ */
+internal class ExplicitDownloadActionExtractor : MediaExtractor {
+    override val id: String = "explicit_download_action"
+
+    private val downloadLabel = Regex("(?i)\\b(download|descargar|descarga|guardar archivo)\\b")
+    private val downloadAttributes = listOf(
+        "data-download-url",
+        "data-download-href",
+        "data-direct-download",
+        "data-file-url"
+    )
+    private val urlAttributes = downloadAttributes + listOf("data-media-url", "data-url", "data-href", "href")
+
+    override fun extract(context: MediaExtractionContext): List<ExtractedMediaResource> {
+        if (context.html.isBlank()) return emptyList()
+        val document = Jsoup.parse(context.html, context.pageUrl)
+        val pageTitle = document.selectFirst("meta[property='og:title']")?.attr("content")
+            ?.ifBlank { document.title() } ?: document.title()
+        val pagePoster = document.selectFirst("meta[property='og:image'], meta[name='twitter:image']")
+            ?.absUrl("content").orEmpty()
+        val output = LinkedHashMap<String, ExtractedMediaResource>()
+
+        document.select("a, button, [role='button'], input[type='button'], input[type='submit']").forEach { element ->
+            val label = listOf(
+                element.text(),
+                element.attr("aria-label"),
+                element.attr("title"),
+                element.attr("value")
+            ).firstOrNull { it.isNotBlank() }.orEmpty()
+            val hasExplicitDownloadAttribute = element.hasAttr("download") ||
+                downloadAttributes.any(element::hasAttr)
+            val isDownloadAction = hasExplicitDownloadAttribute || downloadLabel.containsMatchIn(label)
+            if (!isDownloadAction) return@forEach
+
+            val rawUrl = urlAttributes.firstNotNullOfOrNull { attribute ->
+                element.attr(attribute).takeIf { it.isNotBlank() }
+            } ?: return@forEach
+            val mime = listOf("type", "data-mime-type", "data-content-type")
+                .firstNotNullOfOrNull { attribute ->
+                    element.attr(attribute).takeIf { it.isNotBlank() }
+                }.orEmpty()
+            val quality = listOf("data-quality", "data-resolution", "data-height")
+                .firstNotNullOfOrNull { attribute ->
+                    element.attr(attribute).takeIf { it.isNotBlank() }
+                }.orEmpty().ifBlank { label }
+            val name = listOf(
+                element.attr("download"),
+                element.attr("data-filename"),
+                element.attr("aria-label"),
+                element.attr("title"),
+                label,
+                pageTitle
+            ).firstOrNull { it.isNotBlank() }.orEmpty()
+            val image = element.parent()?.selectFirst("img")?.absUrl("src")
+                ?.takeIf { it.isNotBlank() } ?: pagePoster
+
+            val candidate = DirectMediaUrl.normalize(
+                rawUrl = rawUrl,
+                baseUrl = context.pageUrl,
+                mimeType = mime,
+                quality = quality,
+                source = "Acción de descarga explícita",
+                displayName = name,
+                thumbnailUrl = image
+            ) ?: return@forEach
+            output.putIfAbsent(candidate.url, candidate)
+        }
+        return output.values.toList()
+    }
+}
+
 /** Sources exposed by public HTML5/JW Player/Video.js/DPlayer APIs in the WebView. */
 internal class RuntimePlayerApiMediaExtractor : MediaExtractor {
     override val id: String = "runtime_player_api"
@@ -485,7 +560,8 @@ internal object MediaExtractorRegistry {
         OpenGraphMediaExtractor(),
         JsonLdMediaExtractor(),
         JsLiteralMediaExtractor(),
-        DownloadAttributeMediaExtractor()
+        DownloadAttributeMediaExtractor(),
+        ExplicitDownloadActionExtractor()
     )
     private val lock = Any()
     private val extensions = mutableListOf<MediaExtractor>()

@@ -173,9 +173,49 @@ class MediaExtractorRegistryTest {
     }
 
     @Test
+    fun extractsExtensionlessMediaFromExplicitDownloadButton() {
+        val html = """
+            <html><head>
+              <title>Episode one</title>
+              <meta property="og:image" content="https://media.example/poster.jpg">
+            </head><body>
+              <button
+                aria-label="Descargar episodio 1"
+                data-download-url="/api/download?id=episode-one"
+                data-mime-type="video/mp4"
+                data-quality="720p">Descargar</button>
+            </body></html>
+        """.trimIndent()
+
+        val results = MediaExtractorRegistry.extract(MediaExtractionContext(pageUrl, html))
+
+        assertEquals(1, results.size)
+        assertEquals("https://media.example/api/download?id=episode-one", results.single().url)
+        assertEquals("video/mp4", results.single().mimeType)
+        assertEquals("mp4", results.single().extension)
+        assertEquals("720p", results.single().quality)
+        assertEquals("https://media.example/poster.jpg", results.single().thumbnailUrl)
+    }
+
+    @Test
+    fun ignoresPlaybackButtonsWithoutAnExplicitDownloadAction() {
+        val html = """
+            <html><body>
+              <button aria-label="Reproducir episodio" data-url="/media/episode.mp4" type="video/mp4">
+                Reproducir
+              </button>
+            </body></html>
+        """.trimIndent()
+
+        val results = MediaExtractorRegistry.extract(MediaExtractionContext(pageUrl, html))
+
+        assertTrue(results.isEmpty())
+    }
+
+    @Test
     fun reportsTheRegisteredExtractorModules() {
         assertEquals(
-            listOf("public_social_video", "runtime_player_api", "html5", "open_graph", "json_ld", "js_literal", "download_attribute"),
+            listOf("public_social_video", "runtime_player_api", "html5", "open_graph", "json_ld", "js_literal", "download_attribute", "explicit_download_action"),
             MediaExtractorRegistry.extractorIds()
         )
     }
