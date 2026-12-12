@@ -48,7 +48,7 @@ internal class NexaOfflinePlayerActivity : ComponentActivity() {
                 .setMediaId(download.request.id)
                 .setUri(download.request.uri)
                 .apply {
-                    download.request.mimeType.takeIf { it.isNotBlank() }?.let { setMimeType(it) }
+                    download.request.mimeType.orEmpty().takeIf { it.isNotBlank() }?.let { setMimeType(it) }
                 }
                 .build()
 
