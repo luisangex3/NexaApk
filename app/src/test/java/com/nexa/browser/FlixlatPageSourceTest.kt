@@ -92,6 +92,4 @@ class FlixlatPageSourceTest {
         assertEquals("https://img.flixlat.com/episode-1.webp", parsed.episodes.first().thumbnailUrl)
     }
 
-    @Test
-
 }
