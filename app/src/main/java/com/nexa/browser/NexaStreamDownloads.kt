@@ -108,6 +108,7 @@ internal object StreamManifestDetector {
     }
 }
 
+@UnstableApi
 internal data class Media3StreamDownload(
     val id: String,
     val title: String,
