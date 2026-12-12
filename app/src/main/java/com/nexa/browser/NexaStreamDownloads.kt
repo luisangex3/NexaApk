@@ -80,15 +80,17 @@ internal object StreamManifestDetector {
             ?.takeIf { it.isNotBlank() } ?: document.title().ifBlank { "Streaming detectado" }
         val result = LinkedHashMap<String, StreamCandidate>()
 
-        val scriptManifestPattern = Regex(
-            """(?:(?:https?:)?//|/)?[A-Za-z0-9._~:/?&=%+-]+?[.](?:m3u8|mpd)(?:[?][A-Za-z0-9._~:/?&=%+-]*)?""",
-            RegexOption.IGNORE_CASE
+        val scriptLiteralPattern = Regex("""["']([^"']+)["']""")
+        val manifestValuePattern = Regex(
+            """(?i)^(?:(?:https?:)?//|/|(?:\.\.?/)+)?[A-Za-z0-9._~:/?&=%+-]+?[.](?:m3u8|mpd)(?:[?][A-Za-z0-9._~:/?&=%+-]*)?(?:#[A-Za-z0-9._~:/?&=%+-]*)?$"""
         )
         document.select("script").forEach { script ->
             val scriptText = script.data().ifBlank { script.html() }
-            scriptManifestPattern.findAll(scriptText).forEach { match ->
+            scriptLiteralPattern.findAll(scriptText).forEach { literal ->
+                val raw = literal.groupValues[1].trim().replace("\\/", "/")
+                if (!manifestValuePattern.matches(raw)) return@forEach
                 fromUrl(
-                    rawUrl = match.value.trimEnd(')', ']', '}', ',', ';'),
+                    rawUrl = raw,
                     baseUrl = pageUrl,
                     source = "JavaScript público",
                     displayName = pageTitle
