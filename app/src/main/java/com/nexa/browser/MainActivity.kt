@@ -2356,44 +2356,127 @@ private fun ProfileScreen(
     onBack: () -> Unit,
     dataSaver: Boolean,
     onDataSaverChange: (Boolean) -> Unit,
-    requestNotificationPermission: () -> Unit
+    requestNotificationPermission: () -> Unit,
+    language: String,
+    onLanguageChange: (String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("nexa_ai", Context.MODE_PRIVATE) }
     val downloadPrefs = remember { context.getSharedPreferences("nexa_downloads", Context.MODE_PRIVATE) }
     var wifiOnly by remember { mutableStateOf(downloadPrefs.getBoolean("wifi_only", false)) }
-    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "") }
-    var model by remember { mutableStateOf(prefs.getString("model", "") ?: "") }
-    var key by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
+    var endpoint by remember {
+        mutableStateOf(prefs.getString("endpoint", "https://openrouter.ai/api/v1/chat/completions") ?: "")
+    }
+    var model by remember {
+        mutableStateOf(prefs.getString("model", "openrouter/free")?.ifBlank { "openrouter/free" } ?: "openrouter/free")
+    }
+    var key by remember { mutableStateOf(ApiKeyVault.read(context)) }
     var saved by remember { mutableStateOf(false) }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Black).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = White) }
-            Text("Configuración", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null, tint = White) }
+            Text(localizedNexaText(language, "settings"), color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(20.dp))
-        Text("Proveedor de IA", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text("Usa una API compatible con el formato OpenAI Chat Completions.", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(16.dp))
-        SettingField("URL del endpoint", endpoint, { endpoint = it }, "https://api.ejemplo.com/v1/chat/completions")
-        SettingField("Modelo", model, { model = it }, "Nombre del modelo")
-        SettingField("Clave API", key, { key = it }, "Pega tu clave API", secret = true)
-        Text("La clave se guarda localmente en este teléfono. Para publicar la APK a muchas personas, no incluyas una clave compartida dentro de la aplicación: usa un backend propio.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 12.dp))
+
         Spacer(Modifier.height(18.dp))
-        Button(onClick = {
-            prefs.edit().putString("endpoint", endpoint.trim()).putString("model", model.trim()).putString("api_key", key.trim()).apply()
-            saved = true
-        }, colors = ButtonDefaults.buttonColors(containerColor = Blue), modifier = Modifier.fillMaxWidth()) { Text("Guardar configuración") }
-        if (saved) Text("Configuración guardada en este dispositivo.", color = Teal, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+        Text(localizedNexaText(language, "language"), color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(localizedNexaText(language, "language_description"), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            OutlinedButton(
+                onClick = { languageMenuExpanded = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(NexaLanguageOptions.firstOrNull { it.code == language }?.label ?: "Español")
+            }
+            DropdownMenu(
+                expanded = languageMenuExpanded,
+                onDismissRequest = { languageMenuExpanded = false }
+            ) {
+                NexaLanguageOptions.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            onLanguageChange(option.code)
+                            languageMenuExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+        Text(
+            localizedNexaText(language, "language_coverage"),
+            color = Color(0xFF8997AA),
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            modifier = Modifier.padding(top = 5.dp)
+        )
+
+        Spacer(Modifier.height(24.dp))
+        Text(localizedNexaText(language, "ai_provider"), color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(localizedNexaText(language, "ai_description"), color = Muted, fontSize = 12.sp)
+        SettingField(
+            localizedNexaText(language, "endpoint"),
+            endpoint,
+            { endpoint = it },
+            localizedNexaText(language, "endpoint_hint")
+        )
+        SettingField(
+            localizedNexaText(language, "model"),
+            model,
+            { model = it },
+            localizedNexaText(language, "model_hint")
+        )
+        SettingField(
+            localizedNexaText(language, "api_key"),
+            key,
+            { key = it },
+            localizedNexaText(language, "api_key_hint"),
+            secret = true
+        )
+        Text(
+            localizedNexaText(language, "key_warning"),
+            color = Color(0xFFE4B979),
+            fontSize = 10.sp,
+            lineHeight = 15.sp,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = {
+                runCatching {
+                    prefs.edit()
+                        .putString("endpoint", endpoint.trim())
+                        .putString("model", model.trim())
+                        .apply()
+                    ApiKeyVault.save(context, key)
+                    saved = true
+                }.onFailure {
+                    saved = false
+                    android.widget.Toast.makeText(
+                        context,
+                        it.localizedMessage ?: "No se pudo guardar la clave API.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Blue),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(localizedNexaText(language, "save")) }
+        if (saved) {
+            Text(localizedNexaText(language, "saved"), color = Teal, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+        }
+
         Spacer(Modifier.height(28.dp))
-        Text("Descargas", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(localizedNexaText(language, "downloads"), color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Descargar solo por Wi‑Fi", color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text("Evita consumir datos móviles en nuevas descargas.", color = Muted, fontSize = 11.sp)
+                Text(localizedNexaText(language, "wifi_only"), color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(localizedNexaText(language, "wifi_description"), color = Muted, fontSize = 11.sp)
             }
             Switch(
                 checked = wifiOnly,
@@ -2403,28 +2486,40 @@ private fun ProfileScreen(
                 }
             )
         }
-        Text("Este ajuste se aplica a las descargas nuevas. No reduce el tamaño del archivo.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            localizedNexaText(language, "wifi_note"),
+            color = Muted,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            modifier = Modifier.padding(top = 6.dp)
+        )
 
         Spacer(Modifier.height(22.dp))
-        Text("Navegador", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(localizedNexaText(language, "browser"), color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Ahorro de datos", color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text("Reduce las imágenes de las páginas. Las portadas del catálogo usan versiones ligeras.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                Text(localizedNexaText(language, "data_saver"), color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(localizedNexaText(language, "browser_settings"), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
             }
             Switch(checked = dataSaver, onCheckedChange = onDataSaverChange)
         }
 
         Spacer(Modifier.height(22.dp))
-        Text("Notificaciones", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text("Android mostrará el progreso mientras descarga y avisará cuando termine o falle.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(localizedNexaText(language, "notifications"), color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            localizedNexaText(language, "notification_note"),
+            color = Muted,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            modifier = Modifier.padding(top = 6.dp)
+        )
         OutlinedButton(
             onClick = requestNotificationPermission,
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
         ) {
             Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(7.dp))
-            Text("Permitir notificaciones de descargas")
+            Text(localizedNexaText(language, "allow_notifications"))
         }
     }
 }
