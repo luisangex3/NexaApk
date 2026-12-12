@@ -1,4 +1,4 @@
-# Nexa Android — 0.16.1
+# Nexa Android — 0.17.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
@@ -210,6 +210,13 @@ Los resultados web son páginas para abrir dentro del navegador de Nexa. Que una
 
 **Fuentes web y medios:** Nexa puede abrir páginas web normales y detectar archivos directos que la página exponga. No convierte reproductores protegidos en archivos descargables ni integra descargadores específicos para fuentes que distribuyen capítulos sin autorización. La detección no garantiza que todas las páginas expongan MP4 descargables.
 
+
+## Nexa 0.17.0
+
+- Rediseño de Inicio con búsqueda principal, accesos simplificados y navegación inferior reorganizada.
+- Las búsquedas del tipo “Naruto capítulo 1” desde Inicio abren directamente el episodio solicitado en el catálogo de anime.
+- Cuando hay archivos con licencia abierta coincidentes, Nexa preselecciona la versión más ligera; la revisión de licencia sigue siendo obligatoria antes de descargar.
+- Si no existe una descarga directa autorizada, se muestran alternativas oficiales en lugar de enlaces inventados.
 
 ## Nexa 0.16.1 — búsqueda directa por episodio
 
