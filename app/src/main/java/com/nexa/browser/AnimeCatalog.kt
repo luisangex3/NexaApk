@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -976,6 +977,7 @@ internal fun AnimeSearchScreen(
     var downloadMessage by remember { mutableStateOf("") }
     var requestedEpisodeNumber by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
+    val historyContext = LocalContext.current
 
     suspend fun loadDiscovery() {
         discoveryLoading = true
@@ -1002,6 +1004,7 @@ internal fun AnimeSearchScreen(
     fun searchAnime(rawQuery: String = query) {
         val term = rawQuery.trim()
         if (term.length < 2 || loading) return
+        SearchHistoryStore.record(historyContext, term)
         scope.launch {
             loading = true
             error = ""
