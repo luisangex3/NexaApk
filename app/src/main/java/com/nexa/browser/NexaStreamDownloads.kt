@@ -80,6 +80,22 @@ internal object StreamManifestDetector {
             ?.takeIf { it.isNotBlank() } ?: document.title().ifBlank { "Streaming detectado" }
         val result = LinkedHashMap<String, StreamCandidate>()
 
+        val scriptManifestPattern = Regex(
+            """(?:(?:https?:)?//|/)?[A-Za-z0-9._~:/?&=%+-]+?\\.(?:m3u8|mpd)(?:\\?[A-Za-z0-9._~:/?&=%+-]*)?""",
+            RegexOption.IGNORE_CASE
+        )
+        document.select("script").forEach { script ->
+            val scriptText = script.data().ifBlank { script.html() }
+            scriptManifestPattern.findAll(scriptText).forEach { match ->
+                fromUrl(
+                    rawUrl = match.value.trimEnd(')', ']', '}', ',', ';'),
+                    baseUrl = pageUrl,
+                    source = "JavaScript público",
+                    displayName = pageTitle
+                )?.let { result.putIfAbsent(it.url, it) }
+            }
+        }
+
         document.select("video[src], audio[src], source[src], iframe[src], a[href], [data-src], [data-file], [data-video-url]").forEach { element ->
             val candidates = listOf(
                 "src" to element.attr("src"),

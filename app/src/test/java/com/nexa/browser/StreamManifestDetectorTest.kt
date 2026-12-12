@@ -49,6 +49,25 @@ class StreamManifestDetectorTest {
     }
 
     @Test
+    fun detectsManifestUrlsDeclaredInsideReadableJavaScript() {
+        val html = """
+            <html><head><title>Script stream</title></head><body>
+              <script>
+                const master = "https://cdn.example/live/master.m3u8?token=abc123";
+                const dash = "/media/episode/manifest.mpd";
+                const poster = "/images/poster.jpg";
+              </script>
+            </body></html>
+        """.trimIndent()
+
+        val results = StreamManifestDetector.extract(pageUrl, html)
+
+        assertEquals(2, results.size)
+        assertTrue(results.any { it.url == "https://cdn.example/live/master.m3u8?token=abc123" })
+        assertTrue(results.any { it.url == "https://media.example/media/episode/manifest.mpd" })
+    }
+
+    @Test
     fun ignoresDirectFilesBlobDataAndNonHttpUrls() {
         assertNull(StreamManifestDetector.fromUrl("blob:https://media.example/id", pageUrl))
         assertNull(StreamManifestDetector.fromUrl("data:application/vnd.apple.mpegurl,abc", pageUrl))
