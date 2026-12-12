@@ -2199,6 +2199,7 @@ private fun SimpleScreen(title: String, icon: androidx.compose.ui.graphics.vecto
 
 private const val MEDIA_SCAN_SCRIPT = """(() => {
   const output = new Map();
+  const streamOutput = new Map();
   const pageTitle = document.querySelector('meta[property="og:title"]')?.content || document.title || '';
   const pageImage = document.querySelector('meta[property="og:image"]')?.content || document.querySelector('meta[name="twitter:image"]')?.content || '';
   const videoExt = new Set(['mp4','m4v','mov','webm','ogv','3gp','3g2','avi','mkv','flv','wmv','mpeg','mpg','m2v']);
@@ -2253,6 +2254,27 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
     } catch (_) {}
   };
 
+  // HLS/DASH manifests are tracked separately from direct MP4/MP3 files.
+  // This only records URLs exposed by the page's DOM, public player APIs or
+  // Resource Timing; it does not decrypt or bypass protected streams.
+  const addStream = (raw, sourceName) => {
+    try {
+      if (!raw) return;
+      const url = new URL(String(raw).replace(/\\\//g, '/'), document.baseURI);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+      const path = url.pathname.toLowerCase();
+      const type = path.endsWith('.m3u8') ? 'HLS' : path.endsWith('.mpd') ? 'DASH' : '';
+      if (!type) return;
+      if (url.username || url.password) return;
+      streamOutput.set(url.href, {
+        url: url.href,
+        type,
+        source: sourceName || 'Recurso de página',
+        displayName: pageTitle || 'Streaming detectado'
+      });
+    } catch (_) {}
+  };
+
   // Standard HTML5 players, including sources added after the initial page load.
   document.querySelectorAll('video, audio').forEach(media => {
     const tagType = media.tagName.toLowerCase() === 'audio' ? 'Audio' : 'Vídeo';
@@ -2278,9 +2300,10 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
         try {
           const player = window.jwplayer(el.id);
           const item = player && player.getPlaylistItem && player.getPlaylistItem();
-          (item && item.sources ? item.sources : []).forEach(source => add(
-            source.file, source.type || 'video/*', source.label || source.default || '', source.height || 0, 'JW Player', item.title || pageTitle, item.image || pageImage
-          ));
+          (item && item.sources ? item.sources : []).forEach(source => {
+            add(source.file, source.type || 'video/*', source.label || source.default || '', source.height || 0, 'JW Player', item.title || pageTitle, item.image || pageImage);
+            addStream(source.file, 'JW Player');
+          });
         } catch (_) {}
       });
     }
@@ -2292,17 +2315,21 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
       Object.values(window.videojs.getPlayers()).forEach(player => {
         try {
           const sources = player && player.currentSources ? player.currentSources() : [];
-          (sources || []).forEach(source => add(
-            source.src, source.type || 'video/*', source.label || source.resolution || '', source.height || 0, 'Video.js',
-            player.el && player.el() && player.el().getAttribute('aria-label') || pageTitle,
-            player.el && player.el() && player.el().querySelector('video') && player.el().querySelector('video').poster || pageImage
-          ));
+          (sources || []).forEach(source => {
+            add(source.src, source.type || 'video/*', source.label || source.resolution || '', source.height || 0, 'Video.js',
+              player.el && player.el() && player.el().getAttribute('aria-label') || pageTitle,
+              player.el && player.el() && player.el().querySelector('video') && player.el().querySelector('video').poster || pageImage);
+            addStream(source.src, 'Video.js');
+          });
           const levels = player && player.qualityLevels ? player.qualityLevels() : null;
           if (levels && typeof levels.length === 'number') {
             for (let i = 0; i < levels.length; i++) {
               const level = levels[i];
-              if (level) add(level.src || level.sources && level.sources[0] && level.sources[0].src,
-                level.type || 'video/*', level.label || '', level.height || 0, 'Video.js · calidad', pageTitle, pageImage);
+              if (level) {
+                const sourceUrl = level.src || level.sources && level.sources[0] && level.sources[0].src;
+                add(sourceUrl, level.type || 'video/*', level.label || '', level.height || 0, 'Video.js · calidad', pageTitle, pageImage);
+                addStream(sourceUrl, 'Video.js · calidad');
+              }
             }
           }
         } catch (_) {}
@@ -2338,9 +2365,12 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
     const video = options && options.video;
     if (video) {
       add(video.url, video.type || '', '', 0, 'DPlayer', options.video.name || pageTitle, video.pic || pageImage);
-      (video.quality || []).forEach(source => add(
-        source.url, video.type || '', source.name || '', source.height || 0,
-        'DPlayer · calidad', options.video.name || pageTitle, video.pic || pageImage));
+      addStream(video.url, 'DPlayer');
+      (video.quality || []).forEach(source => {
+        add(source.url, video.type || '', source.name || '', source.height || 0,
+          'DPlayer · calidad', options.video.name || pageTitle, video.pic || pageImage);
+        addStream(source.url, 'DPlayer · calidad');
+      });
     }
   } catch (_) {}
 
@@ -2366,9 +2396,28 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
     add(frame.getAttribute('src'), frame.getAttribute('type') || '', '', 0, 'Marco integrado');
   });
 
+  // Capture manifests exposed as attributes/links, script literals, or network resources.
+  document.querySelectorAll('video, audio, source, iframe, a, [data-src], [data-file], [data-video-url], [data-source]').forEach(element => {
+    ['src','href','data-src','data-file','data-video-url','data-source'].forEach(attr => {
+      addStream(element.getAttribute(attr), element.tagName.toLowerCase());
+    });
+  });
+  try {
+    document.querySelectorAll('script').forEach(script => {
+      const text = script.textContent || '';
+      const pattern = /(?:https?:\\/\\/|\\/)[^"'\\s<>\\\\]+?\\.(?:m3u8|mpd)(?:\\?[^"'\\s<>\\\\]*)?/ig;
+      let match;
+      while ((match = pattern.exec(text)) !== null) addStream(match[0], 'JavaScript público');
+    });
+  } catch (_) {}
+  try {
+    performance.getEntriesByType('resource').forEach(entry => addStream(entry.name, 'Recurso de red'));
+  } catch (_) {}
+
   return {
     html: (document.documentElement?.outerHTML || '').slice(0, 600000),
-    media: Array.from(output.values()).slice(0, 20)
+    media: Array.from(output.values()).slice(0, 20),
+    streams: Array.from(streamOutput.values()).slice(0, 20)
   };
 })()"""
 
@@ -2386,10 +2435,23 @@ private fun scanPageMedia(
     try {
         webView.evaluateJavascript(MEDIA_SCAN_SCRIPT) { raw ->
             val runtimeCandidates = mutableListOf<ExtractedMediaResource>()
+            val runtimeStreams = mutableListOf<StreamCandidate>()
             val html = runCatching {
                 val payload = JSONObject(raw ?: "{}")
                 val htmlSnapshot = payload.optString("html").take(600_000)
                 val media = payload.optJSONArray("media") ?: JSONArray()
+                val streams = payload.optJSONArray("streams") ?: JSONArray()
+                for (index in 0 until streams.length()) {
+                    val item = streams.optJSONObject(index) ?: continue
+                    val streamUrl = item.optString("url")
+                    if (streamUrl.isBlank()) continue
+                    StreamManifestDetector.fromUrl(
+                        rawUrl = streamUrl,
+                        baseUrl = pageUrl,
+                        source = item.optString("source").ifBlank { "Recurso de página" },
+                        displayName = item.optString("displayName").ifBlank { webView.title.orEmpty() }
+                    )?.let(runtimeStreams::add)
+                }
                 for (index in 0 until media.length()) {
                     val item = media.optJSONObject(index) ?: continue
                     val url = item.optString("url")
@@ -2413,7 +2475,12 @@ private fun scanPageMedia(
                 return@evaluateJavascript
             }
 
-            onStreamsDetected(StreamManifestDetector.extract(pageUrl, html))
+            onStreamsDetected(
+                mergeStreamCandidates(
+                    StreamManifestDetector.extract(pageUrl, html),
+                    runtimeStreams
+                )
+            )
 
             val extracted = MediaExtractorRegistry.extract(
                 MediaExtractionContext(
