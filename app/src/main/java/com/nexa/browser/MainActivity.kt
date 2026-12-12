@@ -808,6 +808,7 @@ private fun NexaApp(
                     )
                     AppScreen.AI -> AiScreen(
                         initialPrompt = aiPrompt,
+                        onBack = { screen = AppScreen.HOME },
                         onOpenWebSearch = { query ->
                             searchReturnScreen = AppScreen.AI
                             searchInitialQuery = query
@@ -2356,74 +2357,129 @@ private fun DownloadRow(item: DownloadItem, onOpen: () -> Unit, onDelete: () -> 
 }
 
 @Composable
-private fun AiScreen(initialPrompt: String, onOpenWebSearch: (String) -> Unit, onOpenProfile: () -> Unit) {
+private data class AiChatMessage(val fromUser: Boolean, val text: String)
+
+@Composable
+private fun AiScreen(
+    initialPrompt: String,
+    onBack: () -> Unit,
+    onOpenWebSearch: (String) -> Unit,
+    onOpenProfile: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("nexa_ai", Context.MODE_PRIVATE) }
     var prompt by remember(initialPrompt) { mutableStateOf(initialPrompt) }
-    var answer by remember { mutableStateOf("") }
+    var messages by remember { mutableStateOf(emptyList<AiChatMessage>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Chat con IA", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Tu asistente conversacional", color = Muted, fontSize = 12.sp)
+    Column(Modifier.fillMaxSize().background(Color(0xFF101318)).padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = White)
             }
-            IconButton(onClick = onOpenProfile) { Icon(Icons.Default.Settings, contentDescription = "Configurar IA", tint = Muted) }
+            Text("Chat con IA", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onOpenProfile) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Opciones del chat", tint = White)
+            }
         }
-        if (answer.isBlank() && !loading) {
-            Spacer(Modifier.height(46.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(62.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xFF202B47)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF8EADFF), modifier = Modifier.size(34.dp))
+
+        if (messages.isEmpty() && !loading) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.size(66.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xFF25334B)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF9DBBFF), modifier = Modifier.size(34.dp))
                     }
-                    Spacer(Modifier.height(16.dp))
                     Text("¿Qué quieres descubrir?", color = White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text("Haz una pregunta o busca información en Internet.", color = Muted, fontSize = 12.sp)
                 }
             }
-        }
-        if (loading) {
-            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(color = Blue, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(12.dp))
-                Text("La IA está preparando la respuesta…", color = Muted, fontSize = 13.sp)
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(messages) { message ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start
+                    ) {
+                        Surface(
+                            color = if (message.fromUser) Color(0xFF273140) else Color.Transparent,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth(if (message.fromUser) 0.88f else 1f)
+                        ) {
+                            Text(
+                                message.text,
+                                color = White,
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                }
+                if (loading) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(color = Blue, modifier = Modifier.size(19.dp), strokeWidth = 2.dp)
+                            Text("La IA está preparando la respuesta…", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
             }
         }
-        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
-        if (answer.isNotBlank()) {
-            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                Text(answer, color = White, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(16.dp))
-            }
+
+        if (error.isNotBlank()) {
+            Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp, modifier = Modifier.padding(bottom = 7.dp))
         }
-        Spacer(Modifier.weight(1f))
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-            Column(Modifier.padding(12.dp)) {
+
+        Surface(
+            color = Color(0xFF171C24),
+            shape = RoundedCornerShape(23.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293341)),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                 OutlinedTextField(
                     value = prompt,
                     onValueChange = { prompt = it },
-                    placeholder = { Text("Escribe tu pregunta…", color = Muted) },
+                    placeholder = { Text("Pregúntame cualquier cosa", color = Muted, fontSize = 13.sp) },
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
+                    minLines = 1,
                     maxLines = 4,
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Blue, unfocusedBorderColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent)
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = White,
+                        unfocusedTextColor = White,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        cursorColor = Blue
+                    )
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { if (prompt.isNotBlank()) onOpenWebSearch(prompt) }) {
+                    TextButton(onClick = { if (prompt.isNotBlank()) onOpenWebSearch(prompt.trim()) }) {
                         Icon(Icons.Default.Search, contentDescription = null, tint = Muted, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Buscar en la web", color = Muted, fontSize = 12.sp)
+                        Text("Buscar en la web", color = Muted, fontSize = 11.sp)
                     }
                     Button(
                         onClick = {
                             val q = prompt.trim()
-                            if (q.isNotEmpty()) {
+                            if (q.isNotEmpty() && !loading) {
+                                messages = messages + AiChatMessage(true, q)
+                                prompt = ""
                                 loading = true
                                 error = ""
-                                answer = ""
                                 scope.launch {
                                     val result = withContext(Dispatchers.IO) {
                                         callAiEndpoint(
@@ -2434,22 +2490,26 @@ private fun AiScreen(initialPrompt: String, onOpenWebSearch: (String) -> Unit, o
                                         )
                                     }
                                     loading = false
-                                    if (result.isSuccess) answer = result.getOrThrow() else error = result.exceptionOrNull()?.message ?: "No se pudo conectar con la IA."
+                                    if (result.isSuccess) {
+                                        messages = messages + AiChatMessage(false, result.getOrThrow())
+                                    } else {
+                                        error = result.exceptionOrNull()?.message ?: "No se pudo conectar con la IA."
+                                    }
                                 }
                             }
                         },
                         enabled = prompt.isNotBlank() && !loading,
-                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue),
+                        shape = CircleShape
                     ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Preguntar")
+                        Icon(Icons.Default.ArrowForward, contentDescription = "Enviar", modifier = Modifier.size(18.dp))
                     }
                 }
             }
         }
     }
 }
+
 
 @Composable
 private fun ProfileScreen(
