@@ -584,8 +584,10 @@ private fun httpRequest(
 
 @Composable
 internal fun AnimeSearchScreen(
+    initialQuery: String = "",
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onSearchWeb: (String) -> Unit,
     onDownloadFile: (AnimeEntry, AnimeDownloadFile) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -602,6 +604,7 @@ internal fun AnimeSearchScreen(
     var discoveryLoading by remember { mutableStateOf(false) }
     var discoveryError by remember { mutableStateOf("") }
     var sourceFiles by remember { mutableStateOf(emptyList<AnimeDownloadFile>()) }
+    var webPages by remember { mutableStateOf(emptyList<NexaSearchResult>()) }
     var loadingSources by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var selectedFileIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -631,6 +634,14 @@ internal fun AnimeSearchScreen(
         if (discoveryAnime.isEmpty() && popularAnime.isEmpty()) loadDiscovery()
     }
 
+    LaunchedEffect(initialQuery) {
+        val initial = initialQuery.trim()
+        if (initial.length >= 2) {
+            query = initial
+            searchAnime()
+        }
+    }
+
     fun searchAnime() {
         val term = query.trim()
         if (term.length < 2 || loading) return
@@ -655,6 +666,7 @@ internal fun AnimeSearchScreen(
         relatedSeasons = listOf(anime)
         relatedRecommendations = emptyList()
         sourceFiles = emptyList()
+        webPages = emptyList()
         selectedFileIds = emptySet()
         sourceError = ""
         downloadMessage = ""
@@ -662,20 +674,25 @@ internal fun AnimeSearchScreen(
         scope.launch {
             loadingSources = true
             try {
-                val primaryLookup = runCatching { OpenLicenseAnimeSource.search(anime.title) }
-                val nativeLookup = if (anime.nativeTitle.isNotBlank() && !anime.nativeTitle.equals(anime.title, ignoreCase = true)) {
-                    runCatching { OpenLicenseAnimeSource.search(anime.nativeTitle) }
-                } else Result.success(emptyList())
-                sourceFiles = (primaryLookup.getOrDefault(emptyList()) + nativeLookup.getOrDefault(emptyList()))
-                    .distinctBy { it.id }
-                if (primaryLookup.isFailure && nativeLookup.isFailure) {
-                    sourceError = primaryLookup.exceptionOrNull()?.localizedMessage
-                        ?: "No se pudieron consultar las fuentes abiertas."
+                val (pageResult, relatedResult, recommendationResult) = coroutineScope {
+                    val pageTask = async {
+                        runCatching {
+                            NexaWebSearch.search("${anime.title} anime temporada episodios")
+                        }
+                    }
+                    val seasonTask = async { runCatching { AnimeCatalogRepository.relatedSeasons(anime.id) } }
+                    val recommendationTask = async { runCatching { AnimeCatalogRepository.recommendations(anime.id) } }
+                    Triple(pageTask.await(), seasonTask.await(), recommendationTask.await())
                 }
-                val related = runCatching { AnimeCatalogRepository.relatedSeasons(anime.id) }.getOrDefault(emptyList())
-                relatedSeasons = (related + anime).distinctBy { it.id }.sortedWith(compareBy<AnimeEntry> { it.year ?: 0 }.thenBy { it.id })
-                val apiSuggestions = runCatching { AnimeCatalogRepository.recommendations(anime.id) }
-                    .getOrDefault(emptyList())
+                webPages = pageResult.getOrDefault(emptyList())
+                if (pageResult.isFailure) {
+                    sourceError = pageResult.exceptionOrNull()?.localizedMessage
+                        ?: "No se pudieron encontrar páginas relacionadas."
+                }
+                val related = relatedResult.getOrDefault(emptyList())
+                relatedSeasons = (related + anime).distinctBy { it.id }
+                    .sortedWith(compareBy<AnimeEntry> { it.year ?: 0 }.thenBy { it.id })
+                val apiSuggestions = recommendationResult.getOrDefault(emptyList())
                 val localSuggestions = rankAnimeSuggestions(
                     seed = anime,
                     candidates = discoveryAnime + popularAnime + results,
@@ -698,54 +715,18 @@ internal fun AnimeSearchScreen(
     }
 
     if (selectedAnime != null) {
-        AnimeDownloadDetailScreen(
+        AnimeSearchDetailScreen(
             anime = selectedAnime!!,
-            files = sourceFiles,
             seasons = relatedSeasons,
             recommendations = relatedRecommendations,
-            loadingSources = loadingSources,
-            sourceError = sourceError,
-            selectedFileIds = selectedFileIds,
-            rightsConfirmed = rightsConfirmed,
-            downloadMessage = downloadMessage,
+            pages = webPages,
+            loading = loadingSources,
+            error = sourceError,
             onBack = { selectedAnime = null },
-            onOpenUrl = onOpenUrl,
             onSelectSeason = { openAnime(it) },
             onSelectRecommendation = { openAnime(it) },
-            onRightsConfirmed = { rightsConfirmed = it },
-            onToggleFile = { fileId, checked ->
-                selectedFileIds = if (checked) selectedFileIds + fileId else selectedFileIds - fileId
-            },
-            onSelectAll = { checked ->
-                selectedFileIds = if (checked) {
-                    val lightestPerEpisode = sourceFiles
-                        .filter { it.episodeNumber != null }
-                        .groupBy { it.episodeNumber }
-                        .values
-                        .mapNotNull { variants -> variants.minByOrNull { it.sizeBytes }?.id }
-                    val extras = sourceFiles.filter { it.episodeNumber == null }.map { it.id }
-                    (lightestPerEpisode + extras).toSet()
-                } else {
-                    emptySet()
-                }
-            },
-            onDownloadSelected = {
-                if (!rightsConfirmed) {
-                    downloadMessage = "Primero revisa la ficha y la licencia declarada por la fuente."
-                } else {
-                    val selected = sourceFiles.filter { it.id in selectedFileIds }
-                    selected.forEach { file -> onDownloadFile(selectedAnime!!, file) }
-                    downloadMessage = "Se enviaron ${selected.size} archivo(s) al gestor de descargas."
-                }
-            },
-            onDownloadOne = { file ->
-                if (rightsConfirmed) {
-                    onDownloadFile(selectedAnime!!, file)
-                    downloadMessage = "Descarga añadida: ${file.displayName}"
-                } else {
-                    downloadMessage = "Revisa la ficha y confirma la licencia antes de descargar."
-                }
-            }
+            onOpenPage = onOpenUrl,
+            onSearchEpisode = onSearchWeb
         )
         return
     }
@@ -760,7 +741,7 @@ internal fun AnimeSearchScreen(
             }
             Column(Modifier.weight(1f)) {
                 Text("Buscar anime", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Catálogo amplio y fuentes con licencia abierta", color = AnimeMuted, fontSize = 12.sp)
+                Text("Busca títulos, temporadas y páginas relacionadas", color = AnimeMuted, fontSize = 12.sp)
             }
             Icon(Icons.Default.Movie, contentDescription = null, tint = AnimeBlue, modifier = Modifier.size(27.dp))
         }
@@ -881,7 +862,7 @@ internal fun AnimeSearchScreen(
                 }
                 item {
                     Text(
-                        "El catálogo muestra muchos títulos, pero la descarga directa solo aparece cuando una fuente declara una licencia abierta reconocida. La disponibilidad de anime comercial depende de acuerdos con sus titulares.",
+                        "El catálogo reúne títulos y episodios. Las páginas relacionadas se abren dentro de Nexa; el botón de descarga aparece cuando la propia página expone un archivo directo compatible.",
                         color = AnimeMuted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -1184,6 +1165,205 @@ private fun AnimeDownloadDetailScreen(
             }
 
             if (downloadMessage.isNotBlank()) item { Text(downloadMessage, color = AnimeGreen, fontSize = 12.sp) }
+            item { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun AnimeSearchDetailScreen(
+    anime: AnimeEntry,
+    seasons: List<AnimeEntry>,
+    recommendations: List<AnimeEntry>,
+    pages: List<NexaSearchResult>,
+    loading: Boolean,
+    error: String,
+    onBack: () -> Unit,
+    onSelectSeason: (AnimeEntry) -> Unit,
+    onSelectRecommendation: (AnimeEntry) -> Unit,
+    onOpenPage: (String) -> Unit,
+    onSearchEpisode: (String) -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(AnimeBackground)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(anime.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Temporadas y episodios", color = AnimeMuted, fontSize = 11.sp)
+            }
+            IconButton(onClick = { onSearchEpisode("${anime.title} temporada episodios") }) {
+                Icon(Icons.Default.Search, contentDescription = "Buscar páginas", tint = AnimeBlue)
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = AnimeCard), shape = RoundedCornerShape(20.dp)) {
+                    Row(Modifier.padding(13.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                        AsyncImage(
+                            model = anime.imageUrl,
+                            contentDescription = "Portada de ${anime.title}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(13.dp))
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(anime.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(anime.year?.toString(), anime.format.replace('_', ' '), anime.episodes?.let { "$it episodios" })
+                                    .joinToString(" · "),
+                                color = AnimeMuted,
+                                fontSize = 10.sp
+                            )
+                            if (anime.score != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFD278), modifier = Modifier.size(14.dp))
+                                Text(" ${anime.score / 10.0}", color = Color(0xFFFFD278), fontSize = 11.sp)
+                            }
+                            Text(
+                                anime.description.take(140).let { if (anime.description.length > 140) "$it…" else it },
+                                color = AnimeMuted,
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            TextButton(onClick = { onSearchEpisode("${anime.title} temporada episodios") }) {
+                                Text("Buscar páginas con episodios", color = AnimeBlue, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (seasons.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Temporadas y partes relacionadas", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(seasons, key = { it.id }) { season ->
+                                FilterChip(
+                                    selected = season.id == anime.id,
+                                    onClick = { if (season.id != anime.id) onSelectSeason(season) },
+                                    label = {
+                                        Text(
+                                            season.title,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        Text("Se muestran las partes que el catálogo relaciona; no se inventan temporadas cuando el catálogo no las identifica.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    }
+                }
+            }
+
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Episodios", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(
+                            anime.episodes?.let { "$it episodios en el catálogo" } ?: "El catálogo no informa el número de episodios",
+                            color = AnimeMuted,
+                            fontSize = 10.sp
+                        )
+                    }
+                    if ((anime.episodes ?: 0) > 0) {
+                        TextButton(onClick = { onSearchEpisode("${anime.title} temporada episodios completos") }) {
+                            Text("Buscar temporada", color = AnimeBlue, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+
+            if ((anime.episodes ?: 0) > 0) {
+                items((1..(anime.episodes ?: 0).coerceAtMost(100)).toList(), key = { "ep-$it" }) { episode ->
+                    Surface(
+                        color = AnimeCard,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            onSearchEpisode("${anime.title} episodio ${episode.toString().padStart(2, '0')}")
+                        }
+                    ) {
+                        Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF273A5B)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(episode.toString().padStart(2, '0'), color = Color(0xFF9CC2FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Episodio ${episode.toString().padStart(2, '0')}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text("Buscar páginas y archivos disponibles", color = AnimeMuted, fontSize = 10.sp)
+                            }
+                            Icon(Icons.Default.Search, contentDescription = "Buscar episodio", tint = AnimeBlue)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Páginas relacionadas", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Resultados web encontrados para este anime", color = AnimeMuted, fontSize = 10.sp)
+                    }
+                    if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = AnimeBlue, strokeWidth = 2.dp)
+                }
+            }
+            if (loading && pages.isEmpty()) item {
+                Text("Buscando páginas y episodios…", color = AnimeMuted, fontSize = 11.sp)
+            }
+            if (error.isNotBlank()) item {
+                Text(error, color = Color(0xFFFFB1B1), fontSize = 11.sp)
+            }
+            if (!loading && pages.isEmpty()) item {
+                Card(colors = CardDefaults.cardColors(containerColor = AnimeCard), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("No hay páginas disponibles en este momento.", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("Puedes volver a buscar. Cuando abras una página, Nexa analizará los archivos directos que exponga.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                        Button(
+                            onClick = { onSearchEpisode("${anime.title} anime episodios") },
+                            colors = ButtonDefaults.buttonColors(containerColor = AnimeBlue)
+                        ) { Text("Buscar otra vez") }
+                    }
+                }
+            }
+            items(pages, key = { it.url }) { page ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = AnimeCard),
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenPage(page.url) }
+                ) {
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(page.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (page.snippet.isNotBlank()) Text(page.snippet, color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text("Abrir dentro de Nexa  ›", color = Color(0xFF8EB7FF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            if (recommendations.isNotEmpty()) {
+                item {
+                    AnimeSuggestionShelf(
+                        title = "También te puede gustar",
+                        subtitle = "Recomendaciones relacionadas",
+                        anime = recommendations,
+                        onAnimeClick = onSelectRecommendation
+                    )
+                }
+            }
             item { Spacer(Modifier.height(8.dp)) }
         }
     }
