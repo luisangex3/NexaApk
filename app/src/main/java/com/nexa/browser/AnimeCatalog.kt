@@ -75,6 +75,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import org.json.JSONObject
+import org.jsoup.Jsoup
 
 private val AnimeBackground = Color(0xFF08090D)
 private val AnimeCard = Color(0xFF191C24)
@@ -106,9 +107,11 @@ internal data class AnimeDownloadFile(
     val licenseUrl: String,
     val sizeBytes: Long,
     val episodeNumber: Int?,
-    val mimeType: String
+    val mimeType: String,
+    val attribution: String = ""
 ) {
     val displayName: String get() = fileName.substringAfterLast('/')
+    val sortableSize: Long get() = sizeBytes.takeIf { it > 0L } ?: Long.MAX_VALUE
 }
 
 /** Parsed intent for searches such as "Naruto capítulo 1" or "Solo Leveling S1E2". */
@@ -554,7 +557,7 @@ internal object OpenLicenseAnimeSource : AnimeMediaSource {
                 }
             }.awaitAll().flatten()
                 .distinctBy { it.id }
-                .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes }.thenBy { it.fileName })
+                .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sortableSize }.thenBy { it.fileName })
         }
     }
 
@@ -708,15 +711,100 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
                 )
             }
         }.distinctBy { it.id }
-            .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes })
+            .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sortableSize })
     }
 }
 
 /** Combines only providers that expose an open-license downloadable original file. */
+/**
+ * Open Images exposes media items with Creative Commons licenses and direct HTML5
+ * download sources. Search results are used only to find item pages; each page is
+ * re-checked for a recognized license before a direct MP4/WebM/Ogg source is returned.
+ */
+internal object OpenImagesMediaSource : AnimeMediaSource {
+    override val sourceId: String = "open-images"
+    private const val USER_AGENT = "NexaAndroid/0.18.0 (Open Images archive search; https://github.com/luisangex3/NexaApk)"
+    private val allowedExtensions = setOf("mp4", "m4v", "webm", "ogv", "mov")
+
+    override suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
+        val cleaned = title.trim().take(100)
+        require(cleaned.length >= 2) { "Escribe un título más largo." }
+        val searchTerms = listOf(
+            "site:openimages.eu/media $cleaned",
+            "site:openbeelden.nl/media $cleaned"
+        )
+        val pages = coroutineScope {
+            searchTerms.map { term ->
+                async(Dispatchers.IO) { runCatching { NexaWebSearch.search(term) }.getOrDefault(emptyList()) }
+            }.awaitAll().flatten()
+        }.filter { result ->
+            val host = result.host.lowercase(Locale.ROOT)
+            host == "openimages.eu" || host.endsWith(".openimages.eu") ||
+                host == "openbeelden.nl" || host.endsWith(".openbeelden.nl")
+        }.distinctBy { it.url }.take(12)
+
+        coroutineScope {
+            pages.map { page ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val html = httpRequest(page.url, headers = mapOf(
+                            "User-Agent" to USER_AGENT,
+                            "Accept" to "text/html,application/xhtml+xml"
+                        ))
+                        parseMediaPage(html, page.url)
+                    }.getOrDefault(emptyList())
+                }
+            }.awaitAll().flatten()
+                .distinctBy { it.id }
+                .sortedBy { it.sortableSize }
+        }
+    }
+
+    internal fun parseMediaPage(html: String, pageUrl: String): List<AnimeDownloadFile> {
+        if (html.isBlank()) return emptyList()
+        val document = Jsoup.parse(html, pageUrl)
+        val licenseBlock = document.selectFirst(".license, [class*=license]")
+        val licenseUrl = licenseBlock?.selectFirst("a[rel=license]")?.absUrl("href")
+            ?: document.selectFirst("a[rel=license]")?.absUrl("href").orEmpty()
+        if (!OpenLicenseAnimeSource.isRecognizedOpenLicense(licenseUrl)) return emptyList()
+
+        val itemTitle = document.selectFirst("meta[property=og:title]")?.attr("content")
+            ?.takeIf { it.isNotBlank() } ?: document.title().ifBlank { "Open Images video" }
+        val attribution = licenseBlock?.text().orEmpty()
+        val output = LinkedHashMap<String, AnimeDownloadFile>()
+        document.select("video source[src]").forEach { source ->
+            val url = source.absUrl("src")
+            if (!url.startsWith("https://", true)) return@forEach
+            val mime = source.attr("type").substringBefore(';').trim().lowercase(Locale.ROOT)
+            val ext = Uri.parse(url).lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
+            if (ext !in allowedExtensions || !mime.startsWith("video/")) return@forEach
+            val fileName = Uri.parse(url).lastPathSegment.orEmpty().ifBlank { "$itemTitle.$ext" }
+            val itemId = Uri.parse(pageUrl).pathSegments.lastOrNull().orEmpty()
+            output.putIfAbsent(
+                url,
+                AnimeDownloadFile(
+                    id = "open-images:$itemId:$fileName",
+                    itemTitle = itemTitle,
+                    fileName = fileName,
+                    downloadUrl = url,
+                    itemPageUrl = pageUrl,
+                    licenseUrl = licenseUrl,
+                    sizeBytes = -1L,
+                    episodeNumber = OpenLicenseAnimeSource.parseEpisodeNumber(fileName),
+                    mimeType = mime,
+                    attribution = attribution
+                )
+            )
+        }
+        return output.values.toList()
+    }
+}
+
 internal object AuthorizedAnimeMediaRepository {
     private val sources: List<AnimeMediaSource> = listOf(
         OpenLicenseAnimeSource,
-        WikimediaCommonsAnimeSource
+        WikimediaCommonsAnimeSource,
+        OpenImagesMediaSource
     )
 
     suspend fun search(title: String): List<AnimeDownloadFile> = coroutineScope {
@@ -730,7 +818,7 @@ internal object AuthorizedAnimeMediaRepository {
         }
         attempts.flatMap { it.getOrDefault(emptyList()) }
             .distinctBy { it.id }
-            .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes })
+            .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sortableSize })
     }
 }
 
@@ -1045,9 +1133,9 @@ internal fun AnimeSearchScreen(
                     try {
                         val matching = AuthorizedAnimeMediaRepository.search(selected.title)
                             .filter { it.episodeNumber == episodeNumber }
-                            .sortedBy { it.sizeBytes }
+                            .sortedBy { it.sortableSize }
                         sourceFiles = matching
-                        val lightest = matching.minByOrNull { it.sizeBytes }
+                        val lightest = matching.minByOrNull { it.sortableSize }
                         selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
                     } catch (exception: Exception) {
                         sourceError = exception.localizedMessage
@@ -1150,7 +1238,7 @@ internal fun AnimeSearchScreen(
                     .let { files -> if (episodeNumber == null) files else files.filter { it.episodeNumber == episodeNumber } }
                 sourceFiles = matches
                 if (episodeNumber != null) {
-                    val lightest = matches.minByOrNull { it.sizeBytes }
+                    val lightest = matches.minByOrNull { it.sortableSize }
                     selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
                 }
             } catch (exception: Exception) {
@@ -1194,7 +1282,7 @@ internal fun AnimeSearchScreen(
                     val numbered = sourceFiles.filter { it.episodeNumber != null }
                     val preferredIds = sourceFiles.filter { it.episodeNumber == null }.map { it.id } +
                         numbered.groupBy { it.episodeNumber }.values.mapNotNull { variants ->
-                            variants.minByOrNull { it.sizeBytes }?.id
+                            variants.minByOrNull { it.sortableSize }?.id
                         }
                     selectedFileIds = if (checked) preferredIds.toSet() else emptySet()
                 },
@@ -1395,7 +1483,7 @@ private fun AnimeDownloadDetailScreen(
 ) {
     val numberedFiles = files.filter { it.episodeNumber != null }
     val defaultSelectableIds = files.filter { it.episodeNumber == null }.map { it.id } +
-        numberedFiles.groupBy { it.episodeNumber }.values.mapNotNull { variants -> variants.minByOrNull { it.sizeBytes }?.id }
+        numberedFiles.groupBy { it.episodeNumber }.values.mapNotNull { variants -> variants.minByOrNull { it.sortableSize }?.id }
     val allSelected = defaultSelectableIds.isNotEmpty() && defaultSelectableIds.all { it in selectedFileIds }
     val registeredEpisodes = anime.episodes ?: 0
     val displayedEpisodes = requestedEpisodeNumber?.let { listOf(it) }
@@ -1480,7 +1568,7 @@ private fun AnimeDownloadDetailScreen(
                             Text("Fuentes con licencia abierta", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         Text(
-                            "Nexa busca vídeos con licencia abierta en Internet Archive y Wikimedia Commons. Solo muestra archivos originales con una licencia Creative Commons o de dominio público reconocida. La licencia la declara quien subió el material; revisa la ficha original antes de descargar.",
+                            "Nexa busca archivos originales en Internet Archive, Wikimedia Commons y Open Images. Cada resultado se revisa contra una licencia Creative Commons o de dominio público reconocida; los archivos de Open Images también muestran su atribución. Comprueba la ficha y sus condiciones antes de descargar.",
                             color = Color(0xFFC6D1CA), fontSize = 11.sp, lineHeight = 16.sp
                         )
                         Text("El catálogo puede mostrar todos los episodios aunque todavía no exista un archivo autorizado para descargar. No se inventan enlaces.", color = Color(0xFF9DAFA3), fontSize = 10.sp, lineHeight = 14.sp)
@@ -1586,7 +1674,7 @@ private fun AnimeDownloadDetailScreen(
                     )
                 }
                 items(displayedEpisodes, key = { episode -> "episode-$episode" }) { episode ->
-                    val matching = numberedFiles.filter { it.episodeNumber == episode }.sortedBy { it.sizeBytes }
+                    val matching = numberedFiles.filter { it.episodeNumber == episode }.sortedBy { it.sortableSize }
                     val preferred = matching.firstOrNull()
                     val checked = preferred != null && preferred.id in selectedFileIds
                     var showAlternatives by remember(episode) { mutableStateOf(false) }
@@ -1936,6 +2024,9 @@ private fun ArchiveDownloadFileRow(
                 Column(Modifier.weight(1f)) {
                     Text(file.itemTitle, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(file.displayName, color = AnimeMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (file.attribution.isNotBlank()) {
+                        Text(file.attribution, color = Color(0xFF9DAFA3), fontSize = 9.sp, lineHeight = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(
                         buildString {
                             append(file.fileName.substringAfterLast('.', "archivo").uppercase(Locale.ROOT))
