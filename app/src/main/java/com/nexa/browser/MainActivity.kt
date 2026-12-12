@@ -3172,6 +3172,12 @@ internal fun callAiEndpoint(
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Authorization", "Bearer $apiKey")
+            if (URL(endpoint).host.equals("openrouter.ai", ignoreCase = true) ||
+                URL(endpoint).host.endsWith(".openrouter.ai", ignoreCase = true)
+            ) {
+                setRequestProperty("HTTP-Referer", "https://github.com/luisangex3/NexaApk")
+                setRequestProperty("X-OpenRouter-Title", "Nexa Android")
+            }
         }
         val body = JSONObject()
             .put("model", model)
