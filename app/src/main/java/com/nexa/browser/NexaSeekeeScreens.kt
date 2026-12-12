@@ -26,6 +26,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Movie
@@ -66,116 +73,152 @@ private val SeekeeMuted = Color(0xFFA3ADBA)
 
 @Composable
 internal fun NexaSeekeeHomeScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
     recentSearches: List<SearchHistoryEntry>,
     onSearch: (String) -> Unit,
-    onOpenSources: () -> Unit
+    onNavigate: (String) -> Unit
 ) {
-    var selectedRecent by remember { mutableStateOf("") }
-
     Column(
-        Modifier.fillMaxSize().background(SeekeeBg).padding(horizontal = 18.dp)
+        Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(SeekeeBlue),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Movie, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text("NEXA", color = SeekeeText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                Text("Anime y series en un solo lugar", color = SeekeeMuted, fontSize = 11.sp)
-            }
-            Surface(color = Color(0xFF1C2B3F), shape = CircleShape) {
-                Text("BETA", color = Color(0xFF9FC3FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-            }
-        }
+        Spacer(Modifier.weight(0.55f))
 
-        Text("Busca lo que quieres ver", color = SeekeeText, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 31.sp)
+        Box(
+            Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(SeekeeBlue),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Movie, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+        }
         Text(
-            "Escribe el nombre de un anime o una temporada. Nexa buscará resultados de la fuente seleccionada.",
-            color = SeekeeMuted,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(top = 7.dp, bottom = 22.dp)
+            "Nexa",
+            color = SeekeeText,
+            fontSize = 42.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1.5).sp,
+            modifier = Modifier.padding(top = 3.dp)
         )
+        Surface(
+            color = Color(0xFF0D5ED7),
+            shape = CircleShape,
+            modifier = Modifier.clickable { onSearch(query.ifBlank { "anime popular" }) }
+        ) {
+            Text("Buscar todo", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp))
+        }
 
         Surface(
-            color = SeekeeCard,
-            shape = RoundedCornerShape(20.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, SeekeeLine),
-            modifier = Modifier.fillMaxWidth()
+            color = Color(0xFF202630),
+            shape = CircleShape,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3443)),
+            modifier = Modifier.fillMaxWidth().padding(top = 30.dp)
         ) {
             Row(
-                Modifier.padding(15.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Icon(Icons.Default.Search, contentDescription = null, tint = SeekeeMuted, modifier = Modifier.size(21.dp))
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = SeekeeText, fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        Box {
+                            if (query.isBlank()) Text("Busca o introduce una URL", color = SeekeeMuted, fontSize = 14.sp)
+                            inner()
+                        }
+                    }
+                )
                 Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF24364A)),
+                    Modifier.size(38.dp).clip(CircleShape).clickable { onSearch(query) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9DC3FF), modifier = Modifier.size(23.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Fuente de búsqueda", color = SeekeeMuted, fontSize = 10.sp)
-                    Text("www3.dramasfree.com", color = SeekeeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Búsqueda limitada a esta fuente", color = SeekeeMuted, fontSize = 10.sp)
-                }
-                Surface(color = Color(0xFF1E3D33), shape = CircleShape) {
-                    Text("ACTIVA", color = Color(0xFF83D8B0), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                    Icon(Icons.Default.ArrowForward, contentDescription = "Buscar", tint = SeekeeText, modifier = Modifier.size(21.dp))
                 }
             }
         }
 
-        Surface(
-            color = SeekeeCard,
-            shape = RoundedCornerShape(18.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, SeekeeLine),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = onOpenSources)
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF24364A)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9DC3FF), modifier = Modifier.size(22.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Fuentes de anime", color = SeekeeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Explora los enlaces externos añadidos", color = SeekeeMuted, fontSize = 10.sp)
-                }
-                Icon(Icons.Default.ArrowForward, contentDescription = "Abrir fuentes", tint = SeekeeMuted, modifier = Modifier.size(18.dp))
-            }
+        Spacer(Modifier.height(26.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            NexaHomeShortcut(Icons.Default.Movie, "Anime") { onNavigate("anime") }
+            NexaHomeShortcut(Icons.Default.Language, "Fuentes") { onNavigate("sources") }
+            NexaHomeShortcut(Icons.Default.History, "Historial") { onNavigate("history") }
+            NexaHomeShortcut(Icons.Default.BookmarkBorder, "Marcadores") { onNavigate("bookmarks") }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            NexaHomeShortcut(Icons.Default.Apps, "Ventanas") { onNavigate("tabs") }
+            NexaHomeShortcut(Icons.Default.Download, "Descargas") { onNavigate("downloads") }
+            NexaHomeShortcut(Icons.Default.AutoAwesome, "Chat con IA") { onNavigate("ai") }
+            NexaHomeShortcut(Icons.Default.Settings, "Ajustes") { onNavigate("settings") }
         }
 
+        Spacer(Modifier.weight(0.5f))
         if (recentSearches.isNotEmpty()) {
-            Text("Búsquedas recientes", color = SeekeeText, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 27.dp, bottom = 10.dp))
-            recentSearches.forEach { item ->
+            val recent = recentSearches.first()
+            Surface(
+                color = Color(0xFF202630),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303745)),
+                modifier = Modifier.fillMaxWidth().clickable { onSearch(recent.query) }
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                        .clickable { selectedRecent = item.query; onSearch(item.query) }
-                        .padding(vertical = 11.dp, horizontal = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = SeekeeMuted, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(item.query, color = SeekeeText, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = SeekeeMuted, modifier = Modifier.size(15.dp))
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2D405A)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFFB4D0FF), modifier = Modifier.size(23.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(recent.query, color = SeekeeText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Búsqueda reciente", color = SeekeeMuted, fontSize = 10.sp)
+                    }
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(SeekeeBlue), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.ArrowForward, contentDescription = "Repetir búsqueda", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
                 }
             }
+        } else {
+            Text("Tus búsquedas recientes aparecerán aquí.", color = SeekeeMuted, fontSize = 11.sp)
         }
 
-        Spacer(Modifier.weight(1f))
-        Text("Nexa organiza enlaces de páginas externas. La disponibilidad y los derechos del contenido dependen de cada sitio.", color = Color(0xFF798697), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(bottom = 16.dp))
+        Spacer(Modifier.weight(0.65f))
+        Text(
+            "Navega, guarda páginas y organiza tus descargas.",
+            color = Color(0xFF737D8C),
+            fontSize = 10.sp,
+            modifier = Modifier.padding(bottom = 14.dp)
+        )
+    }
+}
+
+@Composable
+private fun NexaHomeShortcut(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF181B21)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = Color(0xFFE0E5ED), modifier = Modifier.size(25.dp))
+        }
+        Text(label, color = Color(0xFFD5D9E0), fontSize = 9.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 12.sp)
     }
 }
 
