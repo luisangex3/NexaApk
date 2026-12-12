@@ -257,7 +257,7 @@ internal object NexaMedia3DownloadEngine {
 
     fun list(context: Context): List<Media3StreamDownload> {
         val index = resources(context).downloadIndex
-        val cursor: DownloadCursor = index.getDownloads(intArrayOf())
+        val cursor: DownloadCursor = index.getDownloads()
         return cursor.use {
             val result = ArrayList<Media3StreamDownload>(cursor.count)
             while (cursor.moveToNext()) {
@@ -458,9 +458,28 @@ internal class NexaMediaDownloadService : DownloadService(
     NOTIFICATION_ID,
     1_000L,
     CHANNEL_ID,
-    R.string.nexa_stream_download_channel,
-    R.string.nexa_stream_download_description
+    0,
+    0
 ) {
+    override fun onCreate() {
+        super.onCreate()
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+                manager.createNotificationChannel(
+                    android.app.NotificationChannel(
+                        CHANNEL_ID,
+                        "Descargas offline de Nexa",
+                        android.app.NotificationManager.IMPORTANCE_LOW
+                    ).apply {
+                        description = "Progreso de descargas HLS y DASH de Nexa"
+                        setShowBadge(false)
+                    }
+                )
+            }
+        }
+    }
+
     override fun getDownloadManager(): DownloadManager =
         NexaMedia3DownloadEngine.getDownloadManager(this)
 
