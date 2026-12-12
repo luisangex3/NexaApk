@@ -49,7 +49,7 @@ internal object NexaWebSearch {
     }
 
     private fun buildUrl(path: String, query: String): String =
-        "https://html.duckduckgo.com/$path/".toHttpUrl().newBuilder()
+        (if (path == "lite") "https://lite.duckduckgo.com/lite/" else "https://html.duckduckgo.com/html/").toHttpUrl().newBuilder()
             .addQueryParameter("q", query)
             .addQueryParameter("kl", "us-en")
             .build()
@@ -68,7 +68,7 @@ internal object NexaWebSearch {
             if (html.isBlank()) return emptyList()
             val document = Jsoup.parse(html, url)
             val parsed = LinkedHashMap<String, NexaSearchResult>()
-            document.select(".result").forEach { result ->
+            document.select(".result, tr").forEach { result ->
                 val anchor = result.selectFirst(".result__a, .result-link") ?: return@forEach
                 val target = resolveResultUrl(anchor.attr("href")) ?: return@forEach
                 val uri = runCatching { Uri.parse(target) }.getOrNull() ?: return@forEach
