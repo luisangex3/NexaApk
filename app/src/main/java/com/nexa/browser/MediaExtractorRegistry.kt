@@ -107,15 +107,15 @@ internal object DirectMediaUrl {
         val mime = mimeType.substringBefore(';').trim().lowercase(Locale.ROOT)
         val isVideoByExtension = pathExtension in videoExtensions
         val isAudioByExtension = pathExtension in audioExtensions
-        val isVideoByMime = pathExtension.isBlank() && mime in videoMimeToExtension
-        val isAudioByMime = pathExtension.isBlank() && mime in audioMimeToExtension
+        val isVideoByMime = mime in videoMimeToExtension
+        val isAudioByMime = mime in audioMimeToExtension
         val isVideo = isVideoByExtension || isVideoByMime
         val isAudio = isAudioByExtension || isAudioByMime
         if (!isVideo && !isAudio) return null
 
-        val resolvedExtension = pathExtension.ifBlank {
-            videoMimeToExtension[mime] ?: audioMimeToExtension[mime].orEmpty()
-        }
+        val resolvedExtension = pathExtension.takeIf { it in videoExtensions || it in audioExtensions }
+            ?: videoMimeToExtension[mime]
+            ?: audioMimeToExtension[mime].orEmpty()
         val inferredMime = mime.ifBlank {
             (videoMimeToExtension.entries.firstOrNull { it.value == resolvedExtension }?.key
                 ?: audioMimeToExtension.entries.firstOrNull { it.value == resolvedExtension }?.key).orEmpty()
