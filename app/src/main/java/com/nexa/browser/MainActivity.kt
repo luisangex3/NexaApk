@@ -1768,6 +1768,7 @@ private fun DownloadsScreen(
     }
 }
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 private fun Media3StreamTransferRow(
     transfer: Media3StreamDownload,
