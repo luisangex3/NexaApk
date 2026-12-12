@@ -2297,23 +2297,23 @@ private fun buildPageMediaFileName(pageTitle: String, candidate: MediaCandidate)
     val rawTitle = pageTitle.ifBlank { candidate.displayName }.trim()
     val sourceText = "$rawTitle ${candidate.displayName}".lowercase(java.util.Locale.ROOT)
     val languageTag = when {
-        Regex("""\\b(doblaje|doblada|dub(?:bed)?)\\b.*\\b(español|espanol|castellano|spanish)\\b|\\b(español|espanol|castellano|spanish)\\b.*\\b(doblaje|doblada|dub(?:bed)?)\\b""")
+        Regex("""\b(doblaje|doblada|dub(?:bed)?)\b.*\b(español|espanol|castellano|spanish)\b|\b(español|espanol|castellano|spanish)\b.*\b(doblaje|doblada|dub(?:bed)?)\b""")
             .containsMatchIn(sourceText) -> "[Doblaje Español]"
-        Regex("""\\b(sub(?:titulada|titulos|titled)?|sub español|sub esp)\\b""")
+        Regex("""\b(sub(?:titulada|titulos|titled)?|sub español|sub esp)\b""")
             .containsMatchIn(sourceText) -> "[Sub Español]"
-        Regex("""\\b(latino|latin spanish|audio latino)\\b""").containsMatchIn(sourceText) -> "[Audio Latino]"
+        Regex("""\b(latino|latin spanish|audio latino)\b""").containsMatchIn(sourceText) -> "[Audio Latino]"
         else -> "[Vídeo]"
     }
-    val episode = Regex("""(?i)(?:s\\d{1,2}e|episode|episodio|ep|capítulo|capitulo|cap)[ ._-]*0?(\\d{1,3})""")
+    val episode = Regex("""(?i)(?:s\d{1,2}e|episode|episodio|ep|capítulo|capitulo|cap)[ ._-]*0?(\d{1,3})""")
         .find(sourceText)?.groupValues?.getOrNull(1)?.toIntOrNull()
     val cleanTitle = rawTitle
-        .replace(Regex("""(?i)\\b(episode|episodio|ep|capítulo|capitulo|cap)\\s*0?\\d{1,3}.*$"""), "")
+        .replace(Regex("""(?i)\b(episode|episodio|ep|capítulo|capitulo|cap)\s*0?\d{1,3}.*$"""), "")
         .replace(Regex("[\\\\/:*?\"<>|]"), " ")
-        .replace(Regex("\\s+"), " ")
+        .replace(Regex("\s+"), " ")
         .trim()
         .take(100)
         .ifBlank { "Descarga Nexa" }
-    val quality = candidate.quality.takeIf { it.matches(Regex("\\d{3,4}p")) }?.let { " $it" }.orEmpty()
+    val quality = candidate.quality.takeIf { it.matches(Regex("\d{3,4}p")) }?.let { " $it" }.orEmpty()
     val episodePart = episode?.let { " - Capítulo ${it.toString().padStart(2, '0')}" }.orEmpty()
     val extension = candidate.extension.takeIf { it.matches(Regex("[a-z0-9]{2,6}")) } ?: "mp4"
     return "$languageTag $cleanTitle$episodePart$quality.$extension"
