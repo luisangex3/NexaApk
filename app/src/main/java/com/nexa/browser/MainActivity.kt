@@ -2323,14 +2323,20 @@ private fun buildPageMediaFileName(pageTitle: String, candidate: MediaCandidate)
     }
     val episode = Regex("""(?i)(?:s\d{1,2}e|episode|episodio|ep|capítulo|capitulo|cap)[ ._-]*0?(\d{1,3})""")
         .find(sourceText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    val cleanTitle = rawTitle
+    val safeTitle = rawTitle.map { character ->
+        if (
+            character == '/' || character == '\\' || character == ':' ||
+            character == '*' || character == '?' || character == '"' ||
+            character == '<' || character == '>' || character == '|'
+        ) ' ' else character
+    }.joinToString("")
+    val cleanTitle = safeTitle
         .replace(Regex("""(?i)\b(episode|episodio|ep|capítulo|capitulo|cap)\s*0?\d{1,3}.*$"""), "")
-        .replace(Regex("[\\\\/:*?\"<>|]"), " ")
-        .replace(Regex("\s+"), " ")
+        .replace(Regex("\\s+"), " ")
         .trim()
         .take(100)
         .ifBlank { "Descarga Nexa" }
-    val quality = candidate.quality.takeIf { it.matches(Regex("\d{3,4}p")) }?.let { " $it" }.orEmpty()
+    val quality = candidate.quality.takeIf { it.matches(Regex("\\d{3,4}p")) }?.let { " $it" }.orEmpty()
     val episodePart = episode?.let { " - Capítulo ${it.toString().padStart(2, '0')}" }.orEmpty()
     val extension = candidate.extension.takeIf { it.matches(Regex("[a-z0-9]{2,6}")) } ?: "mp4"
     return "$languageTag $cleanTitle$episodePart$quality.$extension"
