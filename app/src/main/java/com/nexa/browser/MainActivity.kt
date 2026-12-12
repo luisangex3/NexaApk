@@ -264,6 +264,7 @@ private fun NexaApp(
     var searchInitialQuery by remember { mutableStateOf("") }
     var searchReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var animeInitialQuery by remember { mutableStateOf("") }
+    var animeReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var aiPrompt by remember { mutableStateOf("") }
     var downloadMessage by remember { mutableStateOf("") }
     var showMessage by remember { mutableStateOf(false) }
@@ -523,7 +524,10 @@ private fun NexaApp(
                                 searchInitialQuery = ""
                                 searchReturnScreen = AppScreen.HOME
                             }
-                            AppScreen.ANIME -> animeInitialQuery = ""
+                            AppScreen.ANIME -> {
+                                animeInitialQuery = ""
+                                animeReturnScreen = AppScreen.HOME
+                            }
                             else -> Unit
                         }
                         screen = destination
@@ -566,6 +570,7 @@ private fun NexaApp(
                                     navigateInActiveTab(address)
                                 } else if (AnimeSearchIntentParser.parse(typed)?.episodeNumber != null) {
                                     animeInitialQuery = typed
+                                    animeReturnScreen = AppScreen.HOME
                                     screen = AppScreen.ANIME
                                 } else {
                                     searchReturnScreen = AppScreen.HOME
@@ -582,7 +587,11 @@ private fun NexaApp(
                         },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenAI = { screen = AppScreen.AI },
-                        onOpenAnime = { screen = AppScreen.ANIME },
+                        onOpenAnime = {
+                            animeInitialQuery = ""
+                            animeReturnScreen = AppScreen.HOME
+                            screen = AppScreen.ANIME
+                        },
                         onOpenProfile = { screen = AppScreen.PROFILE },
                         onOpenBrowser = { screen = AppScreen.BROWSER }
                     )
@@ -594,6 +603,7 @@ private fun NexaApp(
                         },
                         onOpenAnime = { title ->
                             animeInitialQuery = title
+                            animeReturnScreen = AppScreen.SEARCH
                             screen = AppScreen.ANIME
                         }
                     )
@@ -647,6 +657,10 @@ private fun NexaApp(
                                 val target = normalizeUrl(term)
                                 address = target
                                 webView.loadUrl(target)
+                            } else if (AnimeSearchIntentParser.parse(term)?.episodeNumber != null) {
+                                animeInitialQuery = term
+                                animeReturnScreen = AppScreen.BROWSER
+                                screen = AppScreen.ANIME
                             } else if (term.length >= 2) {
                                 homeQuery = term
                                 searchReturnScreen = AppScreen.BROWSER
@@ -727,7 +741,10 @@ private fun NexaApp(
                     )
                     AppScreen.ANIME -> AnimeSearchScreen(
                         initialQuery = animeInitialQuery,
-                        onBack = { screen = AppScreen.SEARCH },
+                        onBack = {
+                            screen = animeReturnScreen
+                            animeInitialQuery = ""
+                        },
                         onSearchWeb = { query ->
                             searchReturnScreen = AppScreen.ANIME
                             searchInitialQuery = query
