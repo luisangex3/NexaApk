@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
     private var clipboardUrl by mutableStateOf<String?>(null)
     private var lastClipboardLinkHandled: String? = null
 
-    @OptIn(androidx.media3.common.util.UnstableApi::class)
+    @androidx.media3.common.util.UnstableApi
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         downloadManager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
