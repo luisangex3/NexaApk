@@ -2,7 +2,7 @@ name: Build Nexa Android
 
 on:
   push:
-    branches: [main, seekee-style-rebuild]
+    branches: [main, seekee-style-rebuild, nexa-anime-sources]
     paths:
       - 'nexa_payload/**'
       - '.github/workflows/import-and-build.yml'
