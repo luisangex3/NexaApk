@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,11 +91,13 @@ internal fun NexaSearchScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val historyContext = LocalContext.current
 
     fun runSearch(term: String) {
         val normalized = term.trim()
         if (normalized.length < 2 || loading) return
         submitted = normalized
+        SearchHistoryStore.record(historyContext, normalized)
         activeTab = "Todo"
         error = ""
         scope.launch {
