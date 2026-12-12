@@ -166,9 +166,9 @@ internal class Html5MediaExtractor : MediaExtractor {
     override fun extract(context: MediaExtractionContext): List<ExtractedMediaResource> {
         if (context.html.isBlank()) return emptyList()
         val document = Jsoup.parse(context.html, context.pageUrl)
-        val title = document.selectFirst("meta[property=og:title]")?.attr("content")
+        val title = document.selectFirst("meta[property='og:title']")?.attr("content")
             ?.takeIf { it.isNotBlank() } ?: document.title().ifBlank { "Vídeo detectado" }
-        val poster = document.selectFirst("meta[property=og:image], meta[name=twitter:image]")?.attr("content").orEmpty()
+        val poster = document.selectFirst("meta[property='og:image'], meta[name='twitter:image']")?.attr("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
 
         fun add(raw: String?, mime: String, quality: String, label: String, name: String = title, thumbnail: String = poster) {
@@ -234,22 +234,22 @@ internal class OpenGraphMediaExtractor : MediaExtractor {
     override fun extract(context: MediaExtractionContext): List<ExtractedMediaResource> {
         if (context.html.isBlank()) return emptyList()
         val document = Jsoup.parse(context.html, context.pageUrl)
-        val title = document.selectFirst("meta[property=og:title]")?.attr("content")
+        val title = document.selectFirst("meta[property='og:title']")?.attr("content")
             ?.ifBlank { document.title() } ?: document.title()
-        val poster = document.selectFirst("meta[property=og:image]")?.attr("content").orEmpty()
+        val poster = document.selectFirst("meta[property='og:image']")?.attr("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
         val selectors = listOf(
-            "meta[property=og:video]",
-            "meta[property=og:video:url]",
-            "meta[property=og:video:secure_url]",
-            "meta[name=twitter:player:stream]"
+            "meta[property='og:video']",
+            "meta[property='og:video:url']",
+            "meta[property='og:video:secure_url']",
+            "meta[name='twitter:player:stream']"
         )
         selectors.forEach { selector ->
             document.select(selector).forEach metaLoop@ { meta ->
                 val value = meta.attr("content")
                 val mime = when {
                     selector.contains("twitter:player:stream") -> meta.attr("type")
-                    else -> document.selectFirst("meta[property=og:video:type]")?.attr("content").orEmpty()
+                    else -> document.selectFirst("meta[property='og:video:type']")?.attr("content").orEmpty()
                 }
                 val candidate = DirectMediaUrl.normalize(
                     rawUrl = value,
@@ -274,7 +274,7 @@ internal class JsonLdMediaExtractor : MediaExtractor {
         if (context.html.isBlank()) return emptyList()
         val document = Jsoup.parse(context.html, context.pageUrl)
         val pageTitle = document.title()
-        val pageImage = document.selectFirst("meta[property=og:image]")?.attr("content").orEmpty()
+        val pageImage = document.selectFirst("meta[property='og:image']")?.attr("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
 
         fun walk(value: Any?, inheritedMime: String = "", inheritedName: String = "") {
@@ -308,7 +308,7 @@ internal class JsonLdMediaExtractor : MediaExtractor {
             }
         }
 
-        document.select("script[type=application/ld+json]").forEach { script ->
+        document.select("script[type='application/ld+json']").forEach { script ->
             val raw = script.data().ifBlank { script.html() }.trim()
             val normalized = raw.removePrefix("<!--").removeSuffix("-->").trim()
             val json = runCatching { org.json.JSONTokener(normalized).nextValue() }.getOrNull()
@@ -332,9 +332,9 @@ internal class JsLiteralMediaExtractor : MediaExtractor {
     override fun extract(context: MediaExtractionContext): List<ExtractedMediaResource> {
         if (context.html.isBlank()) return emptyList()
         val document = Jsoup.parse(context.html, context.pageUrl)
-        val title = document.selectFirst("meta[property=og:title]")?.attr("content")
+        val title = document.selectFirst("meta[property='og:title']")?.attr("content")
             ?.ifBlank { document.title() } ?: document.title()
-        val poster = document.selectFirst("meta[property=og:image]")?.attr("content").orEmpty()
+        val poster = document.selectFirst("meta[property='og:image']")?.attr("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
         document.select("script:not([src])").forEach scriptLoop@ { script ->
             val content = (script.data().ifBlank { script.html() })
