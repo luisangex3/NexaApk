@@ -124,7 +124,8 @@ internal fun NexaSearchScreen(
             aiSummaryError = "Configura tu propia clave API en Ajustes para activar el resumen inteligente."
             return
         }
-        val prompt = "Consulta del usuario: " + submitted +
+        val summaryQuery = submitted
+        val prompt = "Consulta del usuario: " + summaryQuery +
             "\n\nResultados recuperados por Nexa:\n" + sourceBlock +
             "\nResume la información útil en español. Usa solo los datos presentes arriba. " +
             "Añade las URLs exactas como referencias junto a cada afirmación sobre páginas web. " +
@@ -143,6 +144,7 @@ internal fun NexaSearchScreen(
                     systemPrompt = "Eres el asistente de investigación de Nexa. Resume solo las fuentes proporcionadas. No inventes citas, URLs, fechas ni hechos; expresa claramente la incertidumbre."
                 )
             }
+            if (submitted != summaryQuery) return@launch
             aiSummaryLoading = false
             if (result.isSuccess) aiSummary = result.getOrThrow()
             else aiSummaryError = result.exceptionOrNull()?.message ?: "No se pudo generar el resumen."
@@ -154,6 +156,9 @@ internal fun NexaSearchScreen(
         if (normalized.length < 2 || loading) return
         submitted = normalized
         SearchHistoryStore.record(historyContext, normalized)
+        aiSummary = ""
+        aiSummaryError = ""
+        aiSummaryLoading = false
         activeTab = "Todo"
         error = ""
         scope.launch {
