@@ -9,13 +9,15 @@ import org.json.JSONObject
 internal data class BrowserLink(
     val url: String,
     val title: String,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val folder: String? = null
 )
 
 internal object BrowserLinkStore {
     private const val PREFS = "nexa_browser_data"
     private const val HISTORY = "history_v1"
     private const val BOOKMARKS = "bookmarks_v1"
+    private const val BOOKMARK_FOLDERS = "bookmark_folders_v1"
     private const val MAX_ENTRIES = 100
 
     fun recordVisit(context: Context, rawUrl: String, title: String) {
@@ -35,6 +37,45 @@ internal object BrowserLinkStore {
     fun history(context: Context): List<BrowserLink> = read(context, HISTORY)
 
     fun bookmarks(context: Context): List<BrowserLink> = read(context, BOOKMARKS)
+
+    fun bookmarkFolders(context: Context): List<String> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(BOOKMARK_FOLDERS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    array.optString(index).trim().takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }.distinct().take(40)
+        }.getOrDefault(emptyList())
+    }
+
+    fun createBookmarkFolder(context: Context, rawName: String): Boolean {
+        val name = rawName.trim().take(32)
+        if (name.isBlank()) return false
+        val folders = bookmarkFolders(context)
+        if (folders.any { it.equals(name, true) } || folders.size >= 40) return false
+        writeFolders(context, folders + name)
+        return true
+    }
+
+    fun moveBookmarkToFolder(context: Context, url: String, folder: String?) {
+        val knownFolders = bookmarkFolders(context)
+        val target = folder?.takeIf { candidate -> knownFolders.any { it == candidate } }
+        val items = read(context, BOOKMARKS).map { item ->
+            if (item.url == url) item.copy(folder = target) else item
+        }
+        write(context, BOOKMARKS, items)
+    }
+
+    fun deleteBookmarkFolder(context: Context, folder: String) {
+        val items = read(context, BOOKMARKS).map { item ->
+            if (item.folder == folder) item.copy(folder = null) else item
+        }
+        write(context, BOOKMARKS, items)
+        writeFolders(context, bookmarkFolders(context).filterNot { it == folder })
+    }
 
     fun removeHistory(context: Context, url: String) {
         write(context, HISTORY, read(context, HISTORY).filterNot { it.url == url })
@@ -61,7 +102,8 @@ internal object BrowserLinkStore {
                         BrowserLink(
                             url = url,
                             title = item.optString("title").ifBlank { Uri.parse(url).host.orEmpty() },
-                            updatedAt = item.optLong("updatedAt")
+                            updatedAt = item.optLong("updatedAt"),
+                            folder = item.optString("folder").takeIf { it.isNotBlank() }
                         )
                     )
                 }
@@ -79,11 +121,21 @@ internal object BrowserLinkStore {
                     .put("url", item.url)
                     .put("title", item.title)
                     .put("updatedAt", item.updatedAt)
+                    .put("folder", item.folder.orEmpty())
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(key, array.toString())
+            .apply()
+    }
+
+    private fun writeFolders(context: Context, folders: List<String>) {
+        val array = JSONArray()
+        folders.distinct().take(40).forEach(array::put)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(BOOKMARK_FOLDERS, array.toString())
             .apply()
     }
 
