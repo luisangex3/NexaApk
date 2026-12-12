@@ -366,6 +366,7 @@ private fun NexaApp(
         )
         browserTabs = browserTabs + tab
         activeTabId = tabId
+        address = targetUrl?.takeIf { it != "about:blank" }.orEmpty()
         mediaCandidates = emptyList()
         if (!targetUrl.isNullOrBlank() && targetUrl != "about:blank") view.loadUrl(targetUrl)
     }
@@ -386,6 +387,7 @@ private fun NexaApp(
         browserTabs = browserTabs.filterNot { it.id == tabId }
         if (activeTabId == tabId) {
             activeTabId = browserTabs.firstOrNull()?.id.orEmpty()
+            address = browserTabs.firstOrNull { it.id == activeTabId }?.url.orEmpty()
         }
         if (closing.isIncognito && browserTabs.none { it.profileName == closing.profileName } && !closing.profileName.isNullOrBlank()) {
             runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(closing.profileName) }
@@ -399,7 +401,10 @@ private fun NexaApp(
         val closing = browserTabs.filter { it.isIncognito == incognito }
         closing.forEach(::destroyBrowserTab)
         browserTabs = browserTabs.filterNot { it.isIncognito == incognito }
-        if (closing.any { it.id == activeTabId }) activeTabId = browserTabs.firstOrNull()?.id.orEmpty()
+        if (closing.any { it.id == activeTabId }) {
+            activeTabId = browserTabs.firstOrNull()?.id.orEmpty()
+            address = browserTabs.firstOrNull { it.id == activeTabId }?.url.orEmpty()
+        }
         if (incognito && closing.isNotEmpty()) {
             closing.firstOrNull()?.profileName?.let { profile ->
                 runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(profile) }
@@ -538,6 +543,7 @@ private fun NexaApp(
                             val existing = browserTabs.firstOrNull { it.isIncognito == privateMode }
                             if (existing != null) {
                                 activeTabId = existing.id
+                                address = existing.url
                                 mediaCandidates = emptyList()
                             } else {
                                 createBrowserTab(privateMode)
@@ -546,6 +552,7 @@ private fun NexaApp(
                         onNewTab = { privateMode -> createBrowserTab(privateMode); screen = AppScreen.BROWSER },
                         onSelectTab = { id ->
                             activeTabId = id
+                            address = browserTabs.firstOrNull { it.id == id }?.url.orEmpty()
                             mediaCandidates = emptyList()
                             screen = AppScreen.BROWSER
                         },
