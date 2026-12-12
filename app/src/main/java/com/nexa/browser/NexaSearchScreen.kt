@@ -192,8 +192,8 @@ internal fun NexaSearchScreen(
                 youtubeLoadedQuery = ""
                 facebookLoadedQuery = ""
                 if (anime.isEmpty() && web.isEmpty()) {
-                    error = pair.first.exceptionOrNull()?.localizedMessage
-                        ?: pair.second.exceptionOrNull()?.localizedMessage
+                    error = animeResult.exceptionOrNull()?.localizedMessage
+                        ?: sourceResult.exceptionOrNull()?.localizedMessage
                         ?: "No encontramos resultados. Prueba con otro nombre."
                 }
             } finally {
