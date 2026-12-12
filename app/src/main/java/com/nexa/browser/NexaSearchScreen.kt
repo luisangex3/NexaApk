@@ -322,7 +322,6 @@ private fun WebSearchResultCard(item: NexaSearchResult, onOpen: () -> Unit) {
             if (item.snippet.isNotBlank()) {
                 Text(item.snippet, color = SearchMuted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
-            Text(item.host, color = Color(0xFF7FAEFF), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("Abrir en Nexa  ›", color = SearchAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
