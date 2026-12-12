@@ -37,7 +37,9 @@ internal data class AnimeExternalSource(
     val id: String,
     val name: String,
     val detail: String,
-    val url: String
+    val url: String,
+    val isCatalog: Boolean = false,
+    val searchDomain: String? = null
 )
 
 /**
@@ -45,7 +47,30 @@ internal data class AnimeExternalSource(
  * Nexa opens the original page in its WebView; it does not extract protected streams.
  */
 internal object AnimeExternalSources {
-    val all: List<AnimeExternalSource> = listOf(
+    /**
+     * Catalogues configured for title searches. Results are requested by exact host
+     * and opened in Nexa's normal WebView, so the original page controls its playback.
+     */
+    val catalogs: List<AnimeExternalSource> = listOf(
+        AnimeExternalSource(
+            id = "playspelis-catalog",
+            name = "PlaySpelis",
+            detail = "Catálogo de anime · búsqueda por título",
+            url = "https://video.playspelis.com/",
+            isCatalog = true,
+            searchDomain = "video.playspelis.com"
+        ),
+        AnimeExternalSource(
+            id = "peliculaplay-catalog",
+            name = "PeliculaPlay",
+            detail = "Catálogo externo · búsqueda por título",
+            url = "https://peliculaplay.com/",
+            isCatalog = true,
+            searchDomain = "peliculaplay.com"
+        )
+    )
+
+    val all: List<AnimeExternalSource> = catalogs + listOf(
         AnimeExternalSource(
             id = "123pelicula-naruto",
             name = "123Pelicula",
@@ -99,12 +124,12 @@ internal fun AnimeSourceDirectoryScreen(
             }
             Column(Modifier.weight(1f)) {
                 Text("Fuentes de anime", color = primary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("${AnimeExternalSources.all.size} enlaces externos", color = muted, fontSize = 11.sp)
+                Text("${AnimeExternalSources.catalogs.size} catálogos configurados · ${AnimeExternalSources.all.size} accesos", color = muted, fontSize = 11.sp)
             }
         }
 
         Text(
-            "Elige una fuente para abrir su página original dentro del navegador de Nexa.",
+            "Los catálogos configurados aparecen primero. Al buscar un anime, Nexa consulta estos dominios y abre la ficha original dentro del navegador.",
             color = muted,
             fontSize = 12.sp,
             lineHeight = 18.sp,
