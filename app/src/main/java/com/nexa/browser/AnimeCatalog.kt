@@ -774,10 +774,21 @@ internal object PeerTubeAnimeSource : AnimeMediaSource {
                 val license = video.optJSONObject("licence")
                 val licenseLabel = license?.optString("label").orEmpty()
                 val description = video.optString("description").take(20_000)
-                val licenseUrl = Regex(
+                val descriptionLicenseUrl = Regex(
                     """https?://(?:www\.)?creativecommons\.org/(?:licenses/(?:by|by-sa|by-nd)/[0-9.]+(?:/[a-z-]+)?|publicdomain/(?:zero/1\.0|mark/1\.0))/?""",
                     RegexOption.IGNORE_CASE
                 ).find(description)?.value.orEmpty()
+                // PeerTube's standard licence IDs: 2=CC BY, 3=CC BY-SA,
+                // 4=CC BY-ND, 8=Public Domain. NonCommercial variants are excluded.
+                val licenseUrl = descriptionLicenseUrl.ifBlank {
+                    when (license?.optInt("id", -1)) {
+                        2 -> "https://creativecommons.org/licenses/by/4.0/"
+                        3 -> "https://creativecommons.org/licenses/by-sa/4.0/"
+                        4 -> "https://creativecommons.org/licenses/by-nd/4.0/"
+                        8 -> "https://creativecommons.org/publicdomain/mark/1.0/"
+                        else -> ""
+                    }
+                }
                 if (!OpenLicenseAnimeSource.isRecognizedOpenLicense(licenseUrl)) continue
 
                 val pageUrl = video.optString("url").takeIf { it.startsWith("https://") }
