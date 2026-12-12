@@ -14,6 +14,7 @@ internal val NexaLanguageOptions = listOf(
 
 private val nexaTranslations = mapOf(
     "es" to mapOf(
+        "language_coverage" to "La traducción se está ampliando: Inicio, navegación, Ajustes e Historial ya están disponibles en estos idiomas.",
         "history_title" to "Historial",
         "history_subtitle" to "Tus enlaces visitados y búsquedas recientes",
         "history_links" to "Enlaces",
@@ -98,6 +99,7 @@ private val nexaTranslations = mapOf(
         "legal_lightest" to "Cuando exista un archivo autorizado, Nexa prioriza la versión más ligera."
     ),
     "en" to mapOf(
+        "language_coverage" to "Translations are being expanded: Home, navigation, Settings and History are currently localized.",
         "history_title" to "History",
         "history_subtitle" to "Visited links and recent searches",
         "history_links" to "Links",
@@ -164,6 +166,7 @@ private val nexaTranslations = mapOf(
         "legal_lightest" to "When an authorized file exists, Nexa prioritizes the smallest version."
     ),
     "pt" to mapOf(
+        "language_coverage" to "A tradução está sendo ampliada: Início, navegação, Configurações e Histórico já estão disponíveis.",
         "history_title" to "Histórico",
         "history_subtitle" to "Links visitados e pesquisas recentes",
         "history_links" to "Links",
@@ -212,6 +215,7 @@ private val nexaTranslations = mapOf(
         "legal_lightest" to "Quando houver um arquivo autorizado, o Nexa prioriza a versão menor."
     ),
     "fr" to mapOf(
+        "language_coverage" to "La traduction est en cours d'extension : Accueil, navigation, Paramètres et Historique sont disponibles.",
         "history_title" to "Historique",
         "history_subtitle" to "Liens visités et recherches récentes",
         "history_links" to "Liens",
