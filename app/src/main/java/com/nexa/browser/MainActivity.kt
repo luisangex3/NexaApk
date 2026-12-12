@@ -979,11 +979,24 @@ private fun BrowserScreen(
 ) {
     var typed by remember(address) { mutableStateOf(address) }
     var selectedUrl by remember { mutableStateOf("") }
+    var canGoBack by remember { mutableStateOf(webView.canGoBack()) }
+    var canGoForward by remember { mutableStateOf(webView.canGoForward()) }
+    var pageProgress by remember { mutableIntStateOf(webView.progress) }
+    val selectedCandidate = mediaCandidates.firstOrNull { it.url == selectedUrl }
+        ?: mediaCandidates.firstOrNull()
+    val currentHost = runCatching { Uri.parse(webView.url ?: address).host }.getOrNull().orEmpty()
+
     LaunchedEffect(webView) {
-        // Some pages attach their video source after the initial document load.
-        // Re-scan while the browser is visible, without intercepting protected streams.
         while (true) {
-            delay(5500)
+            canGoBack = webView.canGoBack()
+            canGoForward = webView.canGoForward()
+            pageProgress = webView.progress
+            delay(350)
+        }
+    }
+    LaunchedEffect(webView) {
+        while (true) {
+            delay(5000)
             scanPageMedia(webView) { detected -> onMediaDetected(detected) }
         }
     }
@@ -992,71 +1005,99 @@ private fun BrowserScreen(
             selectedUrl = mediaCandidates.firstOrNull()?.url.orEmpty()
         }
     }
-    val selectedCandidate = mediaCandidates.firstOrNull { it.url == selectedUrl }
-        ?: mediaCandidates.firstOrNull()
 
     Column(Modifier.fillMaxSize().background(Black)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (webView.canGoBack()) webView.goBack() else onHome() }) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 5.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { if (canGoBack) webView.goBack() else onHome() }) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Atrás", tint = White)
             }
-            OutlinedTextField(
-                value = typed,
-                onValueChange = { typed = it; onAddressChange(it) },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Buscar o introducir URL", color = Muted) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = White, unfocusedTextColor = White,
-                    focusedContainerColor = Panel, unfocusedContainerColor = Panel,
-                    focusedBorderColor = Blue, unfocusedBorderColor = Panel2
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { onLoad(typed) })
-            )
-            IconButton(onClick = { onLoad(typed) }) { Icon(Icons.Default.Refresh, contentDescription = "Ir", tint = White) }
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(15.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303744)),
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(Modifier.padding(start = 11.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF8DA9D6), modifier = Modifier.size(17.dp))
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it; onAddressChange(it) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+                        placeholder = { Text("Buscar o escribir una dirección", color = Muted, fontSize = 11.sp) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White,
+                            unfocusedTextColor = White,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            cursorColor = Blue
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { onLoad(typed) })
+                    )
+                    IconButton(onClick = { onLoad(typed) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.ArrowForward, contentDescription = "Ir", tint = Color(0xFF91B8FF), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            IconButton(onClick = { webView.reload() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = White)
+            }
             IconButton(onClick = {
                 val currentUrl = webView.url.orEmpty()
                 if (currentUrl.startsWith("http://", true) || currentUrl.startsWith("https://", true)) {
                     onBookmark(currentUrl, webView.title.orEmpty())
                 }
-            }) { Icon(Icons.Default.BookmarkBorder, contentDescription = "Guardar marcador", tint = White) }
+            }) {
+                Icon(Icons.Default.BookmarkBorder, contentDescription = "Guardar marcador", tint = White)
+            }
         }
+        if (pageProgress in 1..99) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { pageProgress / 100f },
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = Blue,
+                trackColor = Panel
+            )
+        } else {
+            Spacer(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF171B23)))
+        }
+
         AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
 
         if (mediaCandidates.isNotEmpty()) {
             Surface(
-                color = Color(0xFF171B25),
-                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                color = Color(0xFF111722),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF26344B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(horizontal = 15.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MediaThumbnail(url = selectedCandidate?.thumbnailUrl, audio = selectedCandidate?.mediaType == "Audio")
+                        Box(
+                            Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF203B63)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF9CC2FF))
+                        }
                         Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Descarga disponible", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                selectedCandidate?.displayName?.ifBlank { null }
-                                    ?: if (selectedCandidate?.mediaType == "Audio") "Audio descargable detectado" else "Vídeo descargable detectado",
-                                color = White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                selectedCandidate?.displayName?.ifBlank { null } ?: "Archivo multimedia directo",
+                                color = Muted,
+                                fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                listOf(
-                                    selectedCandidate?.extension?.uppercase().orEmpty(),
-                                    selectedCandidate?.source.orEmpty(),
-                                    if (mediaCandidates.size > 1) "${mediaCandidates.size} fuentes" else "Fuente directa"
-                                ).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = Muted,
-                                fontSize = 10.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Teal, modifier = Modifier.size(19.dp))
+                        Text("${mediaCandidates.size} opciones", color = Color(0xFF8FB7FF), fontSize = 10.sp)
                     }
                     if (mediaCandidates.size > 1) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1067,19 +1108,12 @@ private fun BrowserScreen(
                                     label = {
                                         Text(
                                             listOf(
-                                                candidate.quality.takeUnless { it == "Original" } ?: "Fuente ${mediaCandidates.indexOf(candidate) + 1}",
+                                                candidate.quality.takeUnless { it == "Original" } ?: "Original",
                                                 candidate.extension.uppercase()
-                                            ).filter { it.isNotBlank() }.joinToString(" · "),
-                                            fontSize = 11.sp
+                                            ).joinToString(" · "),
+                                            fontSize = 10.sp
                                         )
-                                    },
-                                    leadingIcon = { Icon(Icons.Default.HighQuality, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                        containerColor = Panel,
-                                        labelColor = White,
-                                        selectedContainerColor = Color(0xFF244A83),
-                                        selectedLabelColor = White
-                                    )
+                                    }
                                 )
                             }
                         }
@@ -1087,27 +1121,40 @@ private fun BrowserScreen(
                     Button(
                         onClick = { selectedCandidate?.let(onDownloadMedia) },
                         enabled = selectedCandidate != null,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        modifier = Modifier.fillMaxWidth().height(45.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Blue)
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Descargar ${selectedCandidate?.mediaType?.lowercase() ?: "archivo"}")
+                        Spacer(Modifier.width(7.dp))
+                        Text("Descargar ${selectedCandidate?.quality?.takeUnless { it == "Original" } ?: "archivo original"}")
                     }
-                    Text(
-                        "Se muestran fuentes directas detectadas en el reproductor o en las solicitudes de la página. No se descargan contenidos DRM ni se omiten controles de acceso.",
-                        color = Color(0xFF9299A8),
-                        fontSize = 10.sp,
-                        lineHeight = 14.sp
-                    )
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Download, contentDescription = null, tint = Blue, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Nexa está buscando archivos multimedia directos. El botón aparecerá cuando la página exponga una fuente descargable.", color = Muted, fontSize = 11.sp)
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF11141B)).padding(horizontal = 15.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF7184A3), modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    currentHost.ifBlank { "Navegador Nexa" },
+                    color = Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { if (canGoBack) webView.goBack() }, enabled = canGoBack, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Atrás", tint = if (canGoBack) White else Color(0xFF5D626D), modifier = Modifier.size(17.dp))
+                }
+                IconButton(onClick = { if (canGoForward) webView.goForward() }, enabled = canGoForward, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.ArrowForward, contentDescription = "Adelante", tint = if (canGoForward) White else Color(0xFF5D626D), modifier = Modifier.size(17.dp))
+                }
+                IconButton(onClick = onHome, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Inicio", tint = Muted, modifier = Modifier.size(17.dp))
+                }
             }
         }
     }
