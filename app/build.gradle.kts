@@ -55,3 +55,18 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
 }
+
+
+// Live external-page smoke tests must not reuse Gradle's cached test results.
+// Their inputs are intentionally tied to the CI environment switch.
+val runLiveMediaTests = providers.environmentVariable("NEXA_LIVE_MEDIA_TESTS")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(false)
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    inputs.property("nexaLiveMediaTestsEnabled", runLiveMediaTests)
+    outputs.upToDateWhen { !runLiveMediaTests.get() }
+    outputs.cacheIf("Live media tests must check the current public pages") {
+        !runLiveMediaTests.get()
+    }
+}
