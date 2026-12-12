@@ -226,7 +226,7 @@ class MainActivity : ComponentActivity() {
 
 }
 
-private enum class AppScreen { HOME, SEARCH, BROWSER, DOWNLOADS, AI, ANIME, BOOKMARKS, PROFILE, WINDOWS }
+private enum class AppScreen { HOME, SEARCH, BROWSER, TABS, DOWNLOADS, AI, ANIME, BOOKMARKS, PROFILE, SETTINGS, WINDOWS }
 
 @Composable
 private fun NexaApp(
@@ -252,123 +252,196 @@ private fun NexaApp(
     var showMessage by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var mediaCandidates by remember { mutableStateOf(emptyList<MediaCandidate>()) }
+    var browserTabs by remember { mutableStateOf(emptyList<NexaBrowserTab>()) }
+    var activeTabId by remember { mutableStateOf("") }
+    var incognitoProfileName by remember { mutableStateOf<String?>(null) }
+    val incognitoSupported = remember { isNexaMultiProfileSupported() }
     val browserPrefs = remember { context.getSharedPreferences("nexa_browser_settings", Context.MODE_PRIVATE) }
     var dataSaver by remember { mutableStateOf(browserPrefs.getBoolean("data_saver", false)) }
 
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = !dataSaver
-            settings.blockNetworkImage = dataSaver
-            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.builtInZoomControls = true
-            settings.displayZoomControls = false
-            settings.allowFileAccess = false
-            settings.allowContentAccess = true
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            settings.safeBrowsingEnabled = true
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            var lastScanProgressBucket = -1
-            webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    val bucket = newProgress / 10
-                    if (newProgress == 100 && view != null && bucket != lastScanProgressBucket) {
-                        lastScanProgressBucket = bucket
-                        scanPageMedia(view) { detected ->
-                            mediaCandidates = mergeMediaCandidates(mediaCandidates, detected)
-                        }
-                    }
-                }
-            }
-            val browserView = this
-            fun publishDirectMedia(rawUrl: String?) {
-                val candidate = mediaCandidateFromDirectUrl(rawUrl ?: return) ?: return
-                // shouldInterceptRequest runs off the UI thread. Compose state is updated
-                // only after posting the result back to the WebView's UI thread.
-                browserView.post {
-                    mediaCandidates = mergeMediaCandidates(mediaCandidates, listOf(candidate))
-                }
-            }
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                    lastScanProgressBucket = -1
-                    if (!url.isNullOrBlank()) address = url
-                    mediaCandidates = emptyList()
-                }
+    fun showDownloadFeedback(message: String) {
+        downloadMessage = message
+        showMessage = true
+        refreshKey++
+    }
 
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    if (!url.isNullOrBlank()) {
-                        BrowserLinkStore.recordVisit(context, url, view?.title.orEmpty())
-                        address = url
-                    }
-                    scanPageMedia(view) { detected -> mediaCandidates = mergeMediaCandidates(mediaCandidates, detected) }
-                }
+    fun updateTab(tabId: String, url: String? = null, title: String? = null) {
+        browserTabs = browserTabs.map { tab ->
+            if (tab.id == tabId) tab.copy(
+                url = url ?: tab.url,
+                title = title ?: tab.title
+            ) else tab
+        }
+        if (activeTabId == tabId && !url.isNullOrBlank()) address = url
+    }
 
-                override fun onLoadResource(view: WebView?, url: String?) {
-                    publishDirectMedia(url)
-                }
+    fun enqueueFromBrowser(
+        tab: NexaBrowserTab,
+        view: WebView,
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        requestNotificationPermission()
+        try {
+            val cookie = if (tab.isIncognito) "" else profileCookieHeader(view, url)
+            val fileName = enqueueWebDownload(
+                context = context,
+                manager = downloadManager,
+                url = url,
+                userAgent = userAgent ?: view.settings.userAgentString,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType,
+                cookie = cookie,
+                referer = view.url
+            )
+            showDownloadFeedback("Descarga añadida: $fileName")
+        } catch (e: Exception) {
+            showDownloadFeedback("No se pudo iniciar: ${e.localizedMessage ?: "error"}")
+        }
+    }
 
-                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
-                    publishDirectMedia(request?.url?.toString())
-                    // Observe the request without modifying, blocking, or replacing it.
-                    return null
-                }
-
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val target = request?.url?.toString() ?: return false
-                    if (request.isForMainFrame && isLikelyDownloadUrl(target)) {
-                        requestNotificationPermission()
-                        try {
-                            val cookie = CookieManager.getInstance().getCookie(target)
-                            val fileName = enqueueWebDownload(
-                                context = context,
-                                manager = downloadManager,
-                                url = target,
-                                userAgent = view?.settings?.userAgentString,
-                                contentDisposition = null,
-                                mimeType = null,
-                                cookie = cookie,
-                                referer = view?.url
-                            )
-                            downloadMessage = "Descarga añadida: $fileName"
-                            showMessage = true
-                            refreshKey++
-                        } catch (e: Exception) {
-                            downloadMessage = "No se pudo iniciar la descarga: ${e.localizedMessage ?: "error"}"
-                            showMessage = true
-                        }
-                        return true
-                    }
-                    return false
-                }
+    fun createBrowserTab(isIncognito: Boolean, targetUrl: String? = null) {
+        if (isIncognito && !incognitoSupported) {
+            android.widget.Toast.makeText(context, "Actualiza Android System WebView para usar incógnito aislado.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val tabId = java.util.UUID.randomUUID().toString()
+        val profileName = if (isIncognito) {
+            incognitoProfileName ?: "nexa_incognito_${java.util.UUID.randomUUID().toString().replace("-", "")}".also {
+                incognitoProfileName = it
             }
-            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                requestNotificationPermission()
-                val cookie = CookieManager.getInstance().getCookie(url)
-                try {
-                    val fileName = enqueueWebDownload(
-                        context = context,
-                        manager = downloadManager,
-                        url = url,
-                        userAgent = userAgent ?: browserView.settings.userAgentString,
-                        contentDisposition = contentDisposition,
-                        mimeType = mimeType,
-                        cookie = cookie,
-                        referer = browserView.url
-                    )
-                    downloadMessage = "Descarga añadida: $fileName"
-                    showMessage = true
-                    refreshKey++
-                } catch (e: Exception) {
-                    downloadMessage = "No se pudo iniciar la descarga: ${e.localizedMessage ?: "error"}"
-                    showMessage = true
+        } else null
+
+        val callbacks = NexaWebViewCallbacks(
+            onPageStarted = { view, url ->
+                updateTab(tabId, url = url, title = view.title?.takeIf { it.isNotBlank() } ?: "Cargando…")
+                if (activeTabId == tabId) mediaCandidates = emptyList()
+            },
+            onPageFinished = { view, url ->
+                val title = view.title?.takeIf { it.isNotBlank() } ?: Uri.parse(url).host.orEmpty()
+                updateTab(tabId, url = url, title = title)
+                val tab = browserTabs.firstOrNull { it.id == tabId }
+                if (tab?.isIncognito != true) BrowserLinkStore.recordVisit(context, url, title)
+                scanPageMedia(view) { detected ->
+                    if (activeTabId == tabId) mediaCandidates = mergeMediaCandidates(mediaCandidates, detected)
                 }
+            },
+            onMediaUrl = { view, url ->
+                if (activeTabId == tabId) {
+                    val candidate = mediaCandidateFromDirectUrl(url)
+                    if (candidate != null) mediaCandidates = mergeMediaCandidates(mediaCandidates, listOf(candidate))
+                }
+            },
+            onMainFrameDownload = { view, url ->
+                if (isLikelyDownloadUrl(url)) {
+                    val tab = browserTabs.firstOrNull { it.id == tabId }
+                    if (tab != null) enqueueFromBrowser(tab, view, url, view.settings.userAgentString, null, null)
+                    true
+                } else false
+            },
+            onDownload = { view, url, userAgent, contentDisposition, mimeType ->
+                val tab = browserTabs.firstOrNull { it.id == tabId }
+                if (tab != null) enqueueFromBrowser(tab, view, url, userAgent, contentDisposition, mimeType)
             }
+        )
+        val view = runCatching {
+            createNexaWebView(context, profileName, dataSaver, callbacks)
+        }.getOrElse { error ->
+            android.widget.Toast.makeText(context, error.localizedMessage ?: "No se pudo crear la pestaña.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val tab = NexaBrowserTab(
+            id = tabId,
+            title = if (isIncognito) "Nueva pestaña privada" else "Nueva página",
+            url = targetUrl.orEmpty(),
+            isIncognito = isIncognito,
+            profileName = profileName,
+            webView = view
+        )
+        browserTabs = browserTabs + tab
+        activeTabId = tabId
+        mediaCandidates = emptyList()
+        if (!targetUrl.isNullOrBlank() && targetUrl != "about:blank") view.loadUrl(targetUrl)
+    }
+
+    fun destroyBrowserTab(tab: NexaBrowserTab) {
+        runCatching {
+            tab.webView.stopLoading()
+            (tab.webView.parent as? android.view.ViewGroup)?.removeView(tab.webView)
+            tab.webView.removeAllViews()
+            tab.webView.destroy()
+        }
+    }
+
+    fun closeBrowserTab(tabId: String) {
+        val closing = browserTabs.firstOrNull { it.id == tabId } ?: return
+        if (screen == AppScreen.BROWSER && activeTabId == tabId) screen = AppScreen.TABS
+        destroyBrowserTab(closing)
+        browserTabs = browserTabs.filterNot { it.id == tabId }
+        if (activeTabId == tabId) {
+            activeTabId = browserTabs.firstOrNull()?.id.orEmpty()
+        }
+        if (closing.isIncognito && browserTabs.none { it.profileName == closing.profileName } && !closing.profileName.isNullOrBlank()) {
+            runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(closing.profileName) }
+            incognitoProfileName = null
+        }
+        if (browserTabs.isEmpty()) createBrowserTab(false)
+        mediaCandidates = emptyList()
+    }
+
+    fun closeBrowserTabGroup(incognito: Boolean) {
+        val closing = browserTabs.filter { it.isIncognito == incognito }
+        closing.forEach(::destroyBrowserTab)
+        browserTabs = browserTabs.filterNot { it.isIncognito == incognito }
+        if (closing.any { it.id == activeTabId }) activeTabId = browserTabs.firstOrNull()?.id.orEmpty()
+        if (incognito && closing.isNotEmpty()) {
+            closing.firstOrNull()?.profileName?.let { profile ->
+                runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(profile) }
+            }
+            incognitoProfileName = null
+        }
+        if (browserTabs.isEmpty()) createBrowserTab(false)
+        mediaCandidates = emptyList()
+    }
+
+    val activeTab = browserTabs.firstOrNull { it.id == activeTabId }
+    val webView = activeTab?.webView
+
+    LaunchedEffect(Unit) {
+        if (browserTabs.isEmpty()) createBrowserTab(false, initialUrl ?: "about:blank")
+    }
+
+    LaunchedEffect(initialUrl) {
+        val sharedUrl = initialUrl?.trim()?.takeIf {
+            it.startsWith("https://", true) || it.startsWith("http://", true)
+        }
+        if (!sharedUrl.isNullOrBlank()) {
+            val current = browserTabs.firstOrNull { it.id == activeTabId }
+            if (current == null || current.url.isBlank() || current.url == "about:blank") {
+                if (current != null) current.webView.loadUrl(sharedUrl) else createBrowserTab(false, sharedUrl)
+            } else {
+                createBrowserTab(false, sharedUrl)
+            }
+            screen = AppScreen.BROWSER
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            browserTabs.forEach(::destroyBrowserTab)
+            browserTabs.mapNotNull { it.profileName }.distinct().forEach { name ->
+                runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(name) }
+            }
+        }
+    }
+
+    BackHandler(enabled = screen != AppScreen.HOME) {
+        when (screen) {
+            AppScreen.BROWSER -> if (webView?.canGoBack() == true) webView?.goBack() else screen = AppScreen.HOME
+            AppScreen.TABS -> screen = AppScreen.BROWSER
+            else -> screen = AppScreen.HOME
         }
     }
 
