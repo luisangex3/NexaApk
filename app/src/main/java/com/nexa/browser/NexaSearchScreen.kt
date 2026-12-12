@@ -65,12 +65,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private val SearchBackground = Color(0xFF080A0F)
-private val SearchSurface = Color(0xFF171B24)
-private val SearchSurfaceAlt = Color(0xFF202633)
-private val SearchText = Color(0xFFF4F6FA)
-private val SearchMuted = Color(0xFF9AA4B5)
-private val SearchAccent = Color(0xFF6EA8FF)
+private val SearchBackground = Color(0xFF080611)
+private val SearchSurface = Color(0xFF171026)
+private val SearchSurfaceAlt = Color(0xFF211638)
+private val SearchText = Color(0xFFF5F3FF)
+private val SearchMuted = Color(0xFFA79ABF)
+private val SearchAccent = Color(0xFFA855F7)
 
 @Composable
 internal fun NexaSearchScreen(
