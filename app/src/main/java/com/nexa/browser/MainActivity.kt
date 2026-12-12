@@ -473,7 +473,7 @@ private fun NexaApp(
         Scaffold(
             containerColor = Black,
             bottomBar = {
-                if (screen !in setOf(AppScreen.PROFILE, AppScreen.TABS)) {
+                if (screen !in setOf(AppScreen.PROFILE, AppScreen.TABS, AppScreen.BROWSER)) {
                     NexaBottomBar(screen = screen, onNavigate = { screen = it })
                 }
             }
