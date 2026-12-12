@@ -35,9 +35,9 @@ class NexaLiveMediaSmokeTest {
     private fun fetchHtml(url: String): Pair<String, String> {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Nexa-Media-Extractor-SmokeTest/0.13")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36")
             .header("Accept", "text/html,application/xhtml+xml")
-            .header("Accept-Language", "en-US,en;q=0.8")
+            .header("Accept-Language", "en-US,en;q=0.9,es;q=0.7")
             .build()
 
         return client.newCall(request).execute().use { response ->
