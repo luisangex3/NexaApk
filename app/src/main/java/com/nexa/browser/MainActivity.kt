@@ -630,7 +630,8 @@ private fun NexaApp(
                             animeInitialQuery = query
                             animeReturnScreen = AppScreen.SEARCH
                             screen = AppScreen.ANIME
-                        }
+                        },
+                        onOpenHistory = { screen = AppScreen.WINDOWS }
                     )
                     AppScreen.SOURCES -> AnimeSourceDirectoryScreen(
                         onBack = { screen = AppScreen.HOME },
