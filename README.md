@@ -251,8 +251,16 @@ GitHub Actions ejecuta `NexaLiveMediaSmokeTest` con `NEXA_LIVE_MEDIA_TESTS=true`
 
 Las comprobaciones de archivos usan una petición de un solo byte para confirmar que responden como vídeo sin descargar el contenido completo. Si el proveedor externo está temporalmente fuera de servicio, la prueba puede fallar aunque las pruebas unitarias locales sigan funcionando.
 
-### Formatos de streaming y decisión sobre yt-dlp
+### Descargas HLS/DASH offline
 
-Los manifiestos HLS/DASH siguen diferenciados de los archivos MP4/WebM directos. No deben aparecer como descargas normales. Para permitir descargas offline autorizadas de esos manifiestos, la ruta nativa que se evaluará es AndroidX Media3 `DownloadService` + `DownloadManager`, con sus módulos HLS/DASH. Esa ruta conserva la descarga en el dispositivo y no necesita un servidor propio.
+Nexa ya separa los manifiestos HLS (`.m3u8`) y DASH (`.mpd`) de los archivos directos MP4/WebM. El navegador busca estos manifiestos en atributos y enlaces del DOM, APIs públicas de reproductores (JW Player, Video.js y DPlayer), literales de JavaScript y Resource Timing.
 
-Aclaración de licencias: el código fuente del proyecto yt-dlp se publica bajo Unlicense, pero el wrapper Android `yausername/youtubedl-android` declara GPL-3.0; ciertos ejecutables PyInstaller distribuidos por yt-dlp también tienen obligaciones GPLv3+. No son la misma pieza ni deben describirse como si todo yt-dlp fuera GPL. Antes de empaquetar un wrapper o runtime hay que auditar las licencias de los binarios y dependencias concretas y decidir la licencia de distribución de Nexa.
+Cuando encuentra un manifiesto, Nexa hace una comprobación previa del contenido. Rechaza listas HLS que declaren claves/cifrado y manifiestos DASH que declaren ContentProtection/DRM. No intenta obtener claves, descifrar ni sortear protecciones.
+
+Las descargas offline usan AndroidX Media3 `DownloadService` + `DownloadManager`, con los módulos HLS/DASH. El estado y los segmentos se guardan en una caché persistente dentro del almacenamiento privado de Nexa; la cola se muestra separada en Transferencias y admite pausa, reanudación, reintentos y eliminación. El servicio muestra notificaciones de progreso y tiene soporte de programación de Android para reanudar cuando vuelven a cumplirse los requisitos de red.
+
+**Importante:** una descarga HLS/DASH se guarda como contenido segmentado en la caché privada de Nexa, no como un único archivo MP4 exportable ni en la carpeta pública de Descargas. Los enlaces directos MP4/WebM sí se guardan como archivos normales mediante el descargador reanudable. Nexa sigue sin incluir una pantalla de reproductor multimedia.
+
+### Decisión sobre yt-dlp
+
+yt-dlp todavía no está integrado. El código fuente del proyecto yt-dlp se publica bajo Unlicense, pero el wrapper Android `yausername/youtubedl-android` declara GPL-3.0; ciertos ejecutables PyInstaller distribuidos por yt-dlp también tienen obligaciones GPLv3+. No son la misma pieza ni deben describirse como si todo yt-dlp fuera GPL. Antes de empaquetar un wrapper o runtime hay que auditar las licencias de los binarios y dependencias concretas y decidir la licencia de distribución de Nexa.
