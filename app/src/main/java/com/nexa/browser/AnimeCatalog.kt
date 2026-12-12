@@ -587,7 +587,7 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
         "NexaAndroid/0.16.0 (Wikimedia Commons search; https://github.com/luisangex3/NexaApk)"
     private val videoExtensions = setOf("mp4", "m4v", "webm", "ogv", "mov", "mkv")
 
-    suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
+    override suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
         val cleaned = title.trim().take(100)
         require(cleaned.length >= 2) { "Escribe un título más largo." }
         val uri = Uri.parse(ENDPOINT).buildUpon()
