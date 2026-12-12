@@ -186,6 +186,7 @@ internal object NexaMedia3DownloadEngine {
             }
             val manager = DownloadManager(app, downloadIndex, downloaderFactory).apply {
                 maxParallelDownloads = 2
+                minRetryCount = 5
             }
             return Resources(databaseProvider, downloadIndex, cache, manager, executor).also { resources = it }
         }
