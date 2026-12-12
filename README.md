@@ -175,3 +175,19 @@ Límite de fuentes: el catálogo puede mostrar temporadas y episodios aunque no 
 ### Límites de reanudación
 
 La reanudación byte a byte requiere que el servidor ofrezca HTTP Range, devuelva una respuesta 206 coherente y aporte un validador estable (ETag fuerte o Last-Modified). Si el servidor solo entrega una respuesta completa 200, no aporta un validador estable o los rangos no coinciden, Nexa vuelve a descargar desde cero para evitar archivos dañados. Enlaces temporales, sesiones caducadas, DRM y listas de streaming (HLS/DASH) no se convierten en archivos directos. WorkManager puede continuar tareas después de cerrar la interfaz o de que Android termine el proceso; si el usuario fuerza la detención de la aplicación desde Ajustes, Android detiene las tareas hasta que la vuelva a abrir.
+
+
+## Nexa 0.11.0 — rediseño de búsqueda, anime y navegador
+
+- La portada ahora es una pantalla de búsqueda propia, con accesos rápidos a Anime, Series, Vídeos, Web, Descargas, Historial, Marcadores y Navegador.
+- Las búsquedas de texto se resuelven dentro de Nexa: el motor combina en paralelo el catálogo AniList (títulos, portadas, temporadas, episodios y recomendaciones) con resultados web de DuckDuckGo. No abre Google como destino por defecto.
+- Los resultados se agrupan en tarjetas de anime y páginas web; los nombres de dominio de las páginas no se muestran en las tarjetas.
+- La ficha de anime muestra temporadas relacionadas y la cantidad de episodios registrada por el catálogo. Cada episodio se puede usar para lanzar una búsqueda web específica y ver páginas relacionadas.
+- La ficha ya no muestra como elemento principal el bloque de “archivos con licencia abierta” de Internet Archive. La búsqueda de páginas y la búsqueda de archivos directos se separan: una página relacionada no se presenta falsamente como un vídeo descargable.
+- El navegador tiene una barra de dirección compacta, progreso de carga, controles atrás/adelante y un panel de descarga que aparece solo cuando se detecta un archivo directo de vídeo/audio compatible.
+- Los enlaces de reproductor que son archivos directos pueden mostrar variantes de calidad si la propia página las expone. No se inventan calidades; los manifiestos HLS/DASH, segmentos, blobs y recursos protegidos no se tratan como MP4.
+- Las descargas del navegador siguen usando el motor reanudable de Nexa (WorkManager/OkHttp), con pausa, reintento, progreso, notificaciones, nombre del archivo y comprobación antes de publicar el archivo final.
+
+### Límites reales de detección
+
+Los resultados web son páginas para abrir dentro del navegador de Nexa. Que una página trate de una serie no significa que proporcione un archivo descargable. El panel de descarga aparece solo cuando el navegador expone una URL HTTP/HTTPS directa que se puede tratar como archivo. Algunos sitios entregan vídeo mediante reproductores protegidos, DRM, HLS/DASH o sesiones de corta duración; Nexa no convierte esos recursos en archivos descargables ni garantiza que todas las páginas ofrezcan descarga directa.
