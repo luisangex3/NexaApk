@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Tabs
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -98,7 +98,7 @@ internal fun BrowserTabsScreen(
             }
             Surface(color = Color(0xFF202B3D), shape = CircleShape) {
                 Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Tabs, contentDescription = null, tint = TabsBlue, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Apps, contentDescription = null, tint = TabsBlue, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(tabs.size.toString(), color = TabsWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
