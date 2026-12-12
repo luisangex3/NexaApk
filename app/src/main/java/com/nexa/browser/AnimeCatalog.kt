@@ -98,8 +98,19 @@ internal data class AnimeEntry(
     val score: Int?,
     val genres: List<String>,
     val pageUrl: String,
-    val catalogSource: String = "AniList"
+    val catalogSource: String = "AniList",
+    val isAdult: Boolean = false,
+    val contentRating: String = ""
 )
+
+internal fun AnimeEntry.isGeneralAudience(): Boolean {
+    if (isAdult) return false
+    val rating = contentRating.lowercase(Locale.ROOT)
+    val restrictedRatings = listOf("r18", "r-18", "rx", "nc-17", "xxx", "adult")
+    if (restrictedRatings.any(rating::contains)) return false
+    val restrictedGenres = setOf("adult", "ecchi", "erotica")
+    return genres.none { it.trim().lowercase(Locale.ROOT) in restrictedGenres }
+}
 
 internal data class AnimeDownloadFile(
     val id: String,
@@ -191,7 +202,7 @@ internal object AnimeCatalogRepository {
         val graphQl = """
             query SearchAnime(${ '$' }search: String) {
               Page(page: 1, perPage: 30) {
-                media(search: ${ '$' }search, type: ANIME, sort: SEARCH_MATCH) {
+                media(search: ${ '$' }search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
                   id
                   title { romaji english native }
                   description(asHtml: false)
@@ -201,6 +212,7 @@ internal object AnimeCatalogRepository {
                   seasonYear
                   averageScore
                   genres
+                  isAdult
                   siteUrl
                 }
               }
@@ -261,7 +273,8 @@ internal object AnimeCatalogRepository {
                         year = item.optInt("seasonYear").takeIf { it > 0 },
                         score = item.optInt("averageScore").takeIf { it > 0 },
                         genres = genres,
-                        pageUrl = item.optString("siteUrl").ifBlank { "https://anilist.co/anime/$id" }
+                        pageUrl = item.optString("siteUrl").ifBlank { "https://anilist.co/anime/$id" },
+                        isAdult = item.optBoolean("isAdult", false)
                     )
                 )
             }
