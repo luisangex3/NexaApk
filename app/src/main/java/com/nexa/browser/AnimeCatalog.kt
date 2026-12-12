@@ -568,6 +568,101 @@ internal object OpenLicenseAnimeSource {
     }
 }
 
+/**
+ * Wikimedia Commons video search. Only original video files with an explicitly
+ * recognized CC BY / BY-SA / BY-ND or public-domain license are returned.
+ * The Commons description page is retained so users can review attribution and terms.
+ */
+internal object WikimediaCommonsAnimeSource {
+    private const val ENDPOINT = "https://commons.wikimedia.org/w/api.php"
+    private const val USER_AGENT =
+        "NexaAndroid/0.16.0 (Wikimedia Commons search; https://github.com/luisangex3/NexaApk)"
+    private val videoExtensions = setOf("mp4", "m4v", "webm", "ogv", "mov", "mkv")
+
+    suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
+        val cleaned = title.trim().take(100)
+        require(cleaned.length >= 2) { "Escribe un título más largo." }
+        val uri = Uri.parse(ENDPOINT).buildUpon()
+            .appendQueryParameter("action", "query")
+            .appendQueryParameter("generator", "search")
+            .appendQueryParameter("gsrnamespace", "6")
+            .appendQueryParameter("gsrsearch", "filetype:video $cleaned")
+            .appendQueryParameter("gsrlimit", "20")
+            .appendQueryParameter("prop", "imageinfo")
+            .appendQueryParameter("iiprop", "url|mime|size|extmetadata")
+            .appendQueryParameter("iiextmetadatafilter", "LicenseShortName|LicenseUrl|Artist|Credit")
+            .appendQueryParameter("format", "json")
+            .appendQueryParameter("formatversion", "2")
+            .build()
+        val root = JSONObject(httpRequest(
+            uri.toString(),
+            headers = mapOf(
+                "Accept" to "application/json",
+                "User-Agent" to USER_AGENT
+            )
+        ))
+        parseSearchResponse(root)
+    }
+
+    internal fun parseSearchResponse(root: JSONObject): List<AnimeDownloadFile> {
+        val pages = root.optJSONObject("query")?.optJSONArray("pages") ?: return emptyList()
+        return buildList {
+            for (index in 0 until pages.length()) {
+                val page = pages.optJSONObject(index) ?: continue
+                val fileName = page.optString("title").removePrefix("File:")
+                if (fileName.isBlank()) continue
+                val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                if (extension !in videoExtensions) continue
+                val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
+                val mime = info.optString("mime").lowercase(Locale.ROOT)
+                if (!mime.startsWith("video/")) continue
+                val extMetadata = info.optJSONObject("extmetadata") ?: continue
+                val licenseUrl = extMetadata.optJSONObject("LicenseUrl")?.optString("value").orEmpty().trim()
+                if (!OpenLicenseAnimeSource.isRecognizedOpenLicense(licenseUrl)) continue
+                val downloadUrl = info.optString("url")
+                val parsedUrl = Uri.parse(downloadUrl)
+                if (parsedUrl.scheme != "https" || parsedUrl.host.isNullOrBlank()) continue
+                val size = info.optLong("size", 0L)
+                if (size <= 0L) continue
+                val pageUrl = info.optString("descriptionurl").takeIf { it.startsWith("https://") }
+                    ?: "https://commons.wikimedia.org/wiki/File:${Uri.encode(fileName.replace(' ', '_'))}"
+                add(
+                    AnimeDownloadFile(
+                        id = "commons:$fileName",
+                        itemTitle = fileName,
+                        fileName = fileName,
+                        downloadUrl = downloadUrl,
+                        itemPageUrl = pageUrl,
+                        licenseUrl = licenseUrl,
+                        sizeBytes = size,
+                        episodeNumber = OpenLicenseAnimeSource.parseEpisodeNumber(fileName),
+                        mimeType = mime
+                    )
+                )
+            }
+        }.distinctBy { it.id }
+            .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes })
+    }
+}
+
+/** Combines only providers that expose an open-license downloadable original file. */
+internal object AuthorizedAnimeMediaRepository {
+    suspend fun search(title: String): List<AnimeDownloadFile> = coroutineScope {
+        val archiveTask = async { runCatching { OpenLicenseAnimeSource.search(title) } }
+        val commonsTask = async { runCatching { WikimediaCommonsAnimeSource.search(title) } }
+        val archive = archiveTask.await()
+        val commons = commonsTask.await()
+        if (archive.isFailure && commons.isFailure) {
+            throw IllegalStateException(
+                "No se pudieron consultar Internet Archive ni Wikimedia Commons. Comprueba tu conexión e inténtalo de nuevo."
+            )
+        }
+        (archive.getOrDefault(emptyList()) + commons.getOrDefault(emptyList()))
+            .distinctBy { it.id }
+            .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes })
+    }
+}
+
 internal object AnimeProviderLinks {
     fun justWatch(title: String, country: String = Locale.getDefault().country): String {
         val region = country.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z]{2}")) } ?: "us"
@@ -785,6 +880,7 @@ internal fun AnimeSearchScreen(
     var submittedQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("Todos") }
     var selectedAnime by remember { mutableStateOf<AnimeEntry?>(null) }
+    var showDownloadDetail by remember { mutableStateOf(false) }
     var relatedSeasons by remember { mutableStateOf(emptyList<AnimeEntry>()) }
     var relatedRecommendations by remember { mutableStateOf(emptyList<AnimeEntry>()) }
     var discoveryAnime by remember { mutableStateOf(emptyList<AnimeEntry>()) }
@@ -851,6 +947,7 @@ internal fun AnimeSearchScreen(
 
     fun openAnime(anime: AnimeEntry) {
         selectedAnime = anime
+        showDownloadDetail = false
         relatedSeasons = listOf(anime)
         relatedRecommendations = emptyList()
         sourceFiles = emptyList()
@@ -908,6 +1005,27 @@ internal fun AnimeSearchScreen(
         }
     }
 
+    fun openAuthorizedDownloads(anime: AnimeEntry) {
+        selectedAnime = anime
+        showDownloadDetail = true
+        sourceFiles = emptyList()
+        selectedFileIds = emptySet()
+        rightsConfirmed = false
+        sourceError = ""
+        downloadMessage = ""
+        loadingSources = true
+        scope.launch {
+            try {
+                sourceFiles = AuthorizedAnimeMediaRepository.search(anime.title)
+            } catch (exception: Exception) {
+                sourceError = exception.localizedMessage
+                    ?: "No se pudieron consultar fuentes con licencia abierta."
+            } finally {
+                loadingSources = false
+            }
+        }
+    }
+
     val visibleResults = when (selectedFilter) {
         "Series" -> results.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
         "Películas" -> results.filter { it.format == "MOVIE" }
@@ -915,19 +1033,60 @@ internal fun AnimeSearchScreen(
     }
 
     if (selectedAnime != null) {
-        AnimeSearchDetailScreen(
-            anime = selectedAnime!!,
-            seasons = relatedSeasons,
-            recommendations = relatedRecommendations,
-            pages = webPages,
-            loading = loadingSources,
-            error = sourceError,
-            onBack = { selectedAnime = null },
-            onSelectSeason = { openAnime(it) },
-            onSelectRecommendation = { openAnime(it) },
-            onOpenPage = onOpenUrl,
-            onSearchEpisode = onSearchWeb
-        )
+        val currentAnime = selectedAnime!!
+        if (showDownloadDetail) {
+            AnimeDownloadDetailScreen(
+                anime = currentAnime,
+                files = sourceFiles,
+                seasons = relatedSeasons,
+                recommendations = relatedRecommendations,
+                loadingSources = loadingSources,
+                sourceError = sourceError,
+                selectedFileIds = selectedFileIds,
+                rightsConfirmed = rightsConfirmed,
+                downloadMessage = downloadMessage,
+                onBack = { showDownloadDetail = false },
+                onOpenUrl = onOpenUrl,
+                onSelectSeason = { openAnime(it) },
+                onSelectRecommendation = { openAnime(it) },
+                onRightsConfirmed = { rightsConfirmed = it },
+                onToggleFile = { id, checked ->
+                    selectedFileIds = if (checked) selectedFileIds + id else selectedFileIds - id
+                },
+                onSelectAll = { checked ->
+                    val numbered = sourceFiles.filter { it.episodeNumber != null }
+                    val preferredIds = sourceFiles.filter { it.episodeNumber == null }.map { it.id } +
+                        numbered.groupBy { it.episodeNumber }.values.mapNotNull { variants ->
+                            variants.minByOrNull { it.sizeBytes }?.id
+                        }
+                    selectedFileIds = if (checked) preferredIds.toSet() else emptySet()
+                },
+                onDownloadSelected = {
+                    val selected = sourceFiles.filter { it.id in selectedFileIds }
+                    if (rightsConfirmed && selected.isNotEmpty()) {
+                        selected.forEach { onDownloadFile(currentAnime, it) }
+                        downloadMessage = "Se añadieron ${selected.size} archivos a la cola de descargas."
+                        selectedFileIds = emptySet()
+                    }
+                },
+                onDownloadOne = { file -> onDownloadFile(currentAnime, file) }
+            )
+        } else {
+            AnimeSearchDetailScreen(
+                anime = currentAnime,
+                seasons = relatedSeasons,
+                recommendations = relatedRecommendations,
+                pages = webPages,
+                loading = loadingSources,
+                error = sourceError,
+                onBack = { selectedAnime = null },
+                onSelectSeason = { openAnime(it) },
+                onSelectRecommendation = { openAnime(it) },
+                onOpenPage = onOpenUrl,
+                onSearchEpisode = onSearchWeb,
+                onOpenDownloads = { openAuthorizedDownloads(currentAnime) }
+            )
+        }
         return
     }
 
@@ -1313,8 +1472,8 @@ private fun AnimeDownloadDetailScreen(
                         }
                     }
                 }
-                if (registeredEpisodes > 100) {
-                    item { Text("Se muestran los primeros 100 episodios; el catálogo registra $registeredEpisodes.", color = AnimeMuted, fontSize = 10.sp) }
+                if (registeredEpisodes > 2000) {
+                    item { Text("Se muestran los primeros 2.000 episodios; el catálogo registra $registeredEpisodes.", color = AnimeMuted, fontSize = 10.sp) }
                 }
                 val unnumberedFiles = files.filter { it.episodeNumber == null }
                 if (unnumberedFiles.isNotEmpty()) {
@@ -1383,7 +1542,8 @@ private fun AnimeSearchDetailScreen(
     onSelectSeason: (AnimeEntry) -> Unit,
     onSelectRecommendation: (AnimeEntry) -> Unit,
     onOpenPage: (String) -> Unit,
-    onSearchEpisode: (String) -> Unit
+    onSearchEpisode: (String) -> Unit,
+    onOpenDownloads: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(AnimeBackground)) {
         Row(
@@ -1438,6 +1598,9 @@ private fun AnimeSearchDetailScreen(
                             )
                             TextButton(onClick = { onSearchEpisode("${anime.title} temporada episodios") }) {
                                 Text("Buscar páginas con episodios", color = AnimeBlue, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = onOpenDownloads) {
+                                Text("Buscar archivos autorizados", color = AnimeGreen, fontSize = 11.sp)
                             }
                         }
                     }
