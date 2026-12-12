@@ -778,13 +778,15 @@ internal object PeerTubeAnimeSource : AnimeMediaSource {
                     """https?://(?:www\.)?creativecommons\.org/(?:licenses/(?:by|by-sa|by-nd)/[0-9.]+(?:/[a-z-]+)?|publicdomain/(?:zero/1\.0|mark/1\.0))/?""",
                     RegexOption.IGNORE_CASE
                 ).find(description)?.value.orEmpty()
-                // PeerTube's standard licence IDs: 2=CC BY, 3=CC BY-SA,
-                // 4=CC BY-ND, 8=Public Domain. NonCommercial variants are excluded.
+                // PeerTube's official licence IDs from /api/v1/videos/licences:
+                // 1=CC BY, 2=CC BY-SA, 3=CC BY-ND, 7=CC0, 8=Public Domain Mark.
+                // NonCommercial (4-6) and All Rights Reserved (9) are excluded.
                 val licenseUrl = descriptionLicenseUrl.ifBlank {
                     when (license?.optInt("id", -1)) {
-                        2 -> "https://creativecommons.org/licenses/by/4.0/"
-                        3 -> "https://creativecommons.org/licenses/by-sa/4.0/"
-                        4 -> "https://creativecommons.org/licenses/by-nd/4.0/"
+                        1 -> "https://creativecommons.org/licenses/by/4.0/"
+                        2 -> "https://creativecommons.org/licenses/by-sa/4.0/"
+                        3 -> "https://creativecommons.org/licenses/by-nd/4.0/"
+                        7 -> "https://creativecommons.org/publicdomain/zero/1.0/"
                         8 -> "https://creativecommons.org/publicdomain/mark/1.0/"
                         else -> ""
                     }
