@@ -6,7 +6,13 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 
 ## Funciones incluidas
 
-### Nexa 0.17.1
+### Nexa 0.17.2
+
+- Added Open Images as another archive-discovery option for animation and audiovisual material with item-specific Creative Commons or public-domain licensing.
+- The Open Images entry opens the official media catalogue; users must review each item's license, attribution and non-commercial restrictions before downloading.
+- This is an archive discovery option, not a new automatic anime-episode extractor.
+
+## Nexa 0.17.1
 
 - Añadidos accesos a archivos oficiales de animación histórica de la Library of Congress y Japanese Animated Film Classics (NFAJ).
 - Los archivos históricos se presentan como consulta: se debe verificar el derecho por obra. NFAJ prohíbe la copia no autorizada y no se trata como proveedor de descargas automáticas.
