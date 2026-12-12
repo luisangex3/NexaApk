@@ -1,8 +1,19 @@
-# Nexa Android — 0.18.1
+# Nexa Android — 0.20.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
 > **Estado:** proyecto fuente preparado para compilar con GitHub Actions. El workflow de GitHub Actions compila una APK Debug y la publica como artefacto descargable.
+
+
+
+## Nexa 0.20.0 — directorio de fuentes externas
+
+- Añade una pantalla **Fuentes de anime** enlazada desde Inicio.
+- Incluye siete accesos externos para las fichas de Naruto, Akame ga Kill, My Instant Death Ability Is So Overpowered y Attack on Titan, además de PlaySpelis, PeliculaPlay y Solo Latino.
+- Cada acceso abre la página original dentro del navegador WebView de Nexa.
+- Los enlaces externos no se presentan como catálogo verificado ni como fuentes de descarga automática.
+- Se conserva la política de no extraer reproductores protegidos, DRM ni recursos privados.
+- Se incrementa versionCode a 25 y versionName a 0.20.0.
 
 ## Funciones incluidas
 
