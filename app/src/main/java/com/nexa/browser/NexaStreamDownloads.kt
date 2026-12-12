@@ -491,6 +491,19 @@ internal class NexaMediaDownloadService : DownloadService(
 
     override fun getScheduler(): Scheduler? = PlatformScheduler(this, SCHEDULER_JOB_ID)
 
+    /**
+     * Android 15+ limits dataSync foreground services to six hours in a rolling
+     * 24-hour period. Persist a stop reason for every Media3 download before
+     * stopping this service, so progress remains available to resume in Nexa.
+     */
+    @androidx.annotation.RequiresApi(35)
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching {
+            getDownloadManager().setStopReason(null, STOP_REASON_SYSTEM_TIMEOUT)
+        }
+        stopSelf(startId)
+    }
+
     override fun getForegroundNotification(downloads: List<Download>, notMetRequirements: Int): Notification {
         val active = downloads.filter { it.state == Download.STATE_DOWNLOADING }
         val percent = active.map { it.percentDownloaded }.filter { it >= 0f }
@@ -522,5 +535,6 @@ internal class NexaMediaDownloadService : DownloadService(
         const val CHANNEL_ID = "nexa_stream_downloads"
         const val NOTIFICATION_ID = 823
         const val SCHEDULER_JOB_ID = 824
+        const val STOP_REASON_SYSTEM_TIMEOUT = 1_001
     }
 }
