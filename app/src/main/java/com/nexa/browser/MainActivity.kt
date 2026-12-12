@@ -2256,7 +2256,10 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
     add(frame.getAttribute('src'), frame.getAttribute('type') || '', '', 0, 'Marco integrado');
   });
 
-  return Array.from(output.values()).slice(0, 20);
+  return {
+    html: (document.documentElement?.outerHTML || '').slice(0, 600000),
+    media: Array.from(output.values()).slice(0, 20)
+  };
 })()"""
 
 private fun scanPageMedia(webView: WebView?, onDetected: (List<MediaCandidate>) -> Unit) {
@@ -2264,34 +2267,55 @@ private fun scanPageMedia(webView: WebView?, onDetected: (List<MediaCandidate>) 
         onDetected(emptyList())
         return
     }
+    val pageUrl = webView.url.orEmpty()
     try {
         webView.evaluateJavascript(MEDIA_SCAN_SCRIPT) { raw ->
-            val result = mutableListOf<MediaCandidate>()
-            try {
-                val array = JSONArray(raw ?: "[]")
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
+            val runtimeCandidates = mutableListOf<ExtractedMediaResource>()
+            val html = runCatching {
+                val payload = JSONObject(raw ?: "{}")
+                val htmlSnapshot = payload.optString("html").take(600_000)
+                val media = payload.optJSONArray("media") ?: JSONArray()
+                for (index in 0 until media.length()) {
+                    val item = media.optJSONObject(index) ?: continue
                     val url = item.optString("url")
-                    if (!url.startsWith("https://") && !url.startsWith("http://")) continue
-                    val candidate = mediaCandidateFromDirectUrl(
-                        rawUrl = url,
+                    if (url.isBlank()) continue
+                    runtimeCandidates += ExtractedMediaResource(
+                        url = url,
                         mimeType = item.optString("mimeType"),
                         quality = item.optString("quality").ifBlank { "Original" },
+                        mediaType = item.optString("mediaType").ifBlank { "Vídeo" },
+                        extension = item.optString("extension"),
                         source = item.optString("source").ifBlank { "Página web" },
                         displayName = item.optString("displayName"),
                         thumbnailUrl = item.optString("thumbnailUrl")
-                    ) ?: continue
-                    result += candidate.copy(
-                        mediaType = item.optString("mediaType").ifBlank { candidate.mediaType },
-                        extension = item.optString("extension").ifBlank { candidate.extension },
-                        displayName = item.optString("displayName").ifBlank { candidate.displayName },
-                        thumbnailUrl = item.optString("thumbnailUrl").takeIf { it.startsWith("https://", true) }.orEmpty()
                     )
                 }
-            } catch (_: Exception) {
-                // The page may be navigating or return an incomplete JS result.
+                htmlSnapshot
+            }.getOrElse {
+                // A navigation may replace the page before JavaScript returns.
+                onDetected(emptyList())
+                return@evaluateJavascript
             }
-            onDetected(result.distinctBy { it.url }.take(20))
+
+            val extracted = MediaExtractorRegistry.extract(
+                MediaExtractionContext(
+                    pageUrl = pageUrl,
+                    html = html,
+                    runtimeCandidates = runtimeCandidates
+                ),
+                limit = 40
+            )
+            val candidates = extracted.mapNotNull { item ->
+                mediaCandidateFromDirectUrl(
+                    rawUrl = item.url,
+                    mimeType = item.mimeType,
+                    quality = item.quality,
+                    source = item.source,
+                    displayName = item.displayName,
+                    thumbnailUrl = item.thumbnailUrl
+                )
+            }
+            onDetected(candidates.distinctBy { it.url }.take(40))
         }
     } catch (_: Exception) {
         onDetected(emptyList())
