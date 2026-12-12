@@ -388,9 +388,6 @@ private fun LibraryLinkRow(
                     folders.forEach { folder ->
                         DropdownMenuItem(text = { Text("Mover a $folder") }, onClick = { menuExpanded = false; onMove(folder) })
                     }
-                    if (entry.folder != null) {
-                        DropdownMenuItem(text = { Text("Eliminar carpeta") }, onClick = { menuExpanded = false })
-                    }
                 }
                 DropdownMenuItem(text = { Text("Eliminar") }, onClick = { menuExpanded = false; onRemove() })
             }
