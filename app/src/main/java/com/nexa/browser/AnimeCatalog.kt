@@ -725,9 +725,9 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
 internal object PeerTubeAnimeSource : AnimeMediaSource {
     override val sourceId: String = "peertube-open-downloads"
     private val instances = listOf(
-        "https://peertube.cpy.re",
         "https://peertube.tv",
-        "https://diode.zone"
+        "https://peertube.fr",
+        "https://peer.tube"
     )
     private const val USER_AGENT =
         "NexaAndroid/0.18.0 (PeerTube public licensed media search; https://github.com/luisangex3/NexaApk)"
@@ -1255,7 +1255,7 @@ internal fun AnimeSearchScreen(
                             .filter { it.episodeNumber == episodeNumber }
                             .sortedBy { it.sortableSize }
                         sourceFiles = matching
-                        val lightest = matching.minByOrNull { it.sortableSize }
+                        val lightest = matching.filter { it.sizeBytes > 0L }.minByOrNull { it.sizeBytes }
                         selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
                     } catch (exception: Exception) {
                         sourceError = exception.localizedMessage
@@ -1358,7 +1358,7 @@ internal fun AnimeSearchScreen(
                     .let { files -> if (episodeNumber == null) files else files.filter { it.episodeNumber == episodeNumber } }
                 sourceFiles = matches
                 if (episodeNumber != null) {
-                    val lightest = matches.minByOrNull { it.sortableSize }
+                    val lightest = matches.filter { it.sizeBytes > 0L }.minByOrNull { it.sizeBytes }
                     selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
                 }
             } catch (exception: Exception) {
@@ -1688,7 +1688,7 @@ private fun AnimeDownloadDetailScreen(
                             Text("Fuentes con licencia abierta", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         Text(
-                            "Nexa busca archivos originales en Internet Archive, Wikimedia Commons y Open Images. Cada resultado se revisa contra una licencia Creative Commons o de dominio público reconocida; los archivos de Open Images también muestran su atribución. Comprueba la ficha y sus condiciones antes de descargar.",
+                            "Nexa busca archivos en Internet Archive, Wikimedia Commons, Open Images y PeerTube. PeerTube solo se acepta si el autor ha activado downloadEnabled y la descripción contiene una URL de licencia Creative Commons o de dominio público reconocida. Revisa siempre la ficha, el tamaño y la atribución antes de descargar.",
                             color = Color(0xFFC6D1CA), fontSize = 11.sp, lineHeight = 16.sp
                         )
                         Text("El catálogo puede mostrar todos los episodios aunque todavía no exista un archivo autorizado para descargar. No se inventan enlaces.", color = Color(0xFF9DAFA3), fontSize = 10.sp, lineHeight = 14.sp)
@@ -1810,8 +1810,9 @@ private fun AnimeDownloadDetailScreen(
                             Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
                                 Text("Episodio ${episode.toString().padStart(2, '0')}", color = if (preferred != null) Color.White else AnimeMuted, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                 if (preferred != null) {
+                                    val sizeLabel = if (preferred.sizeBytes > 0L) "versión más ligera" else "tamaño no publicado"
                                     Text(
-                                        "${preferred.displayName} · ${formatBytes(preferred.sizeBytes)} · versión más ligera",
+                                        "${preferred.displayName} · ${formatBytes(preferred.sizeBytes)} · $sizeLabel",
                                         color = AnimeMuted, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                                     )
                                 } else {
