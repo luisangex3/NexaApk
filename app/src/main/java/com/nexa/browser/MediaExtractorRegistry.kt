@@ -1,7 +1,6 @@
 package com.nexa.browser
 
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -238,7 +237,7 @@ internal class OpenGraphMediaExtractor : MediaExtractor {
             "meta[name=twitter:player:stream]"
         )
         selectors.forEach { selector ->
-            document.select(selector).forEach { meta ->
+            document.select(selector).forEach metaLoop@ { meta ->
                 val value = meta.attr("content")
                 val mime = when {
                     selector.contains("twitter:player:stream") -> meta.attr("type")
@@ -251,7 +250,7 @@ internal class OpenGraphMediaExtractor : MediaExtractor {
                     source = "Metadatos Open Graph",
                     displayName = title,
                     thumbnailUrl = poster
-                ) ?: return@forEach
+                ) ?: return@metaLoop
                 output.putIfAbsent(candidate.url, candidate)
             }
         }
@@ -329,19 +328,19 @@ internal class JsLiteralMediaExtractor : MediaExtractor {
             ?.ifBlank { document.title() } ?: document.title()
         val poster = document.selectFirst("meta[property=og:image]")?.attr("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
-        document.select("script:not([src])").forEach { script ->
+        document.select("script:not([src])").forEach scriptLoop@ { script ->
             val content = (script.data().ifBlank { script.html() })
                 .replace("\\/", "/")
                 .replace("\\u002F", "/", ignoreCase = true)
                 .replace("&amp;", "&")
-            urlPattern.findAll(content).take(80).forEach { match ->
+            urlPattern.findAll(content).take(80).forEach urlLoop@ { match ->
                 val candidate = DirectMediaUrl.normalize(
                     rawUrl = match.value,
                     baseUrl = context.pageUrl,
                     source = "URL directa en JavaScript",
                     displayName = title,
                     thumbnailUrl = poster
-                ) ?: return@forEach
+                ) ?: return@urlLoop
                 output.putIfAbsent(candidate.url, candidate)
             }
         }
