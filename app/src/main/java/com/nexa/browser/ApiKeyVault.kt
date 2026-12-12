@@ -34,8 +34,8 @@ internal object ApiKeyVault {
         // Migrate older plaintext preference once, then remove the clear-text value.
         val legacy = prefs.getString(LEGACY_KEY, "").orEmpty()
         if (legacy.isNotBlank()) {
-            runCatching { save(context, legacy) }
-            prefs.edit().remove(LEGACY_KEY).apply()
+            val migrated = runCatching { save(context, legacy) }.isSuccess
+            if (migrated) prefs.edit().remove(LEGACY_KEY).apply()
             return legacy
         }
         return ""
