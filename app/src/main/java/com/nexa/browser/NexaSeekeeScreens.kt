@@ -55,6 +55,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import coil.compose.AsyncImage
 
 private val SeekeeBg = Color(0xFF0D141D)
@@ -144,9 +147,18 @@ internal fun DramasFreeSearchScreen(
         loading = true
         error = ""
         try {
-            results = DramasFreeSearchSource.search(term)
+            results = if (FlixlatPageSource.isSupportedUrl(term)) {
+                FlixlatPageSource.search(term)
+            } else {
+                coroutineScope {
+                    listOf(
+                        async { runCatching { DramasFreeSearchSource.search(term) }.getOrDefault(emptyList()) },
+                        async { runCatching { FlixlatPageSource.search(term) }.getOrDefault(emptyList()) }
+                    ).awaitAll().flatten().distinctBy { it.pageUrl }.take(12)
+                }
+            }
             if (results.isEmpty()) {
-                error = "No encontramos resultados para “$term”."
+                error = "No encontramos páginas relacionadas con “$term”."
             }
         } catch (exception: Exception) {
             error = exception.localizedMessage ?: "No se pudo completar la búsqueda."

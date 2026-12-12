@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="nexa_stream_download_channel">Descargas offline de streaming</string>
-    <string name="nexa_stream_download_description">Progreso de descargas HLS y DASH de Nexa</string>
-</resources>
