@@ -69,4 +69,8 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     outputs.cacheIf("Live media tests must check the current public pages") {
         !runLiveMediaTests.get()
     }
+    testLogging {
+        showStandardStreams = runLiveMediaTests.get()
+        events("failed", "skipped")
+    }
 }
