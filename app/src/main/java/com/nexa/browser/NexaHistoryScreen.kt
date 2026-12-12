@@ -257,6 +257,5 @@ private fun EmptyHistoryState(
 
 private fun formatHistoryDate(timestamp: Long): String {
     if (timestamp <= 0L) return ""
-    val date = Date(timestamp)
-    return "${android.text.format.DateFormat.getDateFormat(androidx.compose.ui.platform.LocalContext.current).format(date)} · ${android.text.format.DateFormat.getTimeFormat(androidx.compose.ui.platform.LocalContext.current).format(date)}"
+    return android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", Date(timestamp)).toString()
 }
