@@ -466,28 +466,6 @@ private fun NexaApp(
         browserPrefs.edit().putBoolean("data_saver", dataSaver).apply()
     }
 
-    LaunchedEffect(initialUrl) {
-        val sharedUrl = initialUrl?.trim()?.takeIf {
-            it.startsWith("https://", true) || it.startsWith("http://", true)
-        }
-        if (!sharedUrl.isNullOrBlank()) {
-            address = sharedUrl
-            screen = AppScreen.BROWSER
-            webView.loadUrl(sharedUrl)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose { webView.destroy() }
-    }
-
-    BackHandler(enabled = screen != AppScreen.HOME) {
-        when (screen) {
-            AppScreen.BROWSER -> if (webView.canGoBack()) webView.goBack() else screen = AppScreen.HOME
-            else -> screen = AppScreen.HOME
-        }
-    }
-
     MaterialTheme {
         Scaffold(
             containerColor = Black,
@@ -601,7 +579,7 @@ private fun NexaApp(
                         onDownloadMedia = { candidate ->
                             requestNotificationPermission()
                             try {
-                                val cookie = CookieManager.getInstance().getCookie(candidate.url).orEmpty()
+                                val cookie = if (activeTab.isIncognito) "" else profileCookieHeader(webView, candidate.url)
                                 val suggestedName = buildPageMediaFileName(webView.title.orEmpty(), candidate)
                                 val fileName = ResumableDownloadEngine.enqueue(
                                     context = context,
@@ -686,12 +664,15 @@ private fun NexaApp(
                         history = BrowserLinkStore.history(context),
                         bookmarkCount = BrowserLinkStore.bookmarks(context).size,
                         downloadCount = ResumableDownloadEngine.list(context).size + queryDownloads(downloadManager).size,
+                        tabCount = browserTabs.size,
                         onBack = { screen = AppScreen.HOME },
                         onOpenHistory = { screen = AppScreen.WINDOWS },
                         onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenRecent = { url -> navigateInActiveTab(url) },
-                        onOpenSettings = { screen = AppScreen.SETTINGS }
+                        onOpenSettings = { screen = AppScreen.SETTINGS },
+                        onOpenTabs = { screen = AppScreen.TABS },
+                        onOpenBrowser = { screen = AppScreen.BROWSER }
                     )
                     AppScreen.SETTINGS -> ProfileScreen(
                         onBack = { screen = AppScreen.PROFILE },
@@ -747,7 +728,7 @@ private fun NexaApp(
                 Button(
                     onClick = {
                         address = pendingClipboardLink
-                        webView.loadUrl(pendingClipboardLink)
+                        navigateInActiveTab(pendingClipboardLink)
                         screen = AppScreen.BROWSER
                         showClipboardPrompt = false
                         onClipboardHandled()
