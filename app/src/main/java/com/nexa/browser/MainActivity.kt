@@ -19,6 +19,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -347,7 +348,37 @@ private fun NexaApp(
                 val title = view.title?.takeIf { it.isNotBlank() } ?: Uri.parse(url).host.orEmpty()
                 updateTab(tabId, url = url, title = title)
                 val tab = browserTabs.firstOrNull { it.id == tabId }
-                if (tab?.isIncognito != true) BrowserLinkStore.recordVisit(context, url, title)
+                if (tab?.isIncognito != true) {
+                    BrowserLinkStore.recordVisit(context, url, title)
+                    // Read only public preview metadata from the page already displayed in WebView.
+                    // No cookies, page body, or browsing content are uploaded or shared.
+                    val previewScript = """
+                        (function() {
+                          var meta = function(selector) {
+                            var node = document.querySelector(selector);
+                            return node ? (node.content || '').trim() : '';
+                          };
+                          var description = meta('meta[property="og:description"]') ||
+                                            meta('meta[name="description"]');
+                          var image = meta('meta[property="og:image"]') ||
+                                      meta('meta[name="twitter:image"]');
+                          try { image = image ? new URL(image, window.location.href).href : ''; }
+                          catch (error) { image = ''; }
+                          return [description, image];
+                        })();
+                    """.trimIndent()
+                    view.evaluateJavascript(previewScript) { rawPreview ->
+                        runCatching {
+                            val values = JSONArray(rawPreview)
+                            BrowserLinkStore.updatePreview(
+                                context = context,
+                                rawUrl = url,
+                                description = values.optString(0),
+                                rawThumbnailUrl = values.optString(1)
+                            )
+                        }
+                    }
+                }
                 scanPageMedia(
                     webView = view,
                     onDetected = { detected ->
