@@ -90,7 +90,7 @@ class PeerTubeAnimeSourceTest {
                   "name": "Open Anime Episode 04",
                   "downloadEnabled": true,
                   "description": "Open animated short",
-                  "licence": { "id": 3, "label": "Attribution - Share Alike" },
+                  "licence": { "id": 2, "label": "Attribution - Share Alike" },
                   "account": { "displayName": "Open Creator" },
                   "files": [
                     {
