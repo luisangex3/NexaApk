@@ -1396,7 +1396,7 @@ internal fun AnimeSearchScreen(
     val rankingSource = (discoveryAnime + popularAnime).distinctBy { it.id }
     val rankingItems = when (selectedFilter) {
         "Películas" -> rankingSource.filter { it.format == "MOVIE" }
-        "Series" -> rankingSource.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
+        "Series", "Anime" -> rankingSource.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
         "Minidramas" -> rankingSource.filter { it.format in listOf("TV_SHORT", "ONA") }
         else -> rankingSource
     }.take(40)
@@ -1614,7 +1614,7 @@ internal fun AnimeSearchScreen(
 
 
 @Composable
-private fun AnimeRankingRow(
+internal fun AnimeRankingRow(
     rank: Int,
     anime: AnimeEntry,
     onClick: () -> Unit
