@@ -92,7 +92,8 @@ internal data class AnimeEntry(
     val year: Int?,
     val score: Int?,
     val genres: List<String>,
-    val pageUrl: String
+    val pageUrl: String,
+    val catalogSource: String = "AniList"
 )
 
 internal data class AnimeDownloadFile(
@@ -206,6 +207,28 @@ internal object AnimeCatalogRepository {
                 )
             }
         }
+    }
+
+    /**
+     * Use AniList first. Kitsu and Jikan are metadata fallbacks only and are queried
+     * only when AniList has no matches, keeping network use and rate-limit pressure low.
+     */
+    suspend fun searchAcrossCatalogs(title: String): List<AnimeEntry> = withContext(Dispatchers.IO) {
+        val primary = runCatching { search(title) }
+        val primaryItems = primary.getOrDefault(emptyList())
+        if (primaryItems.isNotEmpty()) return@withContext primaryItems
+
+        val (kitsu, jikan) = coroutineScope {
+            val kitsuTask = async { runCatching { KitsuAnimeCatalogSource.search(title) } }
+            val jikanTask = async { runCatching { JikanAnimeCatalogSource.search(title) } }
+            kitsuTask.await() to jikanTask.await()
+        }
+        if (primary.isFailure && kitsu.isFailure && jikan.isFailure) {
+            throw IllegalStateException("No se pudieron consultar AniList, Kitsu ni Jikan. Comprueba tu conexión e inténtalo de nuevo.")
+        }
+        (kitsu.getOrDefault(emptyList()) + jikan.getOrDefault(emptyList()))
+            .distinctBy { it.id }
+            .take(30)
     }
 
     /** Community suggestions for a specific title, ordered by AniList recommendation rating. */
@@ -554,6 +577,169 @@ internal object AnimeProviderLinks {
     fun crunchyroll(title: String): String = "https://www.crunchyroll.com/search?q=${Uri.encode(title)}"
 }
 
+/**
+ * Public Kitsu anime catalogue. This provider supplies descriptive metadata only;
+ * it does not grant rights to download or redistribute video.
+ */
+internal object KitsuAnimeCatalogSource {
+    private const val ENDPOINT = "https://kitsu.io/api/edge/anime"
+    private const val USER_AGENT = "NexaAndroid/0.15.0 (anime catalogue fallback)"
+
+    suspend fun search(title: String): List<AnimeEntry> = withContext(Dispatchers.IO) {
+        val query = title.trim().take(100)
+        require(query.length >= 2) { "Escribe un título más largo." }
+        val uri = Uri.parse(ENDPOINT).buildUpon()
+            .appendQueryParameter("filter[text]", query)
+            .appendQueryParameter("page[limit]", "20")
+            .appendQueryParameter("fields[anime]", "canonicalTitle,titles,synopsis,posterImage,subtype,episodeCount,startDate,averageRating")
+            .build()
+        val root = JSONObject(httpRequest(
+            uri.toString(),
+            headers = mapOf(
+                "Accept" to "application/vnd.api+json",
+                "User-Agent" to USER_AGENT
+            )
+        ))
+        parseSearchResponse(root)
+    }
+
+    internal fun parseSearchResponse(root: JSONObject): List<AnimeEntry> {
+        val data = root.optJSONArray("data") ?: return emptyList()
+        return buildList {
+            for (index in 0 until data.length()) {
+                val item = data.optJSONObject(index) ?: continue
+                val attributes = item.optJSONObject("attributes") ?: continue
+                val externalId = item.optString("id").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val rawId = externalId.toIntOrNull() ?: externalId.hashCode().let {
+                    if (it == Int.MIN_VALUE) 1 else kotlin.math.abs(it)
+                }
+                val id = -(1 + rawId.coerceAtMost(99_999_999))
+                val titles = attributes.optJSONObject("titles")
+                val title = attributes.optString("canonicalTitle")
+                    .takeIf { it.isNotBlank() && it != "null" }
+                    ?: titles?.optString("en")?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: titles?.optString("en_jp")?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: continue
+                val nativeTitle = titles?.optString("ja_jp")
+                    ?.takeIf { it.isNotBlank() && it != "null" }
+                    .orEmpty()
+                val poster = attributes.optJSONObject("posterImage")
+                val subtype = attributes.optString("subtype", "ANIME").uppercase(Locale.ROOT)
+                val score = attributes.optString("averageRating").toDoubleOrNull()
+                    ?.toInt()?.takeIf { it in 1..100 }
+                add(
+                    AnimeEntry(
+                        id = id,
+                        title = title,
+                        nativeTitle = nativeTitle,
+                        description = attributes.optString("synopsis").takeUnless { it == "null" }.orEmpty(),
+                        imageUrl = poster?.optString("large")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: poster?.optString("original")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: poster?.optString("medium")?.takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
+                        format = when (subtype) {
+                            "TV" -> "TV"
+                            "MOVIE" -> "MOVIE"
+                            "ONA" -> "ONA"
+                            "OVA" -> "OVA"
+                            "SPECIAL" -> "SPECIAL"
+                            else -> subtype
+                        },
+                        episodes = attributes.optInt("episodeCount").takeIf { it > 0 },
+                        year = attributes.optString("startDate").take(4).toIntOrNull(),
+                        score = score,
+                        genres = emptyList(),
+                        pageUrl = "https://kitsu.io/anime/$externalId",
+                        catalogSource = "Kitsu"
+                    )
+                )
+            }
+        }.distinctBy { it.id }
+    }
+}
+
+/**
+ * Jikan is an unofficial MyAnimeList data API. It is used only as a metadata fallback.
+ * Search runs at most once per user query and only when AniList has no matching titles.
+ */
+internal object JikanAnimeCatalogSource {
+    private const val ENDPOINT = "https://api.jikan.moe/v4/anime"
+    private const val USER_AGENT = "NexaAndroid/0.15.0 (anime catalogue fallback)"
+
+    suspend fun search(title: String): List<AnimeEntry> = withContext(Dispatchers.IO) {
+        val query = title.trim().take(100)
+        require(query.length >= 2) { "Escribe un título más largo." }
+        val uri = Uri.parse(ENDPOINT).buildUpon()
+            .appendQueryParameter("q", query)
+            .appendQueryParameter("limit", "20")
+            .appendQueryParameter("sfw", "true")
+            .build()
+        val root = JSONObject(httpRequest(
+            uri.toString(),
+            headers = mapOf(
+                "Accept" to "application/json",
+                "User-Agent" to USER_AGENT
+            )
+        ))
+        parseSearchResponse(root)
+    }
+
+    internal fun parseSearchResponse(root: JSONObject): List<AnimeEntry> {
+        val data = root.optJSONArray("data") ?: return emptyList()
+        return buildList {
+            for (index in 0 until data.length()) {
+                val item = data.optJSONObject(index) ?: continue
+                val malId = item.optInt("mal_id")
+                if (malId <= 0) continue
+                val titles = listOf(
+                    item.optString("title_english"),
+                    item.optString("title"),
+                    item.optString("title_japanese")
+                ).firstOrNull { it.isNotBlank() && it != "null" } ?: continue
+                val images = item.optJSONObject("images")
+                val webp = images?.optJSONObject("webp")
+                val jpg = images?.optJSONObject("jpg")
+                val genresArray = item.optJSONArray("genres")
+                val genres = buildList {
+                    if (genresArray != null) for (genreIndex in 0 until genresArray.length()) {
+                        genresArray.optJSONObject(genreIndex)?.optString("name")
+                            ?.takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+                    }
+                }
+                val fromYear = item.optJSONObject("aired")?.optJSONObject("prop")
+                    ?.optJSONObject("from")?.optInt("year")?.takeIf { it > 0 }
+                val score = (item.optDouble("score", 0.0) * 10.0).toInt().takeIf { it in 1..100 }
+                val rawType = item.optString("type", "ANIME").uppercase(Locale.ROOT)
+                add(
+                    AnimeEntry(
+                        id = -(100_000_000 + malId.coerceAtMost(1_000_000_000)),
+                        title = titles,
+                        nativeTitle = item.optString("title_japanese").takeUnless { it == "null" }.orEmpty(),
+                        description = item.optString("synopsis").takeUnless { it == "null" }.orEmpty(),
+                        imageUrl = webp?.optString("large_image_url")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: jpg?.optString("large_image_url")?.takeIf { it.isNotBlank() && it != "null" }
+                            ?: jpg?.optString("image_url")?.takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
+                        format = when (rawType) {
+                            "TV" -> "TV"
+                            "MOVIE" -> "MOVIE"
+                            "OVA" -> "OVA"
+                            "ONA" -> "ONA"
+                            "SPECIAL" -> "SPECIAL"
+                            else -> rawType
+                        },
+                        episodes = item.optInt("episodes").takeIf { it > 0 },
+                        year = item.optInt("year").takeIf { it > 0 } ?: fromYear,
+                        score = score,
+                        genres = genres,
+                        pageUrl = item.optString("url").takeIf { it.startsWith("https://") }
+                            ?: "https://myanimelist.net/anime/$malId",
+                        catalogSource = "MyAnimeList (Jikan)"
+                    )
+                )
+            }
+        }.distinctBy { it.id }
+    }
+}
+
 private fun httpRequest(
     url: String,
     method: String = "GET",
@@ -645,7 +831,7 @@ internal fun AnimeSearchScreen(
             submittedQuery = term
             selectedAnime = null
             try {
-                results = AnimeCatalogRepository.search(term)
+                results = AnimeCatalogRepository.searchAcrossCatalogs(term)
             } catch (exception: Exception) {
                 error = exception.localizedMessage ?: "No se pudo completar la búsqueda."
                 results = emptyList()
@@ -682,8 +868,20 @@ internal fun AnimeSearchScreen(
                             NexaWebSearch.search("${anime.title} anime temporada episodios")
                         }
                     }
-                    val seasonTask = async { runCatching { AnimeCatalogRepository.relatedSeasons(anime.id) } }
-                    val recommendationTask = async { runCatching { AnimeCatalogRepository.recommendations(anime.id) } }
+                    val seasonTask = async {
+                        if (anime.catalogSource == "AniList") {
+                            runCatching { AnimeCatalogRepository.relatedSeasons(anime.id) }
+                        } else {
+                            Result.success(emptyList())
+                        }
+                    }
+                    val recommendationTask = async {
+                        if (anime.catalogSource == "AniList") {
+                            runCatching { AnimeCatalogRepository.recommendations(anime.id) }
+                        } else {
+                            Result.success(emptyList())
+                        }
+                    }
                     Triple(pageTask.await(), seasonTask.await(), recommendationTask.await())
                 }
                 webPages = pageResult.getOrDefault(emptyList())
@@ -939,7 +1137,7 @@ private fun AnimeDownloadDetailScreen(
                                 color = Color(0xFFB7CBF5), fontSize = 12.sp
                             )
                             Text("Ficha del catálogo", color = Color(0xFF8EB7FF), fontSize = 11.sp)
-                            OutlinedButton(onClick = { onOpenUrl(anime.pageUrl) }) { Text("Abrir AniList", fontSize = 11.sp) }
+                            OutlinedButton(onClick = { onOpenUrl(anime.pageUrl) }) { Text("Abrir ${anime.catalogSource}", fontSize = 11.sp) }
                         }
                     }
                 }
