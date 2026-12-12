@@ -1,4 +1,4 @@
-# Nexa Android — 0.14.0
+# Nexa Android — 0.15.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
@@ -38,7 +38,6 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 - Búsqueda de un catálogo amplio de anime usando AniList GraphQL (hasta 30 resultados por consulta), con títulos alternativos, portada, sinopsis, formato, año, cantidad de episodios, géneros y puntuación cuando están disponibles.
 - Si AniList no devuelve coincidencias, Nexa amplía la búsqueda de metadatos con Kitsu y Jikan (MyAnimeList). Estas fuentes ayudan a descubrir títulos y completar fichas, pero no proporcionan permiso ni enlaces para descargar episodios.
 - Las listas de episodios admiten hasta 2.000 episodios por título y usan carga perezosa para que las series largas no generen una lista completa en memoria.
-
 - Pantalla de detalle por título con episodios registrados en el catálogo y selector de temporadas/precuela-secuela cuando AniList publica esas relaciones.
 - Buscador adicional de archivos de vídeo en Internet Archive.
 - Nexa solo muestra para descarga directa archivos MP4, M4V, WebM, OGV, MOV o MKV cuyo registro incluya una URL reconocida de Creative Commons BY, BY-SA, BY-ND, CC0 o Public Domain Mark.
