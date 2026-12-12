@@ -332,7 +332,50 @@ internal object AnimeCatalogRepository {
     suspend fun recommendations(animeId: Int): List<AnimeEntry> = withContext(Dispatchers.IO) {
         val graphQl = """
             query AnimeRecommendations(${ '$' }id: Int) {
-              Media(id: ${ '$' }id, type: ANIME) {
+              Media(id: ${ ' {
+                recommendations(page: 1, perPage: 18, sort: RATING_DESC) {
+                  nodes {
+                    mediaRecommendation {
+                      id
+                      title { romaji english native }
+                      description(asHtml: false)
+                      coverImage { medium large }
+                      format
+                      episodes
+                      seasonYear
+                      averageScore
+                      genres
+                      isAdult
+                      siteUrl
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val payload = JSONObject().put("query", graphQl).put("variables", JSONObject().put("id", animeId))
+        val root = JSONObject(httpRequest(
+            url = ENDPOINT,
+            method = "POST",
+            requestBody = payload.toString(),
+            headers = mapOf(
+                "Content-Type" to "application/json; charset=utf-8",
+                "Accept" to "application/json",
+                "User-Agent" to "NexaAndroid/0.8.0 (anime recommendations)"
+            )
+        ))
+        if (root.has("errors")) return@withContext emptyList()
+        val nodes = root.optJSONObject("data")?.optJSONObject("Media")
+            ?.optJSONObject("recommendations")?.optJSONArray("nodes") ?: return@withContext emptyList()
+        buildList {
+            for (index in 0 until nodes.length()) {
+                val media = nodes.optJSONObject(index)?.optJSONObject("mediaRecommendation") ?: continue
+                parseAnimeItem(media)?.let(::add)
+            }
+        }.distinctBy { it.id }.filter { it.id != animeId && it.isGeneralAudience() }
+    }
+
+ }id, type: ANIME, isAdult: false) {
                 recommendations(page: 1, perPage: 18, sort: RATING_DESC) {
                   nodes {
                     mediaRecommendation {
@@ -480,7 +523,8 @@ internal object AnimeCatalogRepository {
             year = item.optInt("seasonYear").takeIf { it > 0 },
             score = item.optInt("averageScore").takeIf { it > 0 },
             genres = genres,
-            pageUrl = item.optString("siteUrl").ifBlank { "https://anilist.co/anime/$id" }
+            pageUrl = item.optString("siteUrl").ifBlank { "https://anilist.co/anime/$id" },
+            isAdult = item.optBoolean("isAdult", false)
         )
     }
 
@@ -1030,7 +1074,7 @@ internal object KitsuAnimeCatalogSource {
         val uri = Uri.parse(ENDPOINT).buildUpon()
             .appendQueryParameter("filter[text]", query)
             .appendQueryParameter("page[limit]", "20")
-            .appendQueryParameter("fields[anime]", "canonicalTitle,titles,synopsis,posterImage,subtype,episodeCount,startDate,averageRating")
+            .appendQueryParameter("fields[anime]", "canonicalTitle,titles,synopsis,posterImage,subtype,episodeCount,startDate,averageRating,ageRating")
             .build()
         val root = JSONObject(httpRequest(
             uri.toString(),
@@ -1066,6 +1110,7 @@ internal object KitsuAnimeCatalogSource {
                 val subtype = attributes.optString("subtype", "ANIME").uppercase(Locale.ROOT)
                 val score = attributes.optString("averageRating").toDoubleOrNull()
                     ?.toInt()?.takeIf { it in 1..100 }
+                val contentRating = attributes.optString("ageRating").takeUnless { it == "null" }.orEmpty()
                 add(
                     AnimeEntry(
                         id = id,
@@ -1088,11 +1133,13 @@ internal object KitsuAnimeCatalogSource {
                         score = score,
                         genres = emptyList(),
                         pageUrl = "https://kitsu.io/anime/$externalId",
-                        catalogSource = "Kitsu"
+                        catalogSource = "Kitsu",
+                        isAdult = contentRating.contains("18", true) || contentRating.equals("R", true),
+                        contentRating = contentRating
                     )
                 )
             }
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.filter { it.isGeneralAudience() }
     }
 }
 
@@ -1148,6 +1195,7 @@ internal object JikanAnimeCatalogSource {
                     ?.optJSONObject("from")?.optInt("year")?.takeIf { it > 0 }
                 val score = (item.optDouble("score", 0.0) * 10.0).toInt().takeIf { it in 1..100 }
                 val rawType = item.optString("type", "ANIME").uppercase(Locale.ROOT)
+                val contentRating = item.optString("rating").takeUnless { it == "null" }.orEmpty()
                 add(
                     AnimeEntry(
                         id = -(100_000_000 + malId.coerceAtMost(1_000_000_000)),
@@ -1171,11 +1219,13 @@ internal object JikanAnimeCatalogSource {
                         genres = genres,
                         pageUrl = item.optString("url").takeIf { it.startsWith("https://") }
                             ?: "https://myanimelist.net/anime/$malId",
-                        catalogSource = "MyAnimeList (Jikan)"
+                        catalogSource = "MyAnimeList (Jikan)",
+                        isAdult = contentRating.contains("R18", true) || contentRating.contains("Rx", true),
+                        contentRating = contentRating
                     )
                 )
             }
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.filter { it.isGeneralAudience() }
     }
 }
 
@@ -1354,7 +1404,7 @@ internal fun AnimeSearchScreen(
                 val (pageResult, relatedResult, recommendationResult) = coroutineScope {
                     val pageTask = async {
                         runCatching {
-                            NexaWebSearch.search("${anime.title} anime temporada episodios")
+                            AnimeCatalogRepository.searchSourcePages(anime.title)
                         }
                     }
                     val seasonTask = async {
@@ -1389,7 +1439,7 @@ internal fun AnimeSearchScreen(
                 )
                 relatedRecommendations = (apiSuggestions + localSuggestions)
                     .distinctBy { it.id }
-                    .filter { it.id != anime.id && relatedSeasons.none { season -> season.id == it.id } }
+                    .filter { it.id != anime.id && it.isGeneralAudience() && relatedSeasons.none { season -> season.id == it.id } }
                     .take(18)
             } finally {
                 loadingSources = false
