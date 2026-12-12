@@ -256,6 +256,7 @@ private fun NexaApp(
     var showMessage by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var mediaCandidates by remember { mutableStateOf(emptyList<MediaCandidate>()) }
+    var streamCandidates by remember { mutableStateOf(emptyList<StreamCandidate>()) }
     var browserTabs by remember { mutableStateOf(emptyList<NexaBrowserTab>()) }
     var activeTabId by remember { mutableStateOf("") }
     var incognitoProfileName by remember { mutableStateOf<String?>(null) }
@@ -321,21 +322,37 @@ private fun NexaApp(
         val callbacks = NexaWebViewCallbacks(
             onPageStarted = { view, url ->
                 updateTab(tabId, url = url, title = view.title?.takeIf { it.isNotBlank() } ?: "Cargando…")
-                if (activeTabId == tabId) mediaCandidates = emptyList()
+                if (activeTabId == tabId) {
+                    mediaCandidates = emptyList()
+                    streamCandidates = emptyList()
+                }
             },
             onPageFinished = { view, url ->
                 val title = view.title?.takeIf { it.isNotBlank() } ?: Uri.parse(url).host.orEmpty()
                 updateTab(tabId, url = url, title = title)
                 val tab = browserTabs.firstOrNull { it.id == tabId }
                 if (tab?.isIncognito != true) BrowserLinkStore.recordVisit(context, url, title)
-                scanPageMedia(view) { detected ->
-                    if (activeTabId == tabId) mediaCandidates = mergeMediaCandidates(mediaCandidates, detected)
-                }
+                scanPageMedia(
+                    webView = view,
+                    onDetected = { detected ->
+                        if (activeTabId == tabId) mediaCandidates = mergeMediaCandidates(mediaCandidates, detected)
+                    },
+                    onStreamsDetected = { detected ->
+                        if (activeTabId == tabId) streamCandidates = mergeStreamCandidates(streamCandidates, detected)
+                    }
+                )
             },
             onMediaUrl = { view, url ->
                 if (activeTabId == tabId) {
                     val candidate = mediaCandidateFromDirectUrl(url)
                     if (candidate != null) mediaCandidates = mergeMediaCandidates(mediaCandidates, listOf(candidate))
+                    val stream = StreamManifestDetector.fromUrl(
+                        rawUrl = url,
+                        baseUrl = view.url.orEmpty(),
+                        source = "Recurso detectado",
+                        displayName = view.title.orEmpty()
+                    )
+                    if (stream != null) streamCandidates = mergeStreamCandidates(streamCandidates, listOf(stream))
                 }
             },
             onMainFrameDownload = { view, url ->
@@ -368,6 +385,7 @@ private fun NexaApp(
         activeTabId = tabId
         address = targetUrl?.takeIf { it != "about:blank" }.orEmpty()
         mediaCandidates = emptyList()
+        streamCandidates = emptyList()
         if (!targetUrl.isNullOrBlank() && targetUrl != "about:blank") view.loadUrl(targetUrl)
     }
 
@@ -545,6 +563,7 @@ private fun NexaApp(
                                 activeTabId = existing.id
                                 address = existing.url
                                 mediaCandidates = emptyList()
+                                streamCandidates = emptyList()
                             } else {
                                 createBrowserTab(privateMode)
                             }
@@ -554,6 +573,7 @@ private fun NexaApp(
                             activeTabId = id
                             address = browserTabs.firstOrNull { it.id == id }?.url.orEmpty()
                             mediaCandidates = emptyList()
+                            streamCandidates = emptyList()
                             screen = AppScreen.BROWSER
                         },
                         onCloseTab = { id -> closeBrowserTab(id) },
@@ -582,7 +602,9 @@ private fun NexaApp(
                         },
                         onHome = { screen = AppScreen.HOME },
                         mediaCandidates = mediaCandidates,
+                        streamCandidates = streamCandidates,
                         onMediaDetected = { mediaCandidates = mergeMediaCandidates(mediaCandidates, it) },
+                        onStreamDetected = { streamCandidates = mergeStreamCandidates(streamCandidates, it) },
                         onBookmark = { url, title ->
                             BrowserLinkStore.addBookmark(context, url, title)
                             downloadMessage = "Página guardada en marcadores."
@@ -610,6 +632,27 @@ private fun NexaApp(
                             } catch (e: Exception) {
                                 downloadMessage = "No se pudo iniciar: ${e.localizedMessage ?: "error"}"
                                 showMessage = true
+                            }
+                        },
+                        onDownloadStream = { candidate ->
+                            requestNotificationPermission()
+                            NexaMedia3DownloadEngine.enqueue(
+                                context = context,
+                                candidate = candidate,
+                                pageUrl = webView.url.orEmpty(),
+                                userAgent = webView.settings.userAgentString.orEmpty()
+                            ) { result ->
+                                (context as? android.app.Activity)?.runOnUiThread {
+                                    result.onSuccess {
+                                        downloadMessage = "Descarga offline añadida: ${candidate.displayName}"
+                                        showMessage = true
+                                        refreshKey++
+                                        screen = AppScreen.DOWNLOADS
+                                    }.onFailure { error ->
+                                        downloadMessage = error.localizedMessage ?: "No se pudo preparar el streaming."
+                                        showMessage = true
+                                    }
+                                }
                             }
                         }
                     ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1121,17 +1164,23 @@ private fun BrowserScreen(
     onLoad: (String) -> Unit,
     onHome: () -> Unit,
     mediaCandidates: List<MediaCandidate>,
+    streamCandidates: List<StreamCandidate>,
     onMediaDetected: (List<MediaCandidate>) -> Unit,
+    onStreamDetected: (List<StreamCandidate>) -> Unit,
     onBookmark: (String, String) -> Unit,
-    onDownloadMedia: (MediaCandidate) -> Unit
+    onDownloadMedia: (MediaCandidate) -> Unit,
+    onDownloadStream: (StreamCandidate) -> Unit
 ) {
     var typed by remember(address) { mutableStateOf(address) }
     var selectedUrl by remember { mutableStateOf("") }
     var canGoBack by remember { mutableStateOf(webView.canGoBack()) }
     var canGoForward by remember { mutableStateOf(webView.canGoForward()) }
     var pageProgress by remember { mutableIntStateOf(webView.progress) }
+    var selectedStreamUrl by remember { mutableStateOf("") }
     val selectedCandidate = mediaCandidates.firstOrNull { it.url == selectedUrl }
         ?: mediaCandidates.firstOrNull()
+    val selectedStream = streamCandidates.firstOrNull { it.url == selectedStreamUrl }
+        ?: streamCandidates.firstOrNull()
     val currentHost = runCatching { Uri.parse(webView.url ?: address).host }.getOrNull().orEmpty()
 
     LaunchedEffect(webView) {
@@ -1145,12 +1194,21 @@ private fun BrowserScreen(
     LaunchedEffect(webView) {
         while (true) {
             delay(5000)
-            scanPageMedia(webView) { detected -> onMediaDetected(detected) }
+            scanPageMedia(
+                webView = webView,
+                onDetected = { detected -> onMediaDetected(detected) },
+                onStreamsDetected = { detected -> onStreamDetected(detected) }
+            )
         }
     }
     LaunchedEffect(mediaCandidates) {
         if (mediaCandidates.none { it.url == selectedUrl }) {
             selectedUrl = mediaCandidates.firstOrNull()?.url.orEmpty()
+        }
+    }
+    LaunchedEffect(streamCandidates) {
+        if (streamCandidates.none { it.url == selectedStreamUrl }) {
+            selectedStreamUrl = streamCandidates.firstOrNull()?.url.orEmpty()
         }
     }
 
@@ -1297,7 +1355,59 @@ private fun BrowserScreen(
                     }
                 }
             }
-        } else {
+        }
+
+        if (streamCandidates.isNotEmpty()) {
+            Surface(
+                color = Color(0xFF101923),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344C69)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color(0xFF8EBBFF), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Streaming descargable", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Solo HLS/DASH sin cifrado detectado", color = Muted, fontSize = 10.sp)
+                        }
+                        Text("${streamCandidates.size}", color = Color(0xFF9CC2FF), fontSize = 11.sp)
+                    }
+                    if (streamCandidates.size > 1) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            items(streamCandidates, key = { it.url }) { stream ->
+                                FilterChip(
+                                    selected = selectedStream?.url == stream.url,
+                                    onClick = { selectedStreamUrl = stream.url },
+                                    label = { Text(stream.type.label, fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        selectedStream?.displayName ?: "Manifiesto de streaming",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Button(
+                        onClick = { selectedStream?.let(onDownloadStream) },
+                        enabled = selectedStream != null,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Descargar offline ${selectedStream?.type?.label.orEmpty()}")
+                    }
+                }
+            }
+        }
+
+        if (mediaCandidates.isEmpty() && streamCandidates.isEmpty()) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFF11141B)).padding(horizontal = 15.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2262,9 +2372,14 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
   };
 })()"""
 
-private fun scanPageMedia(webView: WebView?, onDetected: (List<MediaCandidate>) -> Unit) {
+private fun scanPageMedia(
+    webView: WebView?,
+    onDetected: (List<MediaCandidate>) -> Unit,
+    onStreamsDetected: (List<StreamCandidate>) -> Unit = {}
+) {
     if (webView == null) {
         onDetected(emptyList())
+        onStreamsDetected(emptyList())
         return
     }
     val pageUrl = webView.url.orEmpty()
@@ -2294,8 +2409,11 @@ private fun scanPageMedia(webView: WebView?, onDetected: (List<MediaCandidate>) 
             }.getOrElse {
                 // A navigation may replace the page before JavaScript returns.
                 onDetected(emptyList())
+                onStreamsDetected(emptyList())
                 return@evaluateJavascript
             }
+
+            onStreamsDetected(StreamManifestDetector.extract(pageUrl, html))
 
             val extracted = MediaExtractorRegistry.extract(
                 MediaExtractionContext(
@@ -2319,7 +2437,17 @@ private fun scanPageMedia(webView: WebView?, onDetected: (List<MediaCandidate>) 
         }
     } catch (_: Exception) {
         onDetected(emptyList())
+        onStreamsDetected(emptyList())
     }
+}
+
+private fun mergeStreamCandidates(
+    existing: List<StreamCandidate>,
+    incoming: List<StreamCandidate>
+): List<StreamCandidate> {
+    val merged = LinkedHashMap<String, StreamCandidate>()
+    (existing + incoming).forEach { candidate -> merged.putIfAbsent(candidate.url, candidate) }
+    return merged.values.toList().takeLast(12)
 }
 
 private fun mergeMediaCandidates(
