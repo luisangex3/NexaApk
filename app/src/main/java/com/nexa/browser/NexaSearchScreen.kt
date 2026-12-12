@@ -90,8 +90,64 @@ internal fun NexaSearchScreen(
     var facebookLoadedQuery by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var aiSummary by remember { mutableStateOf("") }
+    var aiSummaryError by remember { mutableStateOf("") }
+    var aiSummaryLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val historyContext = LocalContext.current
+
+    fun summarizeSearchResults() {
+        if (aiSummaryLoading || submitted.isBlank()) return
+        val sourceBlock = buildString {
+            web.take(8).forEachIndexed { index, item ->
+                append(index + 1).append(". ").append(item.title).append("\n")
+                append(item.snippet.take(360)).append("\n")
+                append(item.url).append("\n\n")
+            }
+            anime.take(6).forEachIndexed { index, item ->
+                append("Anime ").append(index + 1).append(": ").append(item.title)
+                append(" · ").append(item.year?.toString() ?: "año no indicado")
+                append(" · ").append(item.episodes?.let { it.toString() + " episodios" } ?: "episodios no indicados")
+                append("\n")
+            }
+        }.take(7000)
+        if (sourceBlock.isBlank()) {
+            aiSummaryError = "Primero busca y espera los resultados."
+            return
+        }
+        val prefs = historyContext.getSharedPreferences("nexa_ai", android.content.Context.MODE_PRIVATE)
+        val endpoint = prefs.getString("endpoint", "https://openrouter.ai/api/v1/chat/completions")
+            ?: "https://openrouter.ai/api/v1/chat/completions"
+        val model = prefs.getString("model", "openrouter/free")?.ifBlank { "openrouter/free" } ?: "openrouter/free"
+        val apiKey = ApiKeyVault.read(historyContext)
+        if (apiKey.isBlank()) {
+            aiSummaryError = "Configura tu propia clave API en Ajustes para activar el resumen inteligente."
+            return
+        }
+        val prompt = "Consulta del usuario: " + submitted +
+            "\n\nResultados recuperados por Nexa:\n" + sourceBlock +
+            "\nResume la información útil en español. Usa solo los datos presentes arriba. " +
+            "Añade las URLs exactas como referencias junto a cada afirmación sobre páginas web. " +
+            "Distingue metadatos del catálogo de hechos confirmados por páginas. " +
+            "Si los resultados no responden a la consulta, dilo claramente y no inventes datos. " +
+            "No afirmes que una descarga está autorizada por el mero hecho de que exista una página."
+        aiSummaryLoading = true
+        aiSummaryError = ""
+        scope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                callAiEndpoint(
+                    endpoint = endpoint,
+                    model = model,
+                    apiKey = apiKey,
+                    prompt = prompt,
+                    systemPrompt = "Eres el asistente de investigación de Nexa. Resume solo las fuentes proporcionadas. No inventes citas, URLs, fechas ni hechos; expresa claramente la incertidumbre."
+                )
+            }
+            aiSummaryLoading = false
+            if (result.isSuccess) aiSummary = result.getOrThrow()
+            else aiSummaryError = result.exceptionOrNull()?.message ?: "No se pudo generar el resumen."
+        }
+    }
 
     fun runSearch(term: String) {
         val normalized = term.trim()
@@ -270,6 +326,45 @@ internal fun NexaSearchScreen(
                         fontSize = 11.sp,
                         modifier = Modifier.padding(top = 3.dp)
                     )
+                }
+
+                if (submitted.isNotBlank()) {
+                    item {
+                        Surface(
+                            color = Color(0xFF152039),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = SearchAccent, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Resumen inteligente", color = SearchText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    TextButton(
+                                        onClick = { summarizeSearchResults() },
+                                        enabled = !aiSummaryLoading && !loading && (web.isNotEmpty() || anime.isNotEmpty())
+                                    ) {
+                                        Text(if (aiSummary.isBlank()) "Resumir" else "Actualizar", color = SearchAccent, fontSize = 11.sp)
+                                    }
+                                }
+                                if (aiSummaryLoading) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        CircularProgressIndicator(color = SearchAccent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Analizando los resultados encontrados…", color = SearchMuted, fontSize = 10.sp)
+                                    }
+                                }
+                                if (aiSummaryError.isNotBlank()) {
+                                    Text(aiSummaryError, color = Color(0xFFFFB5B5), fontSize = 10.sp, lineHeight = 14.sp)
+                                }
+                                if (aiSummary.isNotBlank()) {
+                                    Text(aiSummary, color = SearchText, fontSize = 12.sp, lineHeight = 18.sp)
+                                } else if (!aiSummaryLoading && aiSummaryError.isBlank()) {
+                                    Text("El buscador encuentra páginas. El modelo puede resumirlas cuando pulses Resumir.", color = SearchMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (visibleAnime && anime.isNotEmpty()) {
