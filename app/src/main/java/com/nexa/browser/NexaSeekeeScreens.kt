@@ -451,3 +451,22 @@ internal fun NexaSeekeeBrowserBar(
         }
     }
 }
+
+@Composable
+private fun BrowserBarIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.size(35.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = Color(0xFFE4EAF2),
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
