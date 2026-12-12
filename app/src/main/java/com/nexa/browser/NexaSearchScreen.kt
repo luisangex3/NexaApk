@@ -353,7 +353,7 @@ internal fun NexaSearchScreen(
                     }
                     val ranking = when (popularCategory) {
                         "Películas" -> popularRanking.filter { it.format == "MOVIE" }
-                        "Series" -> popularRanking.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
+                        "Series", "Anime" -> popularRanking.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
                         "Minidramas" -> popularRanking.filter { it.format in listOf("TV_SHORT", "ONA") }
                         else -> popularRanking
                     }.take(10)
@@ -361,7 +361,11 @@ internal fun NexaSearchScreen(
                         item { CircularProgressIndicator(color = SearchAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp) }
                     } else if (ranking.isNotEmpty()) {
                         items(ranking, key = { "popular-${it.id}" }) { item ->
-                            AnimeSearchResultCard(item = item, onOpen = { onOpenAnime(item.title) })
+                            AnimeRankingRow(
+                                rank = ranking.indexOf(item) + 1,
+                                anime = item,
+                                onClick = { onOpenAnime(item.title) }
+                            )
                         }
                     } else {
                         item { Text("No hay títulos disponibles en esta categoría.", color = SearchMuted, fontSize = 11.sp) }
