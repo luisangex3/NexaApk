@@ -740,6 +740,13 @@ internal object AnimeProviderLinks {
     }
 
     fun crunchyroll(title: String): String = "https://www.crunchyroll.com/search?q=${Uri.encode(title)}"
+
+    /** Library of Congress search page; item-level rights and reuse terms must be checked. */
+    fun libraryOfCongressAnimation(title: String): String =
+        "https://www.loc.gov/search/?q=${Uri.encode("$title animation film")}"
+
+    /** NFAJ streams early Japanese animation; its site prohibits unauthorized copying. */
+    const val japaneseAnimatedFilmClassics: String = "https://animation.filmarchives.jp/en/"
 }
 
 /**
@@ -1520,6 +1527,22 @@ private fun AnimeDownloadDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Crunchyroll", fontSize = 11.sp) }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onOpenUrl(AnimeProviderLinks.libraryOfCongressAnimation(anime.title)) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Archivo LoC", fontSize = 10.sp) }
+                                OutlinedButton(
+                                    onClick = { onOpenUrl(AnimeProviderLinks.japaneseAnimatedFilmClassics) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Anime japonés clásico", fontSize = 10.sp, maxLines = 1) }
+                            }
+                            Text(
+                                "Los archivos históricos son para consulta: revisa los derechos de cada obra. NFAJ prohíbe la copia no autorizada y no se integra como descarga automática.",
+                                color = Color(0xFF9DAFA3),
+                                fontSize = 9.sp,
+                                lineHeight = 13.sp
+                            )
                         }
                     }
                 }
