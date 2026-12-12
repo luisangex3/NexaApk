@@ -145,17 +145,17 @@ internal fun NexaSeekeeHomeScreen(
 
         Spacer(Modifier.height(26.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            NexaHomeShortcut(Icons.Default.Movie, "Anime") { onNavigate("anime") }
-            NexaHomeShortcut(Icons.Default.Language, "Fuentes") { onNavigate("sources") }
-            NexaHomeShortcut(Icons.Default.History, "Historial") { onNavigate("history") }
-            NexaHomeShortcut(Icons.Default.BookmarkBorder, "Marcadores") { onNavigate("bookmarks") }
+            NexaHomeShortcut(Icons.Default.Movie, "Anime", Modifier.weight(1f)) { onNavigate("anime") }
+            NexaHomeShortcut(Icons.Default.Language, "Fuentes", Modifier.weight(1f)) { onNavigate("sources") }
+            NexaHomeShortcut(Icons.Default.History, "Historial", Modifier.weight(1f)) { onNavigate("history") }
+            NexaHomeShortcut(Icons.Default.BookmarkBorder, "Marcadores", Modifier.weight(1f)) { onNavigate("bookmarks") }
         }
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            NexaHomeShortcut(Icons.Default.Apps, "Ventanas") { onNavigate("tabs") }
-            NexaHomeShortcut(Icons.Default.Download, "Descargas") { onNavigate("downloads") }
-            NexaHomeShortcut(Icons.Default.AutoAwesome, "Chat con IA") { onNavigate("ai") }
-            NexaHomeShortcut(Icons.Default.Settings, "Ajustes") { onNavigate("settings") }
+            NexaHomeShortcut(Icons.Default.Apps, "Ventanas", Modifier.weight(1f)) { onNavigate("tabs") }
+            NexaHomeShortcut(Icons.Default.Download, "Descargas", Modifier.weight(1f)) { onNavigate("downloads") }
+            NexaHomeShortcut(Icons.Default.AutoAwesome, "Chat con IA", Modifier.weight(1f)) { onNavigate("ai") }
+            NexaHomeShortcut(Icons.Default.Settings, "Ajustes", Modifier.weight(1f)) { onNavigate("settings") }
         }
 
         Spacer(Modifier.weight(0.5f))
@@ -205,10 +205,11 @@ internal fun NexaSeekeeHomeScreen(
 private fun NexaHomeShortcut(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
