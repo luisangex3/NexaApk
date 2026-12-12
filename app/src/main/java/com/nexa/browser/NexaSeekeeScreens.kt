@@ -67,7 +67,8 @@ private val SeekeeMuted = Color(0xFFA3ADBA)
 @Composable
 internal fun NexaSeekeeHomeScreen(
     recentSearches: List<SearchHistoryEntry>,
-    onSearch: (String) -> Unit
+    onSearch: (String) -> Unit,
+    onOpenSources: () -> Unit
 ) {
     var selectedRecent by remember { mutableStateOf("") }
 
@@ -128,6 +129,31 @@ internal fun NexaSeekeeHomeScreen(
                 Surface(color = Color(0xFF1E3D33), shape = CircleShape) {
                     Text("ACTIVA", color = Color(0xFF83D8B0), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
+            }
+        }
+
+        Surface(
+            color = SeekeeCard,
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, SeekeeLine),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = onOpenSources)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF24364A)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF9DC3FF), modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Fuentes de anime", color = SeekeeText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Explora los enlaces externos añadidos", color = SeekeeMuted, fontSize = 10.sp)
+                }
+                Icon(Icons.Default.ArrowForward, contentDescription = "Abrir fuentes", tint = SeekeeMuted, modifier = Modifier.size(18.dp))
             }
         }
 
