@@ -25,6 +25,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.clickable
@@ -68,6 +73,7 @@ import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
@@ -514,6 +520,9 @@ private fun NexaApp(
                                 if (looksLikeUrl(typed)) {
                                     address = normalizeUrl(typed)
                                     navigateInActiveTab(address)
+                                } else if (AnimeSearchIntentParser.parse(typed)?.episodeNumber != null) {
+                                    animeInitialQuery = typed
+                                    screen = AppScreen.ANIME
                                 } else {
                                     searchReturnScreen = AppScreen.HOME
                                     searchInitialQuery = typed
@@ -530,8 +539,7 @@ private fun NexaApp(
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenAI = { screen = AppScreen.AI },
                         onOpenAnime = { screen = AppScreen.ANIME },
-                        onOpenHistory = { screen = AppScreen.WINDOWS },
-                        onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
+                        onOpenProfile = { screen = AppScreen.PROFILE },
                         onOpenBrowser = { screen = AppScreen.BROWSER }
                     )
                     AppScreen.SEARCH -> NexaSearchScreen(
@@ -916,37 +924,96 @@ private fun SavedLinksScreen(
 
 @Composable
 private fun NexaBottomBar(screen: AppScreen, onNavigate: (AppScreen) -> Unit) {
-    val selected = screen
+    val selected = when (screen) {
+        AppScreen.ANIME -> AppScreen.ANIME
+        AppScreen.AI -> AppScreen.AI
+        AppScreen.DOWNLOADS -> AppScreen.DOWNLOADS
+        AppScreen.PROFILE -> AppScreen.PROFILE
+        else -> AppScreen.HOME
+    }
     Surface(
-        color = Color(0xFF24262D),
-        shape = RoundedCornerShape(32.dp),
+        color = Color(0xFF111722),
+        shape = RoundedCornerShape(26.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252F40)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 18.dp, bottom = 12.dp, top = 4.dp)
+            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 4.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 5.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomItem(Icons.Default.History, "Historial", selected == AppScreen.WINDOWS) { onNavigate(AppScreen.WINDOWS) }
-            BottomItem(Icons.Default.Star, "Marcadores", selected == AppScreen.BOOKMARKS) { onNavigate(AppScreen.BOOKMARKS) }
-            BottomItem(Icons.Default.AutoAwesome, "Chat con IA", selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
-            BottomItem(Icons.Default.Download, "Descargar", selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
-            BottomItem(Icons.Default.Person, "Mi perfil", selected == AppScreen.PROFILE) { onNavigate(AppScreen.PROFILE) }
+            BottomItem(Icons.Default.Home, "Inicio", selected == AppScreen.HOME) { onNavigate(AppScreen.HOME) }
+            BottomItem(Icons.Default.Movie, "Anime", selected == AppScreen.ANIME) { onNavigate(AppScreen.ANIME) }
+            BottomItem(Icons.Default.AutoAwesome, "IA", selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
+            BottomItem(Icons.Default.Download, "Descargas", selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
+            BottomItem(Icons.Default.Person, "Perfil", selected == AppScreen.PROFILE) { onNavigate(AppScreen.PROFILE) }
         }
     }
 }
 
 @Composable
-private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 5.dp, vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+private fun BottomItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val tint by animateColorAsState(
+        targetValue = if (active) Color(0xFF9CC2FF) else Color(0xFF8D98AA),
+        animationSpec = tween(180),
+        label = "bottom-$label"
+    )
+    Surface(
+        color = if (active) Color(0xFF203653) else Color.Transparent,
+        shape = RoundedCornerShape(17.dp),
+        modifier = Modifier.animateContentSize().clip(RoundedCornerShape(17.dp)).clickable(onClick = onClick)
     ) {
-        Icon(icon, contentDescription = label, tint = if (active) White else Color(0xFFD6D7DC), modifier = Modifier.size(23.dp))
-        Text(label, color = if (active) White else Color(0xFFD0D1D6), fontSize = 10.sp, maxLines = 1)
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (active) 22.dp else 20.dp))
+            Text(label, color = tint, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun HomeActionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(
+        color = Color(0xFF141B27),
+        shape = shape,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF273246)),
+        modifier = modifier.animateContentSize().clip(shape).clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                Text(subtitle, color = Muted, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color(0xFF77869D), modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -959,147 +1026,154 @@ private fun HomeScreen(
     onOpenDownloads: () -> Unit,
     onOpenAI: () -> Unit,
     onOpenAnime: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenBookmarks: () -> Unit,
+    onOpenProfile: () -> Unit,
     onOpenBrowser: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Black).verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.Start
-    ) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF080B11))) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2466C8), Color(0xFF6A8DFF)))
-                ),
+                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2466C8), Color(0xFF7C8DFF)))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = White, modifier = Modifier.size(25.dp))
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = White, modifier = Modifier.size(23.dp))
             }
-            Spacer(Modifier.width(11.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("NEXA", color = White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                Text("Busca. Descubre. Descarga.", color = Muted, fontSize = 10.sp)
+                Text("NEXA", color = White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Text("Tu espacio digital", color = Color(0xFF929EAF), fontSize = 10.sp)
             }
-            IconButton(onClick = onOpenAI) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = "Chat con IA", tint = Color(0xFFB99BFF), modifier = Modifier.size(22.dp))
-            }
-        }
-
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Text("¿Qué quieres encontrar?", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("Series, anime, vídeos y archivos en la web.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
-            Spacer(Modifier.height(18.dp))
-            Surface(
-                color = Panel,
-                shape = RoundedCornerShape(20.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303847)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(Modifier.padding(start = 15.dp, end = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF9AA8BE), modifier = Modifier.size(23.dp))
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        placeholder = { Text("Buscar Solo Leveling, Naruto…", color = Muted, fontSize = 13.sp) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = White,
-                            unfocusedTextColor = White,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            cursorColor = Blue
-                        ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch() })
-                    )
-                    Surface(color = Blue, shape = RoundedCornerShape(14.dp), modifier = Modifier.size(44.dp).clickable(onClick = onSearch)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.ArrowForward, contentDescription = "Buscar", tint = White)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Anime", "Series", "Vídeos", "Web").forEachIndexed { index, label ->
-                    val icon = when (label) {
-                        "Anime" -> Icons.Default.VideoLibrary
-                        "Series" -> Icons.Default.Movie
-                        "Vídeos" -> Icons.Default.Download
-                        else -> Icons.Default.Language
-                    }
-                    Surface(
-                        color = Color(0xFF171D28),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).clickable {
-                            when (label) {
-                                "Anime" -> onOpenAnime()
-                                "Series" -> onSearchCategory("series episodios")
-                                "Vídeos" -> onSearchCategory("vídeos descargables")
-                                else -> onOpenBrowser()
-                            }
-                        }
-                    ) {
-                        Column(Modifier.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(icon, contentDescription = null, tint = if (index == 0) Color(0xFF86B3FF) else Color(0xFFB2BBCB), modifier = Modifier.size(20.dp))
-                            Text(label, color = White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
+            IconButton(onClick = onOpenProfile) {
+                Icon(Icons.Default.Person, contentDescription = "Perfil y ajustes", tint = Color(0xFFB9C9E2), modifier = Modifier.size(23.dp))
             }
         }
 
-        Spacer(Modifier.height(25.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Acceso rápido", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("Tus herramientas", color = Muted, fontSize = 10.sp)
-        }
-        Spacer(Modifier.height(11.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Shortcut(Icons.Default.Download, "Descargas", Color(0xFF83B2FF), Modifier.weight(1f)) { onOpenDownloads() }
-            Shortcut(Icons.Default.History, "Historial", Color(0xFF8BD8C7), Modifier.weight(1f)) { onOpenHistory() }
-            Shortcut(Icons.Default.BookmarkBorder, "Marcadores", Color(0xFFFFD58B), Modifier.weight(1f)) { onOpenBookmarks() }
-            Shortcut(Icons.Default.Language, "Navegador", Color(0xFFB7A0FF), Modifier.weight(1f)) { onOpenBrowser() }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        Surface(
-            color = Color(0xFF131A27),
-            shape = RoundedCornerShape(22.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF25344B)),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable(onClick = onOpenAnime)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp).padding(bottom = 18.dp)
         ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF203B67)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFF91B9FF), modifier = Modifier.size(27.dp))
-                }
-                Spacer(Modifier.width(13.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Explora el catálogo de anime", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Tendencias, temporadas y episodios", color = Muted, fontSize = 10.sp)
-                }
-                Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color(0xFF91B9FF))
-            }
-        }
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(320)) + slideInVertically(animationSpec = tween(320)) { it / 18 }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        Text("¿Qué vamos a encontrar hoy?", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 31.sp)
+                        Text("Busca anime, descubre contenido y gestiona tus archivos desde un solo lugar.", color = Color(0xFF9AA6B8), fontSize = 12.sp, lineHeight = 18.sp)
+                    }
 
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Navegador inteligente", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Abre páginas y descarga archivos directos compatibles", color = Muted, fontSize = 10.sp)
+                    Surface(
+                        color = Color(0xFF121B2A),
+                        shape = RoundedCornerShape(25.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B3D59)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF91B9FF), modifier = Modifier.size(16.dp))
+                                Text("BÚSQUEDA INTELIGENTE", color = Color(0xFF9FC3FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF090F19)).padding(start = 11.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = onQueryChange,
+                                    placeholder = { Text("Ej. Naruto capítulo 1", color = Color(0xFF738198), fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = White,
+                                        unfocusedTextColor = White,
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent,
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        cursorColor = Color(0xFF8FB8FF)
+                                    ),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(onSearch = { onSearch() })
+                                )
+                                Surface(
+                                    color = Color(0xFF3478E5),
+                                    shape = RoundedCornerShape(13.dp),
+                                    modifier = Modifier.size(43.dp).clickable(onClick = onSearch)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.ArrowForward, contentDescription = "Buscar", tint = White)
+                                    }
+                                }
+                            }
+                            Text("Prueba una búsqueda por episodio, por ejemplo: Naruto capítulo 1.", color = Color(0xFF8998AE), fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Accesos principales", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("Todo más ordenado", color = Color(0xFF8492A7), fontSize = 9.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HomeActionCard(
+                                Icons.Default.Movie, "Anime", "Catálogo, temporadas y episodios",
+                                Color(0xFF84B2FF), Modifier.weight(1f), onOpenAnime
+                            )
+                            HomeActionCard(
+                                Icons.Default.Download, "Descargas", "Cola y archivos guardados",
+                                Color(0xFF78D8B1), Modifier.weight(1f), onOpenDownloads
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HomeActionCard(
+                                Icons.Default.AutoAwesome, "Chat con IA", "Asistente y modelos",
+                                Color(0xFFC1A4FF), Modifier.weight(1f), onOpenAI
+                            )
+                            HomeActionCard(
+                                Icons.Default.Language, "Navegador", "Explora páginas con Nexa",
+                                Color(0xFFFFC77F), Modifier.weight(1f), onOpenBrowser
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = Color(0xFF111923),
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF243244)),
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAnime).animateContentSize()
+                    ) {
+                        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF203858)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color(0xFF9EC4FF), modifier = Modifier.size(26.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Explora tu próximo anime", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Cuando exista un archivo autorizado, Nexa prioriza la versión más ligera.", color = Color(0xFF9AA6B8), fontSize = 10.sp, lineHeight = 14.sp)
+                            }
+                            Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color(0xFF91B9FF))
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Otras búsquedas", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = false, onClick = { onSearchCategory("series") }, label = { Text("Series") })
+                            FilterChip(selected = false, onClick = { onSearchCategory("películas") }, label = { Text("Películas") })
+                            FilterChip(selected = false, onClick = onOpenBrowser, label = { Text("Web") })
+                        }
+                    }
+                }
             }
-            TextButton(onClick = onOpenBrowser) { Text("Abrir", color = Color(0xFF8FB7FF)) }
         }
-        Spacer(Modifier.height(20.dp))
     }
 }
+
 @Composable
 private fun Shortcut(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
