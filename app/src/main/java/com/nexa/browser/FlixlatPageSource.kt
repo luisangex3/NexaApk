@@ -106,7 +106,11 @@ internal object FlixlatPageSource {
             if (!isFlixlatUrl(url)) return@mapNotNull null
             val label = firstNonBlank(anchor.text(), anchor.attr("title"), anchor.attr("aria-label"))
             val match = Regex("(?i)(?:temporada|season)\\s*(\\d{1,2})").find(label)
-                ?: Regex("(?i)(?:temporada|season)[-_/ ]*(\\d{1,2})").find(url)
+                ?: if (anchor.selectFirst("img") == null) {
+                    Regex("(?i)(?:temporada|season)[-_/ ]*(\\d{1,2})").find(url)
+                } else {
+                    null
+                }
                 ?: return@mapNotNull null
             val number = match.groupValues.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
             if (number !in 1..99 || url == result.url) return@mapNotNull null
