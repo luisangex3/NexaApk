@@ -1,29 +1,22 @@
 package com.nexa.browser
 
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.jsoup.Jsoup
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.util.concurrent.TimeUnit
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * Optional integration smoke tests against public pages that explicitly provide
- * sample video files. Enabled in GitHub Actions with NEXA_LIVE_MEDIA_TESTS=true.
+ * Optional integration smoke tests against public pages and sample files.
+ * Enabled in GitHub Actions with NEXA_LIVE_MEDIA_TESTS=true.
  *
- * These tests only inspect public HTML and issue a one-byte Range request to
- * verify that the advertised sample files are reachable. They do not crawl,
- * bypass access controls, or download whole videos.
+ * Reads public HTML and requests one byte of each advertised file. No complete
+ * video is downloaded and no access control or stream protection is bypassed.
  */
 class NexaLiveMediaSmokeTest {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(18, TimeUnit.SECONDS)
-        .callTimeout(25, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val userAgent =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36"
 
     private fun requireLiveTestMode() {
         assumeTrue(
@@ -32,41 +25,55 @@ class NexaLiveMediaSmokeTest {
         )
     }
 
-    private fun fetchHtml(url: String): Pair<String, String> {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36")
-            .header("Accept", "text/html,application/xhtml+xml")
-            .header("Accept-Language", "en-US,en;q=0.9,es;q=0.7")
-            .build()
+    private fun openConnection(url: String, range: String? = null): HttpURLConnection {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 18_000
+        connection.instanceFollowRedirects = true
+        connection.requestMethod = "GET"
+        connection.setRequestProperty("User-Agent", userAgent)
+        connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9,es;q=0.7")
+        range?.let { connection.setRequestProperty("Range", it) }
+        return connection
+    }
 
-        return client.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "Page returned HTTP ${response.code}: $url" }
-            val contentType = response.header("Content-Type").orEmpty()
+    private fun fetchHtml(url: String): Pair<String, String> {
+        val connection = openConnection(url).apply {
+            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+        }
+        try {
+            val status = connection.responseCode
+            check(status in 200..299) { "Page returned HTTP $status: $url" }
+            val contentType = connection.contentType.orEmpty()
             check(contentType.contains("text/html", ignoreCase = true)) {
                 "Expected HTML but received '$contentType' from $url"
             }
-            response.body?.string().orEmpty() to response.request.url.toString()
+            val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return html to connection.url.toString()
+        } finally {
+            connection.disconnect()
         }
     }
 
     private fun verifyOneByteRange(url: String, expectedMimePrefix: String) {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "Nexa-Media-Extractor-SmokeTest/0.13")
-            .header("Range", "bytes=0-0")
-            .build()
-
-        client.newCall(request).execute().use { response ->
+        val connection = openConnection(url, "bytes=0-0")
+        try {
+            val status = connection.responseCode
             assertTrue(
-                "Expected a successful range/file response from $url, got HTTP ${response.code}",
-                response.code == 200 || response.code == 206
+                "Expected a successful range/file response from $url, got HTTP $status",
+                status == HttpURLConnection.HTTP_OK || status == HttpURLConnection.HTTP_PARTIAL
             )
-            val mime = response.header("Content-Type").orEmpty().substringBefore(';').trim()
+            val mime = connection.contentType.orEmpty().substringBefore(';').trim()
             assertTrue(
                 "Expected $expectedMimePrefix media MIME from $url, got '$mime'",
                 mime.startsWith(expectedMimePrefix, ignoreCase = true)
             )
+            // Consume at most one byte when the server honors Range, then close.
+            if (status == HttpURLConnection.HTTP_PARTIAL) {
+                connection.inputStream.use { it.read() }
+            }
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -78,7 +85,7 @@ class NexaLiveMediaSmokeTest {
         val webm = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm"
 
         // The demo HTML served to headless CI can omit its dynamically populated
-        // <video> markup. Validate the real CC0 sample file URLs independently
+        // <video> markup. Validate the public CC0 sample file URLs independently
         // from the page fetch so a stripped HTML response is not misreported as
         // an extractor failure.
         val mp4Resource = DirectMediaUrl.normalize(mp4, pageUrl, mimeType = "video/mp4")
@@ -104,7 +111,6 @@ class NexaLiveMediaSmokeTest {
             .filter { it.contains("Big_buck_bunny", true) || it.contains("upload.wikimedia.org", true) }
             .take(15)
         println("NEXA_LIVE_WIKIMEDIA title=${document.title()} finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}")
-        val original = "https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm"
 
         assertTrue(
             "Wikimedia Commons page did not expose its original WebM link. finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}",
@@ -114,6 +120,7 @@ class NexaLiveMediaSmokeTest {
                     .endsWith("/Big_buck_bunny_720p_5mb.webm", ignoreCase = true)
             }
         )
+        val original = "https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm"
         verifyOneByteRange(original, "video/")
     }
 }
