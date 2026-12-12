@@ -1,4 +1,4 @@
-# Nexa Android — 0.15.0
+# Nexa Android — 0.16.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
@@ -39,7 +39,8 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 - Si AniList no devuelve coincidencias, Nexa amplía la búsqueda de metadatos con Kitsu y Jikan (MyAnimeList). Estas fuentes ayudan a descubrir títulos y completar fichas, pero no proporcionan permiso ni enlaces para descargar episodios.
 - Las listas de episodios admiten hasta 2.000 episodios por título y usan carga perezosa para que las series largas no generen una lista completa en memoria.
 - Pantalla de detalle por título con episodios registrados en el catálogo y selector de temporadas/precuela-secuela cuando AniList publica esas relaciones.
-- Buscador adicional de archivos de vídeo en Internet Archive.
+- Búsqueda de vídeos con licencia abierta en Internet Archive y Wikimedia Commons; Nexa conserva la página de descripción y solo acepta archivos directos con licencias CC BY, CC BY-SA, CC BY-ND, CC0 o dominio público reconocidas.
+- Commons puede aportar cortos, animaciones y material audiovisual libre; no garantiza episodios de anime comercial ni la disponibilidad de una temporada completa.
 - Nexa solo muestra para descarga directa archivos MP4, M4V, WebM, OGV, MOV o MKV cuyo registro incluya una URL reconocida de Creative Commons BY, BY-SA, BY-ND, CC0 o Public Domain Mark.
 - Muestra la ficha original, el nombre del archivo, formato, tamaño y licencia declarada.
 - Cuando el nombre del archivo contiene una marca de episodio reconocible (por ejemplo, `S01E01`, `Episode 01` o `Capitulo 03`), Nexa lo asocia al episodio correspondiente y permite seleccionarlo individualmente o marcar todos los capítulos disponibles. Los archivos sin número aparecen como archivos completos/extra.
@@ -106,7 +107,7 @@ La APK Debug se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 | compileSdk | 37.1 |
 | targetSdk | 36 |
 | minSdk | 26 (Android 8.0) |
-| versionCode / versionName | 16 / 0.15.0 |
+| versionCode / versionName | 17 / 0.16.0 |
 
 ## Seguridad de la clave de IA
 
@@ -116,11 +117,12 @@ La clave se guarda localmente en las preferencias privadas de la app. Eso es ade
 ## Fuentes de la búsqueda y descargas de anime
 
 - **AniList** — API GraphQL para buscar títulos, formatos, años y cantidades de episodios: https://docs.anilist.co/guide/graphql/queries/media y https://docs.anilist.co/guide/graphql/.
+- **Wikimedia Commons** — MediaWiki Action API busca archivos con `filetype:video` y devuelve la URL original y los metadatos `imageinfo/extmetadata` para comprobar la licencia: https://commons.wikimedia.org/w/api.php y https://commons.wikimedia.org/wiki/Commons:Machine-readable_data.
 - **Internet Archive** — Advanced Search y Metadata API para localizar elementos y consultar los metadatos/archivos: https://archive.org/advancedsearch.php y https://archive.org/metadata/. Nexa solo acepta licencias CC reconocidas en el campo `licenseurl`, pero la declaración pertenece al uploader y debe verificarse en la ficha: https://archive.org/details/IDENTIFIER.
 - **JustWatch** — guía de disponibilidad por región: https://www.justwatch.com/.
 - **Crunchyroll** — búsqueda oficial: https://www.crunchyroll.com/search. Las descargas offline de sus títulos permanecen dentro de su propia aplicación y dependen de los términos del servicio.
 
-Nexa no está afiliada ni certificada por AniList, Internet Archive, JustWatch o Crunchyroll. Nexa no aloja episodios ni garantiza que la mayoría de anime comercial tenga una descarga directa autorizada. Para ofrecer descargas directas de catálogos comerciales hará falta integrar proveedores que concedan una licencia o API de distribución.
+Las descargas autorizadas de anime utilizan Internet Archive y Wikimedia Commons; ambas fuentes pueden devolver cero resultados para un título comercial. La metadata del catálogo no representa una autorización de descarga. Nexa no está afiliada ni certificada por AniList, Internet Archive, Wikimedia Commons, JustWatch o Crunchyroll. Nexa no aloja episodios ni garantiza que la mayoría de anime comercial tenga una descarga directa autorizada. Para ofrecer descargas directas de catálogos comerciales hará falta integrar proveedores que concedan una licencia o API de distribución.
 
 
 ## Nexa 0.8.0 — Recomendaciones y descubrimiento de anime
@@ -208,6 +210,14 @@ Los resultados web son páginas para abrir dentro del navegador de Nexa. Que una
 
 **Fuentes web y medios:** Nexa puede abrir páginas web normales y detectar archivos directos que la página exponga. No convierte reproductores protegidos en archivos descargables ni integra descargadores específicos para fuentes que distribuyen capítulos sin autorización. La detección no garantiza que todas las páginas expongan MP4 descargables.
 
+
+## Nexa 0.16.0 — fuentes audiovisuales abiertas
+
+- Conecta el flujo de detalle del anime con la pantalla de búsqueda de archivos autorizados.
+- Combina Internet Archive y Wikimedia Commons para localizar archivos originales de vídeo con licencias abiertas reconocidas.
+- Añade pruebas unitarias que rechazan vídeos sin licencia, licencias no compatibles, MIME que no sea vídeo y URLs no HTTPS.
+- Conserva la ficha de cada proveedor para que el usuario revise autoría y condiciones antes de confirmar la descarga.
+- Esta integración no extrae enlaces de reproductores protegidos ni promete episodios comerciales; Kitsu/Jikan/AniList siguen siendo catálogos de metadatos.
 
 ## Nexa 0.13.0 — extractores multimedia modulares
 
