@@ -680,6 +680,10 @@ private fun NexaApp(
                         incognito = activeTab.isIncognito,
                         onOpenTabs = { tabsReturnScreen = AppScreen.BROWSER; screen = AppScreen.TABS },
                         onNewTab = { createBrowserTab(activeTab.isIncognito); screen = AppScreen.BROWSER },
+                        onNewIncognitoTab = { createBrowserTab(true); screen = AppScreen.BROWSER },
+                        onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
+                        onOpenHistory = { screen = AppScreen.WINDOWS },
+                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onAddressChange = { address = it },
                         onLoad = { entered ->
                             val term = entered.trim()
@@ -1324,6 +1328,10 @@ private fun BrowserScreen(
     incognito: Boolean,
     onOpenTabs: () -> Unit,
     onNewTab: () -> Unit,
+    onNewIncognitoTab: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onAddressChange: (String) -> Unit,
     onLoad: (String) -> Unit,
     onHome: () -> Unit,
@@ -1341,6 +1349,7 @@ private fun BrowserScreen(
     var canGoForward by remember { mutableStateOf(webView.canGoForward()) }
     var pageProgress by remember { mutableIntStateOf(webView.progress) }
     var selectedStreamUrl by remember { mutableStateOf("") }
+    var menuExpanded by remember { mutableStateOf(false) }
     val selectedCandidate = mediaCandidates.firstOrNull { it.url == selectedUrl }
         ?: mediaCandidates.firstOrNull()
     val selectedStream = streamCandidates.firstOrNull { it.url == selectedStreamUrl }
@@ -1445,6 +1454,50 @@ private fun BrowserScreen(
                     Text(tabCount.toString(), color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            Box {
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Menú del navegador", tint = White)
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Recargar") }, onClick = { menuExpanded = false; webView.reload() })
+                    DropdownMenuItem(text = { Text("Nueva pestaña") }, onClick = { menuExpanded = false; onNewTab() })
+                    DropdownMenuItem(text = { Text("Nueva página de incógnito") }, onClick = { menuExpanded = false; onNewIncognitoTab() })
+                    DropdownMenuItem(text = { Text("Marcadores") }, onClick = { menuExpanded = false; onOpenBookmarks() })
+                    DropdownMenuItem(text = { Text("Historial") }, onClick = { menuExpanded = false; onOpenHistory() })
+                    DropdownMenuItem(text = { Text("Descargas") }, onClick = { menuExpanded = false; onOpenDownloads() })
+                    DropdownMenuItem(
+                        text = { Text("Detectar recursos de esta página") },
+                        onClick = {
+                            menuExpanded = false
+                            scanPageMedia(
+                                webView = webView,
+                                onDetected = onMediaDetected,
+                                onStreamsDetected = onStreamDetected
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            BrowserActionChip("Detectar recursos") {
+                scanPageMedia(
+                    webView = webView,
+                    onDetected = onMediaDetected,
+                    onStreamsDetected = onStreamDetected
+                )
+            }
+            BrowserActionChip("Añadir marcador") {
+                val currentUrl = webView.url.orEmpty()
+                if (currentUrl.startsWith("http://", true) || currentUrl.startsWith("https://", true)) {
+                    onBookmark(currentUrl, webView.title.orEmpty())
+                }
+            }
+            BrowserActionChip("Pestañas") { onOpenTabs() }
+            BrowserActionChip("Descargas") { onOpenDownloads() }
         }
         if (pageProgress in 1..99) {
             androidx.compose.material3.LinearProgressIndicator(
@@ -1683,7 +1736,20 @@ private data class DownloadItem(
     val reason: Int
 )
 
-@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.UnstableApi 
+@Composable
+private fun BrowserActionChip(label: String, onClick: () -> Unit) {
+    Surface(
+        color = Color(0xFF192332),
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3B52)),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text(label, color = Color(0xFFD8E3F2), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+    }
+}
+
+
 @Composable
 private fun DownloadsScreen(
     downloadManager: DownloadManager,
