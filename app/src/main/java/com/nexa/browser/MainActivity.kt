@@ -262,6 +262,7 @@ private fun NexaApp(
     var screen by remember { mutableStateOf(if (initialUrl.isNullOrBlank()) AppScreen.HOME else AppScreen.BROWSER) }
     var address by remember { mutableStateOf(initialUrl.orEmpty()) }
     var homeQuery by remember { mutableStateOf("") }
+    var searchBarQuery by remember { mutableStateOf("") }
     var searchInitialQuery by remember { mutableStateOf("") }
     var searchReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var animeInitialQuery by remember { mutableStateOf("") }
@@ -281,6 +282,10 @@ private fun NexaApp(
     var dataSaver by remember { mutableStateOf(browserPrefs.getBoolean("data_saver", false)) }
     val settingsPrefs = remember { context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(settingsPrefs.getString("language", "es") ?: "es") }
+
+    LaunchedEffect(screen, searchInitialQuery) {
+        if (screen == AppScreen.SEARCH) searchBarQuery = searchInitialQuery
+    }
 
     fun showDownloadFeedback(message: String) {
         downloadMessage = message
@@ -528,11 +533,11 @@ private fun NexaApp(
                     })
                 } else if (screen == AppScreen.SEARCH) {
                     NexaSeekeeBrowserBar(
-                        query = searchInitialQuery,
+                        query = searchBarQuery,
                         tabCount = browserTabs.size,
-                        onQueryChange = { searchInitialQuery = it },
+                        onQueryChange = { searchBarQuery = it },
                         onSubmit = {
-                            val typed = searchInitialQuery.trim()
+                            val typed = searchBarQuery.trim()
                             if (typed.isNotEmpty()) {
                                 if (looksLikeUrl(typed)) {
                                     address = normalizeUrl(typed)
