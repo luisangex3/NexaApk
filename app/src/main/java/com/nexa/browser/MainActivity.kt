@@ -997,7 +997,7 @@ private fun SavedLinksScreen(
 }
 
 @Composable
-private fun NexaBottomBar(screen: AppScreen, onNavigate: (AppScreen) -> Unit) {
+private fun NexaBottomBar(screen: AppScreen, language: String, onNavigate: (AppScreen) -> Unit) {
     val selected = when (screen) {
         AppScreen.SEARCH -> AppScreen.SEARCH
         AppScreen.ANIME -> AppScreen.ANIME
@@ -1018,11 +1018,11 @@ private fun NexaBottomBar(screen: AppScreen, onNavigate: (AppScreen) -> Unit) {
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomItem(Icons.Default.Home, "Inicio", selected == AppScreen.HOME) { onNavigate(AppScreen.HOME) }
-            BottomItem(Icons.Default.Search, "Buscar", selected == AppScreen.SEARCH) { onNavigate(AppScreen.SEARCH) }
-            BottomItem(Icons.Default.Movie, "Anime", selected == AppScreen.ANIME) { onNavigate(AppScreen.ANIME) }
-            BottomItem(Icons.Default.Download, "Descargas", selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
-            BottomItem(Icons.Default.AutoAwesome, "IA", selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
+            BottomItem(Icons.Default.Home, localizedNexaText(language, "home"), selected == AppScreen.HOME) { onNavigate(AppScreen.HOME) }
+            BottomItem(Icons.Default.Search, localizedNexaText(language, "search"), selected == AppScreen.SEARCH) { onNavigate(AppScreen.SEARCH) }
+            BottomItem(Icons.Default.Movie, localizedNexaText(language, "anime"), selected == AppScreen.ANIME) { onNavigate(AppScreen.ANIME) }
+            BottomItem(Icons.Default.Download, localizedNexaText(language, "downloads"), selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
+            BottomItem(Icons.Default.AutoAwesome, localizedNexaText(language, "ai"), selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
         }
     }
 }
@@ -1093,6 +1093,7 @@ private fun HomeActionCard(
 
 @Composable
 private fun HomeScreen(
+    language: String,
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
@@ -1118,7 +1119,7 @@ private fun HomeScreen(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("NEXA", color = White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                Text("Tu espacio digital", color = Color(0xFF929EAF), fontSize = 10.sp)
+                Text(localizedNexaText(language, "digital_space"), color = Color(0xFF929EAF), fontSize = 10.sp)
             }
             IconButton(onClick = onOpenProfile) {
                 Icon(Icons.Default.Person, contentDescription = "Perfil y ajustes", tint = Color(0xFFB9C9E2), modifier = Modifier.size(23.dp))
@@ -1135,8 +1136,8 @@ private fun HomeScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
-                        Text("¿Qué vamos a encontrar hoy?", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 31.sp)
-                        Text("Busca anime, descubre contenido y gestiona tus archivos desde un solo lugar.", color = Color(0xFF9AA6B8), fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(localizedNexaText(language, "search_title"), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 31.sp)
+                        Text(localizedNexaText(language, "search_description"), color = Color(0xFF9AA6B8), fontSize = 12.sp, lineHeight = 18.sp)
                     }
 
                     Surface(
@@ -1148,7 +1149,7 @@ private fun HomeScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF91B9FF), modifier = Modifier.size(16.dp))
-                                Text("BÚSQUEDA INTELIGENTE", color = Color(0xFF9FC3FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                                Text(localizedNexaText(language, "smart_search").uppercase(), color = Color(0xFF9FC3FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             }
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF090F19)).padding(start = 11.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
@@ -1157,7 +1158,7 @@ private fun HomeScreen(
                                 OutlinedTextField(
                                     value = query,
                                     onValueChange = onQueryChange,
-                                    placeholder = { Text("Ej. Naruto capítulo 1", color = Color(0xFF738198), fontSize = 12.sp) },
+                                    placeholder = { Text(localizedNexaText(language, "search_placeholder"), color = Color(0xFF738198), fontSize = 12.sp) },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -1182,43 +1183,43 @@ private fun HomeScreen(
                                     }
                                 }
                             }
-                            Text("Prueba una búsqueda por episodio, por ejemplo: Naruto capítulo 1.", color = Color(0xFF8998AE), fontSize = 10.sp, lineHeight = 14.sp)
+                            Text(localizedNexaText(language, "search_tip"), color = Color(0xFF8998AE), fontSize = 10.sp, lineHeight = 14.sp)
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Accesos principales", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(localizedNexaText(language, "main_access"), color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Text("Todo más ordenado", color = Color(0xFF8492A7), fontSize = 9.sp)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             HomeActionCard(
-                                Icons.Default.Movie, "Anime", "Catálogo, temporadas y episodios",
+                                Icons.Default.Movie, localizedNexaText(language, "anime"), localizedNexaText(language, "anime_description"),
                                 Color(0xFF84B2FF), Modifier.weight(1f), onOpenAnime
                             )
                             HomeActionCard(
-                                Icons.Default.Download, "Descargas", "Cola y archivos guardados",
+                                Icons.Default.Download, localizedNexaText(language, "downloads"), localizedNexaText(language, "downloads_description"),
                                 Color(0xFF78D8B1), Modifier.weight(1f), onOpenDownloads
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             HomeActionCard(
-                                Icons.Default.AutoAwesome, "Chat con IA", "Asistente y modelos",
+                                Icons.Default.AutoAwesome, localizedNexaText(language, "ai"), localizedNexaText(language, "ai_description_short"),
                                 Color(0xFFC1A4FF), Modifier.weight(1f), onOpenAI
                             )
                             HomeActionCard(
-                                Icons.Default.Language, "Navegador", "Explora páginas con Nexa",
+                                Icons.Default.Language, localizedNexaText(language, "browser"), localizedNexaText(language, "browser_description"),
                                 Color(0xFFFFC77F), Modifier.weight(1f), onOpenBrowser
                             )
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Otras búsquedas", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedNexaText(language, "other_searches"), color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = false, onClick = { onSearchCategory("series") }, label = { Text("Series") })
-                            FilterChip(selected = false, onClick = { onSearchCategory("películas") }, label = { Text("Películas") })
-                            FilterChip(selected = false, onClick = onOpenBrowser, label = { Text("Web") })
+                            FilterChip(selected = false, onClick = { onSearchCategory("series") }, label = { Text(localizedNexaText(language, "series")) })
+                            FilterChip(selected = false, onClick = { onSearchCategory("películas") }, label = { Text(localizedNexaText(language, "movies")) })
+                            FilterChip(selected = false, onClick = onOpenBrowser, label = { Text(localizedNexaText(language, "web")) })
                         }
                     }
                 }
