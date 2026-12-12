@@ -619,15 +619,17 @@ private fun NexaApp(
                             }
                         }
                     )
-                    AppScreen.SEARCH -> DramasFreeSearchScreen(
+                    AppScreen.SEARCH -> NexaSearchScreen(
                         initialQuery = searchInitialQuery,
-                        onOpenEpisode = { target ->
+                        onBack = { screen = searchReturnScreen },
+                        onOpenWeb = { target ->
                             navigateInActiveTab(target)
                             screen = AppScreen.BROWSER
                         },
-                        onOpenSource = { target ->
-                            navigateInActiveTab(target)
-                            screen = AppScreen.BROWSER
+                        onOpenAnime = { query ->
+                            animeInitialQuery = query
+                            animeReturnScreen = AppScreen.SEARCH
+                            screen = AppScreen.ANIME
                         }
                     )
                     AppScreen.SOURCES -> AnimeSourceDirectoryScreen(
@@ -1877,7 +1879,7 @@ private fun DownloadsScreen(
                 )
                 IconButton(onClick = { showSearch = false; searchQuery = "" }) { Icon(Icons.Default.Close, contentDescription = "Cerrar búsqueda", tint = White) }
             } else {
-                Text("Transferencias", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Descargar", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { showSearch = true }) { Icon(Icons.Default.Search, contentDescription = "Buscar archivos", tint = White, modifier = Modifier.size(26.dp)) }
                 IconButton(onClick = { showDirectDialog = true }) { Icon(Icons.Default.Download, contentDescription = "Descargar enlace", tint = White) }
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = White) }
