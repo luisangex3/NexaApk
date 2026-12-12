@@ -81,6 +81,10 @@ internal fun NexaSearchScreen(
     var activeTab by remember { mutableStateOf("Todo") }
     var anime by remember { mutableStateOf(emptyList<AnimeEntry>()) }
     var web by remember { mutableStateOf(emptyList<NexaSearchResult>()) }
+    var youtube by remember { mutableStateOf(emptyList<NexaSearchResult>()) }
+    var facebook by remember { mutableStateOf(emptyList<NexaSearchResult>()) }
+    var youtubeLoadedQuery by remember { mutableStateOf("") }
+    var facebookLoadedQuery by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -101,6 +105,10 @@ internal fun NexaSearchScreen(
                 }
                 anime = pair.first.getOrDefault(emptyList())
                 web = pair.second.getOrDefault(emptyList())
+                youtube = emptyList()
+                facebook = emptyList()
+                youtubeLoadedQuery = ""
+                facebookLoadedQuery = ""
                 if (anime.isEmpty() && web.isEmpty()) {
                     error = pair.first.exceptionOrNull()?.localizedMessage
                         ?: pair.second.exceptionOrNull()?.localizedMessage
@@ -112,12 +120,55 @@ internal fun NexaSearchScreen(
         }
     }
 
+    fun selectTab(tab: String) {
+        activeTab = tab
+        val term = submitted
+        if (term.length < 2 || loading) return
+        when (tab) {
+            "YouTube" -> if (youtubeLoadedQuery != term) {
+                scope.launch {
+                    loading = true
+                    error = ""
+                    try {
+                        youtube = NexaPlatformSearch.search(NexaPlatform.YOUTUBE, term)
+                        youtubeLoadedQuery = term
+                        if (youtube.isEmpty()) error = "No encontramos vídeos públicos para esta búsqueda."
+                    } catch (e: Exception) {
+                        error = e.localizedMessage ?: "No se pudo buscar en YouTube."
+                    } finally {
+                        loading = false
+                    }
+                }
+            }
+            "Facebook" -> if (facebookLoadedQuery != term) {
+                scope.launch {
+                    loading = true
+                    error = ""
+                    try {
+                        facebook = NexaPlatformSearch.search(NexaPlatform.FACEBOOK, term)
+                        facebookLoadedQuery = term
+                        if (facebook.isEmpty()) error = "No encontramos resultados públicos de Facebook."
+                    } catch (e: Exception) {
+                        error = e.localizedMessage ?: "No se pudo buscar en Facebook."
+                    } finally {
+                        loading = false
+                    }
+                }
+            }
+        }
+    }
+
     LaunchedEffect(initialQuery) {
         if (initialQuery.length >= 2) runSearch(initialQuery)
     }
 
     val visibleAnime = activeTab == "Todo" || activeTab == "Anime"
     val visibleWeb = activeTab == "Todo" || activeTab == "Web"
+    val activePlatformResults = when (activeTab) {
+        "YouTube" -> youtube
+        "Facebook" -> facebook
+        else -> emptyList()
+    }
 
     Column(Modifier.fillMaxSize().background(SearchBackground)) {
         Row(
@@ -169,11 +220,11 @@ internal fun NexaSearchScreen(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Todo", "Anime", "Web").forEach { tab ->
+            listOf("Todo", "Anime", "Web", "YouTube", "Facebook").forEach { tab ->
                 FilterChip(
                     selected = activeTab == tab,
-                    onClick = { activeTab = tab },
-                    label = { Text(tab, fontSize = 12.sp) }
+                    onClick = { selectTab(tab) },
+                    label = { Text(tab, fontSize = 11.sp) }
                 )
             }
         }
@@ -230,7 +281,32 @@ internal fun NexaSearchScreen(
                         SectionHeading("Páginas relacionadas", "Abre una página; Nexa detectará los archivos directos disponibles")
                     }
                     items(web, key = { "web-${it.url}" }) { item ->
-                        WebSearchResultCard(item = item, onOpen = { onOpenWeb(item.url) })
+                        WebSearchResultCard(item = item, label = "Página web", onOpen = { onOpenWeb(item.url) })
+                    }
+                }
+
+                if (activeTab == "YouTube" && activePlatformResults.isNotEmpty()) {
+                    item { SectionHeading("Vídeos de YouTube", "Resultados públicos · abre el vídeo en el navegador") }
+                    items(activePlatformResults, key = { "youtube-${it.url}" }) { item ->
+                        WebSearchResultCard(item = item, label = "YouTube", onOpen = { onOpenWeb(item.url) })
+                    }
+                }
+
+                if (activeTab == "Facebook" && activePlatformResults.isNotEmpty()) {
+                    item { SectionHeading("Resultados públicos de Facebook", "Páginas y publicaciones visibles en la búsqueda web") }
+                    items(activePlatformResults, key = { "facebook-${it.url}" }) { item ->
+                        WebSearchResultCard(item = item, label = "Facebook", onOpen = { onOpenWeb(item.url) })
+                    }
+                }
+
+                if (activeTab in setOf("YouTube", "Facebook") && !loading && activePlatformResults.isEmpty() && error.isNotBlank()) {
+                    item {
+                        Surface(color = SearchSurface, shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(error, color = SearchText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Puedes abrir el sitio dentro de Nexa y navegar normalmente.", color = SearchMuted, fontSize = 11.sp)
+                            }
+                        }
                     }
                 }
 
@@ -307,14 +383,14 @@ private fun AnimeSearchResultCard(item: AnimeEntry, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun WebSearchResultCard(item: NexaSearchResult, onOpen: () -> Unit) {
+private fun WebSearchResultCard(item: NexaSearchResult, label: String = "Página web", onOpen: () -> Unit) {
     Surface(color = SearchSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(24.dp).clip(CircleShape).background(SearchSurfaceAlt), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Language, contentDescription = null, tint = SearchAccent, modifier = Modifier.size(14.dp))
                 }
-                Text("Página web", color = SearchMuted, fontSize = 10.sp)
+                Text(label, color = SearchMuted, fontSize = 10.sp)
                 Spacer(Modifier.weight(1f))
                 Icon(Icons.Default.ArrowForward, contentDescription = null, tint = SearchMuted, modifier = Modifier.size(15.dp))
             }
