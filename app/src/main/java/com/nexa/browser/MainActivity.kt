@@ -268,6 +268,7 @@ private fun NexaApp(
     var animeInitialQuery by remember { mutableStateOf("") }
     var animeReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var tabsReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
+    var libraryReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var aiPrompt by remember { mutableStateOf("") }
     var downloadMessage by remember { mutableStateOf("") }
     var showMessage by remember { mutableStateOf(false) }
@@ -612,8 +613,8 @@ private fun NexaApp(
                                     screen = AppScreen.ANIME
                                 }
                                 "sources" -> screen = AppScreen.SOURCES
-                                "history" -> screen = AppScreen.WINDOWS
-                                "bookmarks" -> screen = AppScreen.BOOKMARKS
+                                "history" -> { libraryReturnScreen = AppScreen.HOME; screen = AppScreen.WINDOWS }
+                                "bookmarks" -> { libraryReturnScreen = AppScreen.HOME; screen = AppScreen.BOOKMARKS }
                                 "tabs" -> {
                                     tabsReturnScreen = AppScreen.HOME
                                     screen = AppScreen.TABS
@@ -690,8 +691,8 @@ private fun NexaApp(
                         onOpenTabs = { tabsReturnScreen = AppScreen.BROWSER; screen = AppScreen.TABS },
                         onNewTab = { createBrowserTab(activeTab.isIncognito); screen = AppScreen.BROWSER },
                         onNewIncognitoTab = { createBrowserTab(true); screen = AppScreen.BROWSER },
-                        onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
-                        onOpenHistory = { screen = AppScreen.WINDOWS },
+                        onOpenBookmarks = { libraryReturnScreen = AppScreen.BROWSER; screen = AppScreen.BOOKMARKS },
+                        onOpenHistory = { libraryReturnScreen = AppScreen.BROWSER; screen = AppScreen.WINDOWS },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onAddressChange = { address = it },
                         onLoad = { entered ->
@@ -834,10 +835,10 @@ private fun NexaApp(
                         onRepeatSearch = { term ->
                             searchInitialQuery = term
                             SearchHistoryStore.record(context, term)
-                            searchReturnScreen = AppScreen.HOME
+                            searchReturnScreen = libraryReturnScreen
                             screen = AppScreen.SEARCH
                         },
-                        onBack = { screen = AppScreen.HOME }
+                        onBack = { screen = libraryReturnScreen }
                     )
                     AppScreen.PROFILE -> NexaProfileDashboard(
                         history = BrowserLinkStore.history(context),
@@ -845,8 +846,8 @@ private fun NexaApp(
                         downloadCount = ResumableDownloadEngine.list(context).size + queryDownloads(downloadManager).size,
                         tabCount = browserTabs.size,
                         onBack = { screen = AppScreen.HOME },
-                        onOpenHistory = { screen = AppScreen.WINDOWS },
-                        onOpenBookmarks = { screen = AppScreen.BOOKMARKS },
+                        onOpenHistory = { libraryReturnScreen = AppScreen.PROFILE; screen = AppScreen.WINDOWS },
+                        onOpenBookmarks = { libraryReturnScreen = AppScreen.PROFILE; screen = AppScreen.BOOKMARKS },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenRecent = { url -> navigateInActiveTab(url) },
                         onOpenSettings = { screen = AppScreen.SETTINGS },
@@ -873,10 +874,10 @@ private fun NexaApp(
                         onRepeatSearch = { term ->
                             searchInitialQuery = term
                             SearchHistoryStore.record(context, term)
-                            searchReturnScreen = AppScreen.WINDOWS
+                            searchReturnScreen = libraryReturnScreen
                             screen = AppScreen.SEARCH
                         },
-                        onBack = { screen = AppScreen.HOME }
+                        onBack = { screen = libraryReturnScreen }
                     )
                     }
                 }
