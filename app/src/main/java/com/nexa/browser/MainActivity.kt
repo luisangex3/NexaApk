@@ -428,6 +428,12 @@ private fun NexaApp(
                                 }
                             }
                         },
+                        onSearchCategory = { term ->
+                            homeQuery = term
+                            searchReturnScreen = AppScreen.HOME
+                            searchInitialQuery = term
+                            screen = AppScreen.SEARCH
+                        },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenAI = { screen = AppScreen.AI },
                         onOpenAnime = { screen = AppScreen.ANIME },
@@ -783,6 +789,7 @@ private fun HomeScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onSearchCategory: (String) -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenAI: () -> Unit,
     onOpenAnime: () -> Unit,
@@ -866,7 +873,12 @@ private fun HomeScreen(
                         color = Color(0xFF171D28),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).clickable {
-                            if (label == "Anime") onOpenAnime() else onOpenBrowser()
+                            when (label) {
+                                "Anime" -> onOpenAnime()
+                                "Series" -> onSearchCategory("series episodios")
+                                "Vídeos" -> onSearchCategory("vídeos descargables")
+                                else -> onOpenBrowser()
+                            }
                         }
                     ) {
                         Column(Modifier.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
