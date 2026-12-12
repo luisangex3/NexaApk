@@ -51,6 +51,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Movie
@@ -1101,6 +1103,10 @@ private fun SearchBar(
 private fun BrowserScreen(
     webView: WebView,
     address: String,
+    tabCount: Int,
+    incognito: Boolean,
+    onOpenTabs: () -> Unit,
+    onNewTab: () -> Unit,
     onAddressChange: (String) -> Unit,
     onLoad: (String) -> Unit,
     onHome: () -> Unit,
@@ -1189,6 +1195,24 @@ private fun BrowserScreen(
             }) {
                 Icon(Icons.Default.BookmarkBorder, contentDescription = "Guardar marcador", tint = White)
             }
+            IconButton(onClick = onNewTab) {
+                Icon(Icons.Default.Add, contentDescription = "Nueva pestaña", tint = White)
+            }
+            Surface(
+                color = if (incognito) Color(0xFF2A223D) else Color(0xFF202B3D),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.height(38.dp).clickable(onClick = onOpenTabs)
+            ) {
+                Row(Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(
+                        if (incognito) Icons.Default.Shield else Icons.Default.Apps,
+                        contentDescription = "Pestañas",
+                        tint = if (incognito) Color(0xFFC1AEFF) else Color(0xFF9CC2FF),
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(tabCount.toString(), color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
         if (pageProgress in 1..99) {
             androidx.compose.material3.LinearProgressIndicator(
@@ -1270,14 +1294,19 @@ private fun BrowserScreen(
             ) {
                 Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF7184A3), modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(7.dp))
-                Text(
-                    currentHost.ifBlank { "Navegador Nexa" },
-                    color = Muted,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        currentHost.ifBlank { "Navegador Nexa" },
+                        color = Muted,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(if (incognito) "Modo incógnito" else "Navegación normal", color = if (incognito) Color(0xFFBDAAFF) else Color(0xFF7EAFFF), fontSize = 8.sp)
+                }
+                IconButton(onClick = onOpenTabs, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Apps, contentDescription = "Pestañas", tint = White, modifier = Modifier.size(17.dp))
+                }
                 IconButton(onClick = { if (canGoBack) webView.goBack() }, enabled = canGoBack, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Atrás", tint = if (canGoBack) White else Color(0xFF5D626D), modifier = Modifier.size(17.dp))
                 }
