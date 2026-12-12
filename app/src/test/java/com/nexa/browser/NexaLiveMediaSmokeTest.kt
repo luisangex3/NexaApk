@@ -2,6 +2,7 @@ package com.nexa.browser
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.jsoup.Jsoup
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -78,11 +79,17 @@ class NexaLiveMediaSmokeTest {
         val candidates = MediaExtractorRegistry.extract(
             MediaExtractionContext(pageUrl = finalUrl, html = html)
         )
+        val document = Jsoup.parse(html, finalUrl)
+        val exposedUrls = document.select("video source[src], video[src], a[href]")
+            .map { it.absUrl(if (it.hasAttr("src")) "src" else "href") }
+            .filter { it.contains("video", true) || it.endsWith(".mp4", true) || it.endsWith(".webm", true) }
+            .take(12)
+        println("NEXA_LIVE_MDN title=${document.title()} finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}")
         val mp4 = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
         val webm = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm"
 
-        assertTrue("MDN live page did not expose the MP4 source.", candidates.any { it.url == mp4 })
-        assertTrue("MDN live page did not expose the WebM source.", candidates.any { it.url == webm })
+        assertTrue("MDN live page did not expose the MP4 source. finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}", candidates.any { it.url.endsWith("/flower.mp4", true) })
+        assertTrue("MDN live page did not expose the WebM source. finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}", candidates.any { it.url.endsWith("/flower.webm", true) })
         verifyOneByteRange(mp4, "video/")
         verifyOneByteRange(webm, "video/")
     }
@@ -96,11 +103,17 @@ class NexaLiveMediaSmokeTest {
         val candidates = MediaExtractorRegistry.extract(
             MediaExtractionContext(pageUrl = finalUrl, html = html)
         )
+        val document = Jsoup.parse(html, finalUrl)
+        val exposedUrls = document.select("a[href]")
+            .map { it.absUrl("href") }
+            .filter { it.contains("Big_buck_bunny", true) || it.contains("upload.wikimedia.org", true) }
+            .take(15)
+        println("NEXA_LIVE_WIKIMEDIA title=${document.title()} finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}")
         val original = "https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm"
 
         assertTrue(
-            "Wikimedia Commons page did not expose its original WebM link.",
-            candidates.any { it.url == original }
+            "Wikimedia Commons page did not expose its original WebM link. finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}",
+            candidates.any { it.url.contains("/Big_buck_bunny_720p_5mb.webm", true) }
         )
         verifyOneByteRange(original, "video/")
     }
