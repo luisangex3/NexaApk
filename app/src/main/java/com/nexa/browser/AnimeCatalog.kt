@@ -612,7 +612,7 @@ internal object OpenLicenseAnimeSource : AnimeMediaSource {
 
     internal fun parseEpisodeNumber(fileName: String): Int? {
         val explicitPatterns = listOf(
-            Regex("(?i)(?:s\\d{1,2}e|episode|episodio|ep|capitulo|cap)[ ._-]*0?(\\d{1,3})(?!\\d)"),
+            Regex("(?i)(?:s\\d{1,2}e|episode|episodio|ep|cap[ií]tulo|cap)[ ._-]*0?(\\d{1,3})(?!\\d)"),
             Regex("(?i)(?:^|[ ._-])0?(\\d{1,3})[ ._-]*(?:episode|episodio|ep)(?:[ ._-]|$)")
         )
         val explicit = explicitPatterns.firstNotNullOfOrNull { regex ->
