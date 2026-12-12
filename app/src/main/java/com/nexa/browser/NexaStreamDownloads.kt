@@ -81,7 +81,7 @@ internal object StreamManifestDetector {
         val result = LinkedHashMap<String, StreamCandidate>()
 
         val scriptManifestPattern = Regex(
-            """(?:(?:https?:)?//|/)?[A-Za-z0-9._~:/?&=%+-]+?\\.(?:m3u8|mpd)(?:\\?[A-Za-z0-9._~:/?&=%+-]*)?""",
+            """(?:(?:https?:)?//|/)?[A-Za-z0-9._~:/?&=%+-]+?[.](?:m3u8|mpd)(?:[?][A-Za-z0-9._~:/?&=%+-]*)?""",
             RegexOption.IGNORE_CASE
         )
         document.select("script").forEach { script ->
