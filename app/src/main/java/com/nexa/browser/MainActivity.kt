@@ -2356,7 +2356,6 @@ private fun DownloadRow(item: DownloadItem, onOpen: () -> Unit, onDelete: () -> 
     }
 }
 
-@Composable
 private data class AiChatMessage(val fromUser: Boolean, val text: String)
 
 @Composable
