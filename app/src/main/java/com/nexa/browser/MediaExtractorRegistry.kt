@@ -169,7 +169,8 @@ internal class Html5MediaExtractor : MediaExtractor {
         val document = Jsoup.parse(context.html, context.pageUrl)
         val title = document.selectFirst("meta[property='og:title']")?.attr("content")
             ?.takeIf { it.isNotBlank() } ?: document.title().ifBlank { "Vídeo detectado" }
-        val poster = document.selectFirst("meta[property='og:image'], meta[name='twitter:image']")?.attr("content").orEmpty()
+        val poster = document.selectFirst("meta[property='og:image'], meta[name='twitter:image']")
+            ?.absUrl("content").orEmpty()
         val output = LinkedHashMap<String, ExtractedMediaResource>()
 
         fun add(raw: String?, mime: String, quality: String, label: String, name: String = title, thumbnail: String = poster) {
@@ -187,7 +188,7 @@ internal class Html5MediaExtractor : MediaExtractor {
 
         document.select("video, audio").forEach { media ->
             val mediaLabel = media.attr("aria-label").ifBlank { media.attr("title") }.ifBlank { title }
-            val mediaPoster = media.attr("poster").ifBlank { poster }
+            val mediaPoster = media.absUrl("poster").ifBlank { poster }
             listOf("src", "data-src", "data-video", "data-file", "data-video-url").forEach { attr ->
                 add(
                     media.attr(attr),
