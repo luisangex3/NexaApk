@@ -2268,8 +2268,8 @@ private fun AiScreen(initialPrompt: String, onOpenWebSearch: (String) -> Unit, o
     Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Búsqueda con IA", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Pregunta, explora y encuentra respuestas", color = Muted, fontSize = 12.sp)
+                Text("Chat con IA", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Tu asistente conversacional", color = Muted, fontSize = 12.sp)
             }
             IconButton(onClick = onOpenProfile) { Icon(Icons.Default.Settings, contentDescription = "Configurar IA", tint = Muted) }
         }
@@ -2327,9 +2327,9 @@ private fun AiScreen(initialPrompt: String, onOpenWebSearch: (String) -> Unit, o
                                 scope.launch {
                                     val result = withContext(Dispatchers.IO) {
                                         callAiEndpoint(
-                                            prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "",
-                                            prefs.getString("model", "") ?: "",
-                                            prefs.getString("api_key", "") ?: "",
+                                            prefs.getString("endpoint", "https://openrouter.ai/api/v1/chat/completions") ?: "",
+                                            prefs.getString("model", "openrouter/free")?.ifBlank { "openrouter/free" } ?: "openrouter/free",
+                                            ApiKeyVault.read(context),
                                             q
                                         )
                                     }
