@@ -193,7 +193,7 @@ internal fun DramasFreeSearchScreen(
                 Text("Fuente: www3.dramasfree.com", color = SeekeeMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Surface(color = Color(0xFF1B2E47), shape = CircleShape) {
-                Text("\${results.size}", color = Color(0xFF9FC3FF), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                Text("${results.size}", color = Color(0xFF9FC3FF), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
             }
         }
 
@@ -255,8 +255,8 @@ private fun DramasFreeResultCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AsyncImage(
-                    model = "https://\${result.sourceHost}/favicon.ico",
-                    contentDescription = "Icono de \${result.sourceHost}",
+                    model = "https://${result.sourceHost}/favicon.ico",
+                    contentDescription = "Icono de ${result.sourceHost}",
                     modifier = Modifier.size(19.dp).clip(CircleShape),
                     contentScale = ContentScale.Fit
                 )
@@ -296,7 +296,7 @@ private fun DramasFreeResultCard(
                     if (result.posterUrl.isNotBlank()) {
                         AsyncImage(
                             model = result.posterUrl,
-                            contentDescription = "Portada de \${result.title}",
+                            contentDescription = "Portada de ${result.title}",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(width = 102.dp, height = 132.dp).clip(RoundedCornerShape(9.dp))
                         )
@@ -357,7 +357,7 @@ private fun DramasFreeResultCard(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
                     Text(
-                        if (chosenNumber != null) "Reproducir episodio \${chosenNumber}" else "Abrir página original",
+                        if (chosenNumber != null) "Reproducir episodio ${chosenNumber}" else "Abrir página original",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
