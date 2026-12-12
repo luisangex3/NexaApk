@@ -512,20 +512,38 @@ private fun NexaApp(
         Scaffold(
             containerColor = Black,
             bottomBar = {
-                if (screen in setOf(
-                        AppScreen.HOME,
-                        AppScreen.SEARCH,
-                        AppScreen.ANIME,
-                        AppScreen.DOWNLOADS,
-                        AppScreen.AI
+                if (screen == AppScreen.HOME || screen == AppScreen.SEARCH) {
+                    NexaSeekeeBrowserBar(
+                        query = if (screen == AppScreen.HOME) homeQuery else searchInitialQuery,
+                        tabCount = browserTabs.size,
+                        onQueryChange = { value ->
+                            if (screen == AppScreen.HOME) homeQuery = value else searchInitialQuery = value
+                        },
+                        onSubmit = {
+                            val typed = if (screen == AppScreen.HOME) homeQuery.trim() else searchInitialQuery.trim()
+                            if (typed.isNotEmpty()) {
+                                if (looksLikeUrl(typed)) {
+                                    address = normalizeUrl(typed)
+                                    navigateInActiveTab(address)
+                                    screen = AppScreen.BROWSER
+                                } else {
+                                    SearchHistoryStore.record(context, typed)
+                                    searchInitialQuery = typed
+                                    searchReturnScreen = AppScreen.HOME
+                                    screen = AppScreen.SEARCH
+                                }
+                            }
+                        },
+                        onBack = { if (screen == AppScreen.SEARCH) screen = searchReturnScreen else screen = AppScreen.HOME },
+                        onHome = { screen = AppScreen.HOME },
+                        onOpenTabs = { screen = AppScreen.TABS },
+                        onOpenHistory = { screen = AppScreen.WINDOWS },
+                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
+                        onOpenSettings = { screen = AppScreen.SETTINGS }
                     )
-                ) {
+                } else if (screen in setOf(AppScreen.ANIME, AppScreen.DOWNLOADS, AppScreen.AI)) {
                     NexaBottomBar(screen = screen, language = appLanguage, onNavigate = { destination ->
                         when (destination) {
-                            AppScreen.SEARCH -> {
-                                searchInitialQuery = ""
-                                searchReturnScreen = AppScreen.HOME
-                            }
                             AppScreen.ANIME -> {
                                 animeInitialQuery = ""
                                 animeReturnScreen = AppScreen.HOME
@@ -561,53 +579,25 @@ private fun NexaApp(
                     label = "Nexa screen transition"
                 ) { targetScreen ->
                     when (targetScreen) {
-                    AppScreen.HOME -> HomeScreen(
-                        language = appLanguage,
-                        query = homeQuery,
-                        onQueryChange = { homeQuery = it },
-                        onSearch = {
-                            val typed = homeQuery.trim()
-                            if (typed.isNotEmpty()) {
-                                if (looksLikeUrl(typed)) {
-                                    address = normalizeUrl(typed)
-                                    navigateInActiveTab(address)
-                                } else if (AnimeSearchIntentParser.parse(typed)?.episodeNumber != null) {
-                                    animeInitialQuery = typed
-                                    animeReturnScreen = AppScreen.HOME
-                                    screen = AppScreen.ANIME
-                                } else {
-                                    searchReturnScreen = AppScreen.HOME
-                                    searchInitialQuery = typed
-                                    screen = AppScreen.SEARCH
-                                }
-                            }
-                        },
-                        onSearchCategory = { term ->
+                    AppScreen.HOME -> NexaSeekeeHomeScreen(
+                        recentSearches = SearchHistoryStore.history(context).take(5),
+                        onSearch = { term ->
                             homeQuery = term
-                            searchReturnScreen = AppScreen.HOME
                             searchInitialQuery = term
+                            SearchHistoryStore.record(context, term)
+                            searchReturnScreen = AppScreen.HOME
                             screen = AppScreen.SEARCH
-                        },
-                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
-                        onOpenAI = { screen = AppScreen.AI },
-                        onOpenAnime = {
-                            animeInitialQuery = ""
-                            animeReturnScreen = AppScreen.HOME
-                            screen = AppScreen.ANIME
-                        },
-                        onOpenProfile = { screen = AppScreen.PROFILE },
-                        onOpenBrowser = { screen = AppScreen.BROWSER }
+                        }
                     )
-                    AppScreen.SEARCH -> NexaSearchScreen(
+                    AppScreen.SEARCH -> DramasFreeSearchScreen(
                         initialQuery = searchInitialQuery,
-                        onBack = { screen = searchReturnScreen },
-                        onOpenWeb = { target ->
+                        onOpenEpisode = { target ->
                             navigateInActiveTab(target)
+                            screen = AppScreen.BROWSER
                         },
-                        onOpenAnime = { title ->
-                            animeInitialQuery = title
-                            animeReturnScreen = AppScreen.SEARCH
-                            screen = AppScreen.ANIME
+                        onOpenSource = { target ->
+                            navigateInActiveTab(target)
+                            screen = AppScreen.BROWSER
                         }
                     )
                     AppScreen.TABS -> BrowserTabsScreen(
