@@ -123,7 +123,7 @@ class PeerTubeAnimeSourceTest {
                   "name": "Unknown License",
                   "downloadEnabled": true,
                   "description": "Freely shared, no canonical license URL",
-                  "licence": { "id": 1, "label": "Unknown" },
+                  "licence": { "id": 9, "label": "All Rights Reserved" },
                   "files": [
                     { "fileDownloadUrl": "https://cdn.example/unknown.mp4", "size": 100 }
                   ]
