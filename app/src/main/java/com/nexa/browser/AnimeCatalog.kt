@@ -2110,6 +2110,7 @@ private fun AnimeDownloadDetailScreen(
 }
 
 @Composable
+@Composable
 private fun AnimeSearchDetailScreen(
     anime: AnimeEntry,
     seasons: List<AnimeEntry>,
@@ -2125,89 +2126,94 @@ private fun AnimeSearchDetailScreen(
     onOpenDownloads: () -> Unit,
     onOpenEpisodeDownloads: (Int) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(AnimeBackground)) {
+    val registeredEpisodes = (anime.episodes ?: 0).coerceAtMost(2000)
+    val episodePreview = (1..registeredEpisodes.coerceAtMost(20)).toList()
+    val safeRecommendations = recommendations
+        .filter { it.isGeneralAudience() && it.id != anime.id }
+        .distinctBy { it.id }
+        .take(18)
+    val firstPage = pages.firstOrNull()
+    val fallbackCatalog = AnimeExternalSources.catalogs.firstOrNull()
+
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
             }
             Column(Modifier.weight(1f)) {
-                Text(anime.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Temporadas y episodios", color = AnimeMuted, fontSize = 11.sp)
+                Text(
+                    anime.title,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    listOfNotNull(anime.year?.toString(), anime.format.replace('_', ' ')).joinToString(" · "),
+                    color = AnimeMuted,
+                    fontSize = 10.sp
+                )
             }
-            IconButton(onClick = { onSearchEpisode("${anime.title} temporada episodios") }) {
-                Icon(Icons.Default.Search, contentDescription = "Buscar páginas", tint = AnimeBlue)
+            IconButton(onClick = { onSearchEpisode("${anime.title} anime episodios") }) {
+                Icon(Icons.Default.Search, contentDescription = "Buscar en fuentes", tint = AnimeBlue)
             }
         }
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(17.dp)
         ) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = AnimeCard), shape = RoundedCornerShape(20.dp)) {
-                    Row(Modifier.padding(13.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                        AsyncImage(
-                            model = anime.imageUrl,
-                            contentDescription = "Portada de ${anime.title}",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(13.dp))
+                Surface(
+                    color = Color(0xFF050505),
+                    shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252525)),
+                    modifier = Modifier.fillMaxWidth().height(184.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(15.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            "REPRODUCCIÓN",
+                            color = Color(0xFF8C8C8C),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.3.sp
                         )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(anime.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                listOfNotNull(anime.year?.toString(), anime.format.replace('_', ' '), anime.episodes?.let { "$it episodios" })
-                                    .joinToString(" · "),
-                                color = AnimeMuted,
-                                fontSize = 10.sp
-                            )
-                            if (anime.score != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFD278), modifier = Modifier.size(14.dp))
-                                Text(" ${anime.score / 10.0}", color = Color(0xFFFFD278), fontSize = 11.sp)
-                            }
-                            Text(
-                                anime.description.take(140).let { if (anime.description.length > 140) "$it…" else it },
-                                color = AnimeMuted,
-                                fontSize = 10.sp,
-                                lineHeight = 14.sp,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            TextButton(onClick = { onSearchEpisode("${anime.title} temporada episodios") }) {
-                                Text("Buscar páginas con episodios", color = AnimeBlue, fontSize = 11.sp)
-                            }
-                            TextButton(onClick = onOpenDownloads) {
-                                Text("Buscar archivos autorizados", color = AnimeGreen, fontSize = 11.sp)
-                            }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (firstPage != null) "Fuente encontrada" else "Abre una fuente para continuar",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Text(
+                            firstPage?.host ?: fallbackCatalog?.name ?: "Catálogo de anime",
+                            color = AnimeMuted,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 5.dp)
+                        )
+                        Spacer(Modifier.height(9.dp))
+                        Button(
+                            onClick = {
+                                when {
+                                    firstPage != null -> onOpenPage(firstPage.url)
+                                    fallbackCatalog != null -> onOpenPage(fallbackCatalog.url)
+                                    else -> onSearchEpisode("${anime.title} anime episodio")
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = AnimeBlue)
+                        ) {
+                            Text(if (firstPage != null) "Abrir fuente" else "Abrir catálogo")
                         }
-                    }
-                }
-            }
-
-            if (seasons.isNotEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Temporadas y partes relacionadas", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(seasons, key = { it.id }) { season ->
-                                FilterChip(
-                                    selected = season.id == anime.id,
-                                    onClick = { if (season.id != anime.id) onSelectSeason(season) },
-                                    label = {
-                                        Text(
-                                            season.title,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                        Text("Se muestran las partes que el catálogo relaciona; no se inventan temporadas cuando el catálogo no las identifica.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
                     }
                 }
             }
@@ -2215,44 +2221,63 @@ private fun AnimeSearchDetailScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Episodios", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Episodios", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            anime.episodes?.let { "$it episodios en el catálogo" } ?: "El catálogo no informa el número de episodios",
+                            if (registeredEpisodes > 0) "$registeredEpisodes episodios" else "Número de episodios no disponible",
                             color = AnimeMuted,
                             fontSize = 10.sp
                         )
                     }
-                    if ((anime.episodes ?: 0) > 0) {
-                        TextButton(onClick = { onSearchEpisode("${anime.title} temporada episodios completos") }) {
-                            Text("Buscar temporada", color = AnimeBlue, fontSize = 11.sp)
+                    if (registeredEpisodes > 20) {
+                        TextButton(onClick = { onSearchEpisode("${anime.title} lista completa de episodios") }) {
+                            Text("Ver todos", color = AnimeBlue, fontSize = 11.sp)
                         }
                     }
                 }
-            }
-
-            if ((anime.episodes ?: 0) > 0) {
-                items(count = (anime.episodes ?: 0).coerceAtMost(2000), key = { index -> "ep-${index + 1}" }) { index ->
-                    val episode = index + 1
-                    Surface(
-                        color = AnimeCard,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            onOpenEpisodeDownloads(episode)
-                        }
+                if (seasons.size > 1) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.padding(top = 9.dp)
                     ) {
-                        Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF273A5B)),
-                                contentAlignment = Alignment.Center
+                        items(seasons.filter { it.isGeneralAudience() }, key = { "season-${it.id}" }) { season ->
+                            FilterChip(
+                                selected = season.id == anime.id,
+                                onClick = { if (season.id != anime.id) onSelectSeason(season) },
+                                label = {
+                                    Text(season.title, maxLines = 1, fontSize = 10.sp, overflow = TextOverflow.Ellipsis)
+                                }
+                            )
+                        }
+                    }
+                }
+                if (episodePreview.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 10.dp)
+                    ) {
+                        items(episodePreview, key = { "episode-$it" }) { number ->
+                            Surface(
+                                color = if (number == 1) Color(0xFF595959) else Color(0xFF232323),
+                                shape = RoundedCornerShape(13.dp),
+                                modifier = Modifier.size(width = 76.dp, height = 76.dp)
+                                    .clickable {
+                                        onSearchEpisode("${anime.title} episodio $number")
+                                    }
                             ) {
-                                Text(episode.toString().padStart(2, '0'), color = Color(0xFF9CC2FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Column(
+                                    Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        number.toString(),
+                                        color = Color.White,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text("EPISODIO", color = Color(0xFFBDBDBD), fontSize = 8.sp)
+                                }
                             }
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Episodio ${episode.toString().padStart(2, '0')}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                Text("Ver fuentes permitidas y versión más ligera", color = AnimeMuted, fontSize = 10.sp)
-                            }
-                            Icon(Icons.Default.Download, contentDescription = "Buscar descarga autorizada", tint = AnimeBlue)
                         }
                     }
                 }
@@ -2261,55 +2286,142 @@ private fun AnimeSearchDetailScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Páginas relacionadas", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Resultados web encontrados para este anime", color = AnimeMuted, fontSize = 10.sp)
+                        Text("Fuentes disponibles", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Resultados de los catálogos configurados", color = AnimeMuted, fontSize = 10.sp)
                     }
-                    if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = AnimeBlue, strokeWidth = 2.dp)
+                    if (loading) CircularProgressIndicator(color = AnimeBlue, modifier = Modifier.size(19.dp), strokeWidth = 2.dp)
                 }
-            }
-            if (loading && pages.isEmpty()) item {
-                Text("Buscando páginas y episodios…", color = AnimeMuted, fontSize = 11.sp)
             }
             if (error.isNotBlank()) item {
-                Text(error, color = Color(0xFFFFB1B1), fontSize = 11.sp)
+                Text(error, color = Color(0xFFFFAAAA), fontSize = 11.sp)
             }
-            if (!loading && pages.isEmpty()) item {
-                Card(colors = CardDefaults.cardColors(containerColor = AnimeCard), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("No hay páginas disponibles en este momento.", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        Text("Puedes volver a buscar. Cuando abras una página, Nexa analizará los archivos directos que exponga.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
-                        Button(
-                            onClick = { onSearchEpisode("${anime.title} anime episodios") },
-                            colors = ButtonDefaults.buttonColors(containerColor = AnimeBlue)
-                        ) { Text("Buscar otra vez") }
+            if (pages.isEmpty() && !loading) {
+                item {
+                    Text(
+                        "No encontramos una ficha para este título. Puedes consultar los catálogos configurados.",
+                        color = AnimeMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+                items(AnimeExternalSources.catalogs, key = { "catalog-${it.id}" }) { source ->
+                    Surface(
+                        color = Color(0xFF181818),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030)),
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenPage(source.url) }
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(source.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text(source.detail, color = AnimeMuted, fontSize = 10.sp)
+                            }
+                            Text("ABRIR  ›", color = AnimeBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
-            items(pages, key = { it.url }) { page ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = AnimeCard),
-                    shape = RoundedCornerShape(15.dp),
+            items(pages, key = { "source-${it.url}" }) { page ->
+                Surface(
+                    color = Color(0xFF171717),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B2B2B)),
                     modifier = Modifier.fillMaxWidth().clickable { onOpenPage(page.url) }
                 ) {
-                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(page.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (page.snippet.isNotBlank()) Text(page.snippet, color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text("Abrir dentro de Nexa  ›", color = Color(0xFF8EB7FF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(page.host, color = Color(0xFF9DAFC5), fontSize = 10.sp)
+                        Text(page.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (page.snippet.isNotBlank()) {
+                            Text(page.snippet, color = AnimeMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("Abrir página original  ›", color = AnimeBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            if (recommendations.isNotEmpty()) {
+            if (safeRecommendations.isNotEmpty()) {
                 item {
-                    AnimeSuggestionShelf(
-                        title = "También te puede gustar",
-                        subtitle = "Recomendaciones relacionadas",
-                        anime = recommendations,
-                        onAnimeClick = onSelectRecommendation
-                    )
+                    Text("Más títulos similares", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                items(
+                    safeRecommendations.chunked(3),
+                    key = { row -> row.joinToString(separator = "-") { it.id.toString() } }
+                ) { row ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        row.forEach { similar ->
+                            AnimeSimilarPosterCard(
+                                anime = similar,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onSelectRecommendation(similar) }
+                            )
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
-            item { Spacer(Modifier.height(8.dp)) }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(anime.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        anime.description.take(520).let { if (anime.description.length > 520) "$it…" else it },
+                        color = AnimeMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                    OutlinedButton(onClick = onOpenDownloads, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Buscar descargas con licencia abierta")
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(5.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun AnimeSimilarPosterCard(
+    anime: AnimeEntry,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(13.dp)).clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(150.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color(0xFF202020))
+        ) {
+            AsyncImage(
+                model = anime.imageUrl,
+                contentDescription = "Portada de ${anime.title}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Surface(
+                color = Color.Black,
+                shape = RoundedCornerShape(bottomEnd = 9.dp),
+                modifier = Modifier.align(Alignment.TopStart)
+            ) {
+                Text("Anime", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+            }
+        }
+        Text(anime.title, color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (anime.score != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFC233), modifier = Modifier.size(13.dp))
+                Text(String.format(Locale.US, "%.1f", anime.score / 10f), color = Color(0xFFFFC233), fontSize = 10.sp)
+            }
         }
     }
 }
