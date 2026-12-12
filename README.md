@@ -1,4 +1,4 @@
-# Nexa Android — 0.13.0
+# Nexa Android — 0.14.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
