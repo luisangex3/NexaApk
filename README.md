@@ -1,10 +1,16 @@
-# Nexa Android — 0.18.0
+# Nexa Android — 0.18.1
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
 > **Estado:** proyecto fuente preparado para compilar con GitHub Actions. El workflow de GitHub Actions compila una APK Debug y la publica como artefacto descargable.
 
 ## Funciones incluidas
+
+## Nexa 0.18.1
+
+- PeerTube license validation also recognizes the standard instance API license IDs for CC BY, CC BY-SA, CC BY-ND and Public Domain when the description omits the license URL.
+- PeerTube NonCommercial license variants remain excluded from Nexa's automatic archive-download list.
+- Added a unit test for license-ID based recognition.
 
 ## Nexa 0.18.0
 
