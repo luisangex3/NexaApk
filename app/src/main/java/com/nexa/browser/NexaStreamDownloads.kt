@@ -303,30 +303,6 @@ internal object NexaMedia3DownloadEngine {
         DownloadService.sendRemoveDownload(context, NexaMediaDownloadService::class.java, id, true)
     }
 
-    fun playOffline(context: Context, id: String) {
-        val download = resources(context).downloadIndex.getDownload(id)
-            ?: throw IllegalStateException("No se encontró la descarga.")
-        check(download.state == Download.STATE_COMPLETED) { "La descarga todavía no está completa." }
-        val intent = Intent(context, NexaOfflinePlayerActivity::class.java)
-            .putExtra(NexaOfflinePlayerActivity.EXTRA_DOWNLOAD_ID, id)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-    }
-
-    internal fun playerDataSourceFactory(context: Context, id: String): CacheDataSource.Factory {
-        val download = resources(context).downloadIndex.getDownload(id)
-            ?: throw IllegalStateException("No se encontró la descarga.")
-        val metadata = decodeMetadata(download.request.data)
-        return CacheDataSource.Factory()
-            .setCache(resources(context).cache)
-            .setUpstreamDataSourceFactory(createHttpDataSourceFactory(metadata))
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-    }
-
-    internal fun downloadById(context: Context, id: String): Download =
-        resources(context).downloadIndex.getDownload(id)
-            ?: throw IllegalStateException("No se encontró la descarga.")
-
     private fun validateManifest(candidate: StreamCandidate, userAgent: String, pageUrl: String) {
         val visited = HashSet<String>()
         val pending = ArrayDeque<String>()
