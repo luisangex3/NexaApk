@@ -152,6 +152,27 @@ class MediaExtractorRegistryTest {
     }
 
     @Test
+    fun allowsInAppExtractorModulesToRegisterAndUnregister() {
+        val custom = object : MediaExtractor {
+            override val id = "test_custom_extractor"
+            override fun extract(context: MediaExtractionContext) = emptyList<ExtractedMediaResource>()
+        }
+        assertTrue(MediaExtractorRegistry.register(custom))
+        assertTrue(MediaExtractorRegistry.extractorIds().contains(custom.id))
+        assertTrue(MediaExtractorRegistry.unregister(custom.id))
+        assertFalse(MediaExtractorRegistry.extractorIds().contains(custom.id))
+    }
+
+    @Test
+    fun rejectsDuplicateBuiltInExtractorIds() {
+        val duplicate = object : MediaExtractor {
+            override val id = "html5"
+            override fun extract(context: MediaExtractionContext) = emptyList<ExtractedMediaResource>()
+        }
+        assertFalse(MediaExtractorRegistry.register(duplicate))
+    }
+
+    @Test
     fun reportsTheRegisteredExtractorModules() {
         assertEquals(
             listOf("runtime_player_api", "html5", "open_graph", "json_ld", "js_literal", "download_attribute"),
