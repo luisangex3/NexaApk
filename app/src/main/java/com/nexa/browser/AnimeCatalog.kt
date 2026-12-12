@@ -715,6 +715,125 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
     }
 }
 
+/**
+ * PeerTube search adapter. It only accepts public results that explicitly set
+ * downloadEnabled=true, include a recognized CC/PD license URL in their public
+ * description, and expose direct MP4/WebM/Ogg files through the API.
+ *
+ * PeerTube is federated: each instance may enable or disable global search.
+ */
+internal object PeerTubeAnimeSource : AnimeMediaSource {
+    override val sourceId: String = "peertube-open-downloads"
+    private val instances = listOf(
+        "https://peertube.cpy.re",
+        "https://peertube.tv",
+        "https://diode.zone"
+    )
+    private const val USER_AGENT =
+        "NexaAndroid/0.18.0 (PeerTube public licensed media search; https://github.com/luisangex3/NexaApk)"
+    private val directExtensions = setOf("mp4", "m4v", "webm", "ogv", "mov")
+
+    override suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
+        val cleaned = title.trim().take(100)
+        require(cleaned.length >= 2) { "Escribe un título más largo." }
+        coroutineScope {
+            instances.map { base ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val uri = Uri.parse("$base/api/v1/search/videos").buildUpon()
+                            .appendQueryParameter("search", cleaned)
+                            .appendQueryParameter("count", "20")
+                            .appendQueryParameter("sort", "-match")
+                            .appendQueryParameter("nsfw", "false")
+                            .build()
+                        val json = JSONObject(httpRequest(
+                            uri.toString(),
+                            headers = mapOf(
+                                "Accept" to "application/json",
+                                "User-Agent" to USER_AGENT
+                            )
+                        ))
+                        parseVideos(json, base)
+                    }.getOrDefault(emptyList())
+                }
+            }.awaitAll().flatten()
+                .distinctBy { it.id }
+                .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sortableSize })
+                .take(60)
+        }
+    }
+
+    internal fun parseVideos(root: JSONObject, instanceBaseUrl: String): List<AnimeDownloadFile> {
+        val videos = root.optJSONArray("data") ?: return emptyList()
+        val base = runCatching { java.net.URI(instanceBaseUrl) }.getOrNull() ?: return emptyList()
+        return buildList {
+            for (index in 0 until videos.length()) {
+                val video = videos.optJSONObject(index) ?: continue
+                if (!video.optBoolean("downloadEnabled", false)) continue
+
+                val license = video.optJSONObject("licence")
+                val licenseLabel = license?.optString("label").orEmpty()
+                val description = video.optString("description").take(20_000)
+                val licenseUrl = Regex(
+                    """https?://(?:www\.)?creativecommons\.org/(?:licenses/(?:by|by-sa|by-nd)/[0-9.]+(?:/[a-z-]+)?|publicdomain/(?:zero/1\.0|mark/1\.0))/?""",
+                    RegexOption.IGNORE_CASE
+                ).find(description)?.value.orEmpty()
+                if (!OpenLicenseAnimeSource.isRecognizedOpenLicense(licenseUrl)) continue
+
+                val pageUrl = video.optString("url").takeIf { it.startsWith("https://") }
+                    ?: run {
+                        val uuid = video.optString("uuid")
+                        if (uuid.isBlank()) "" else "${base.scheme}://${base.host}/videos/watch/$uuid"
+                    }
+                if (pageUrl.isBlank()) continue
+
+                val videoTitle = video.optString("name").ifBlank { "PeerTube video" }
+                val account = video.optJSONObject("account")?.optString("displayName")
+                    ?.ifBlank { video.optJSONObject("account")?.optString("name").orEmpty() }.orEmpty()
+                val files = video.optJSONArray("files") ?: continue
+                for (fileIndex in 0 until files.length()) {
+                    val file = files.optJSONObject(fileIndex) ?: continue
+                    val downloadUrl = file.optString("fileDownloadUrl")
+                        .ifBlank { file.optString("fileUrl") }
+                    if (!downloadUrl.startsWith("https://", true)) continue
+                    val parsed = runCatching { java.net.URI(downloadUrl) }.getOrNull() ?: continue
+                    if (!parsed.scheme.equals("https", true) || parsed.host.isNullOrBlank()) continue
+                    val extension = parsed.path.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    if (extension !in directExtensions) continue
+                    val mime = when (extension) {
+                        "mp4", "m4v", "mov" -> "video/mp4"
+                        "webm" -> "video/webm"
+                        "ogv" -> "video/ogg"
+                        else -> continue
+                    }
+                    val size = file.optLong("size", -1L).takeIf { it > 0L } ?: -1L
+                    val resolution = file.optJSONObject("resolution")?.optString("label").orEmpty()
+                    val name = videoTitle + (if (resolution.isNotBlank()) " $resolution" else "") + ".$extension"
+                    add(
+                        AnimeDownloadFile(
+                            id = "peertube:${base.host}:${video.optString("uuid")}:$name",
+                            itemTitle = videoTitle,
+                            fileName = name,
+                            downloadUrl = downloadUrl,
+                            itemPageUrl = pageUrl,
+                            licenseUrl = licenseUrl,
+                            sizeBytes = size,
+                            episodeNumber = OpenLicenseAnimeSource.parseEpisodeNumber(videoTitle),
+                            mimeType = mime,
+                            attribution = buildString {
+                                if (account.isNotBlank()) append("Autor: $account · ")
+                                if (licenseLabel.isNotBlank()) append(licenseLabel)
+                                else append(licenseUrl.substringAfter("creativecommons.org/"))
+                            }
+                        )
+                    )
+                }
+            }
+        }.distinctBy { it.id }
+            .sortedBy { it.sortableSize }
+    }
+}
+
 /** Combines only providers that expose an open-license downloadable original file. */
 /**
  * Open Images exposes media items with Creative Commons licenses and direct HTML5
@@ -804,7 +923,8 @@ internal object AuthorizedAnimeMediaRepository {
     private val sources: List<AnimeMediaSource> = listOf(
         OpenLicenseAnimeSource,
         WikimediaCommonsAnimeSource,
-        OpenImagesMediaSource
+        OpenImagesMediaSource,
+        PeerTubeAnimeSource
     )
 
     suspend fun search(title: String): List<AnimeDownloadFile> = coroutineScope {
