@@ -1665,7 +1665,12 @@ private fun AnimeDownloadDetailScreen(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null)
                             Spacer(Modifier.width(7.dp))
-                            Text("Añadir a descargas (${selectedFileIds.size})")
+                            Text(
+                                if (requestedEpisodeNumber != null && selectedFileIds.size == 1)
+                                    "Descargar versión más ligera"
+                                else
+                                    "Añadir a descargas (${selectedFileIds.size})"
+                            )
                         }
                     }
                 }

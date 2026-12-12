@@ -25,6 +25,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -504,13 +509,52 @@ private fun NexaApp(
         Scaffold(
             containerColor = Black,
             bottomBar = {
-                if (screen !in setOf(AppScreen.PROFILE, AppScreen.TABS, AppScreen.BROWSER)) {
-                    NexaBottomBar(screen = screen, onNavigate = { screen = it })
+                if (screen in setOf(
+                        AppScreen.HOME,
+                        AppScreen.SEARCH,
+                        AppScreen.ANIME,
+                        AppScreen.DOWNLOADS,
+                        AppScreen.AI
+                    )
+                ) {
+                    NexaBottomBar(screen = screen, onNavigate = { destination ->
+                        when (destination) {
+                            AppScreen.SEARCH -> {
+                                searchInitialQuery = ""
+                                searchReturnScreen = AppScreen.HOME
+                            }
+                            AppScreen.ANIME -> animeInitialQuery = ""
+                            else -> Unit
+                        }
+                        screen = destination
+                    })
                 }
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                when (screen) {
+                AnimatedContent(
+                    targetState = screen,
+                    transitionSpec = {
+                        if (initialState == AppScreen.BROWSER || targetState == AppScreen.BROWSER) {
+                            fadeIn(animationSpec = tween(110)) togetherWith fadeOut(animationSpec = tween(90))
+                        } else {
+                            (fadeIn(animationSpec = tween(190)) +
+                                slideInHorizontally(
+                                    animationSpec = tween(190),
+                                    initialOffsetX = { width -> width / 32 }
+                                )
+                            ) togetherWith
+                            (fadeOut(animationSpec = tween(140)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(140),
+                                    targetOffsetX = { width -> -width / 40 }
+                                )
+                            )
+                        }
+                    },
+                    label = "Nexa screen transition"
+                ) { targetScreen ->
+                    when (targetScreen) {
                     AppScreen.HOME -> HomeScreen(
                         query = homeQuery,
                         onQueryChange = { homeQuery = it },
@@ -750,6 +794,7 @@ private fun NexaApp(
                         isHistory = true,
                         onOpen = { url -> navigateInActiveTab(url) }
                     )
+                    }
                 }
 
                 AnimatedVisibility(visible = showMessage, modifier = Modifier.align(Alignment.BottomCenter)) {
@@ -925,10 +970,10 @@ private fun SavedLinksScreen(
 @Composable
 private fun NexaBottomBar(screen: AppScreen, onNavigate: (AppScreen) -> Unit) {
     val selected = when (screen) {
+        AppScreen.SEARCH -> AppScreen.SEARCH
         AppScreen.ANIME -> AppScreen.ANIME
         AppScreen.AI -> AppScreen.AI
         AppScreen.DOWNLOADS -> AppScreen.DOWNLOADS
-        AppScreen.PROFILE -> AppScreen.PROFILE
         else -> AppScreen.HOME
     }
     Surface(
@@ -945,10 +990,10 @@ private fun NexaBottomBar(screen: AppScreen, onNavigate: (AppScreen) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             BottomItem(Icons.Default.Home, "Inicio", selected == AppScreen.HOME) { onNavigate(AppScreen.HOME) }
+            BottomItem(Icons.Default.Search, "Buscar", selected == AppScreen.SEARCH) { onNavigate(AppScreen.SEARCH) }
             BottomItem(Icons.Default.Movie, "Anime", selected == AppScreen.ANIME) { onNavigate(AppScreen.ANIME) }
-            BottomItem(Icons.Default.AutoAwesome, "IA", selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
             BottomItem(Icons.Default.Download, "Descargas", selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
-            BottomItem(Icons.Default.Person, "Perfil", selected == AppScreen.PROFILE) { onNavigate(AppScreen.PROFILE) }
+            BottomItem(Icons.Default.AutoAwesome, "IA", selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
         }
     }
 }
@@ -1136,27 +1181,6 @@ private fun HomeScreen(
                                 Icons.Default.Language, "Navegador", "Explora páginas con Nexa",
                                 Color(0xFFFFC77F), Modifier.weight(1f), onOpenBrowser
                             )
-                        }
-                    }
-
-                    Surface(
-                        color = Color(0xFF111923),
-                        shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF243244)),
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAnime).animateContentSize()
-                    ) {
-                        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(
-                                Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF203858)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color(0xFF9EC4FF), modifier = Modifier.size(26.dp))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Explora tu próximo anime", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("Cuando exista un archivo autorizado, Nexa prioriza la versión más ligera.", color = Color(0xFF9AA6B8), fontSize = 10.sp, lineHeight = 14.sp)
-                            }
-                            Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color(0xFF91B9FF))
                         }
                     }
 
