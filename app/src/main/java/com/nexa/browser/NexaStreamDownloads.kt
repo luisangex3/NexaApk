@@ -443,7 +443,7 @@ internal object NexaMedia3DownloadEngine {
 internal class NexaMediaDownloadService : DownloadService(
     NOTIFICATION_ID,
     1_000L,
-    CHANNEL_ID,
+    null,
     0,
     0
 ) {
