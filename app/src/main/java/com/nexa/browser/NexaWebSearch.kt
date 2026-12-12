@@ -86,8 +86,11 @@ internal object NexaWebSearch {
 
     private fun resolveResultUrl(raw: String): String? {
         if (raw.isBlank()) return null
-        val absolute = runCatching { Uri.parse(raw).let { if (it.isRelative) Uri.parse("https://html.duckduckgo.com").buildUpon().appendEncodedPath(raw.trimStart('/')).build().toString() else raw } }
-            .getOrDefault(raw)
+        val absolute = when {
+            raw.startsWith("//") -> "https:$raw"
+            raw.startsWith("/") -> "https://html.duckduckgo.com$raw"
+            else -> raw
+        }
         val uri = runCatching { Uri.parse(absolute) }.getOrNull() ?: return null
         val decoded = if (uri.host.orEmpty().contains("duckduckgo.com")) {
             uri.getQueryParameter("uddg") ?: absolute
