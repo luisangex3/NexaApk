@@ -806,9 +806,13 @@ private fun NexaApp(
                     )
                     AppScreen.WINDOWS -> NexaHistoryScreen(
                         language = appLanguage,
-                        onOpenLink = { url -> navigateInActiveTab(url) },
+                        onOpenLink = { url ->
+                            navigateInActiveTab(url)
+                            screen = AppScreen.BROWSER
+                        },
                         onRepeatSearch = { term ->
                             searchInitialQuery = term
+                            SearchHistoryStore.record(context, term)
                             searchReturnScreen = AppScreen.WINDOWS
                             screen = AppScreen.SEARCH
                         }
