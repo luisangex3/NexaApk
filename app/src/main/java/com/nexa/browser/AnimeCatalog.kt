@@ -110,6 +110,58 @@ internal data class AnimeDownloadFile(
     val displayName: String get() = fileName.substringAfterLast('/')
 }
 
+/** Parsed intent for searches such as "Naruto capítulo 1" or "Solo Leveling S1E2". */
+internal data class AnimeSearchIntent(
+    val title: String,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null
+)
+
+internal object AnimeSearchIntentParser {
+    private val seasonEpisode = Regex(
+        """(?i)\b(?:temporada|season)\s*(\d{1,2})\s*(?:[,;:./_-]\s*)?(?:cap[ií]tulo|episodio|episode|ep)\s*0?(\d{1,3})\b"""
+    )
+    private val seasonCode = Regex("""(?i)\bS(\d{1,2})\s*E(\d{1,3})\b""")
+    private val compactSeasonCode = Regex("""(?i)\b(\d{1,2})\s*[x×]\s*(\d{1,3})\b""")
+    private val episodeOnly = Regex("""(?i)\b(?:cap[ií]tulo|episodio|episode|ep)\s*0?(\d{1,3})\b""")
+    private val seasonOnly = Regex("""(?i)\b(?:temporada|season)\s*(\d{1,2})\b""")
+
+    fun parse(rawQuery: String): AnimeSearchIntent? {
+        val query = rawQuery.trim()
+        if (query.isBlank()) return null
+        seasonEpisode.find(query)?.let { match ->
+            return buildIntent(query, match, match.groupValues[1].toIntOrNull(), match.groupValues[2].toIntOrNull())
+        }
+        seasonCode.find(query)?.let { match ->
+            return buildIntent(query, match, match.groupValues[1].toIntOrNull(), match.groupValues[2].toIntOrNull())
+        }
+        compactSeasonCode.find(query)?.let { match ->
+            return buildIntent(query, match, match.groupValues[1].toIntOrNull(), match.groupValues[2].toIntOrNull())
+        }
+        episodeOnly.find(query)?.let { match ->
+            return buildIntent(query, match, null, match.groupValues[1].toIntOrNull())
+        }
+        seasonOnly.find(query)?.let { match ->
+            return buildIntent(query, match, match.groupValues[1].toIntOrNull(), null)
+        }
+        return null
+    }
+
+    private fun buildIntent(query: String, match: MatchResult, season: Int?, episode: Int?): AnimeSearchIntent? {
+        val title = query.removeRange(match.range)
+            .replace(Regex("""^[\s,;:|/._-]+|[\s,;:|/._-]+$"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (title.length < 2) return null
+        if (season != null && season !in 1..99) return null
+        if (episode != null && episode !in 1..999) return null
+        return AnimeSearchIntent(title, season, episode)
+    }
+}
+
+internal fun normalizeAnimeSearchTitle(value: String): String =
+    value.lowercase(Locale.ROOT).replace(Regex("""[^\p{L}\p{N}]"""), "")
+
 internal fun rankAnimeSuggestions(
     seed: AnimeEntry,
     candidates: List<AnimeEntry>,
@@ -628,12 +680,14 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
                 val licenseUrl = extMetadata.optJSONObject("LicenseUrl")?.optString("value").orEmpty().trim()
                 if (!OpenLicenseAnimeSource.isRecognizedOpenLicense(licenseUrl)) continue
                 val downloadUrl = info.optString("url")
-                val parsedUrl = Uri.parse(downloadUrl)
-                if (parsedUrl.scheme != "https" || parsedUrl.host.isNullOrBlank()) continue
+                val parsedUrl = runCatching { java.net.URI(downloadUrl) }.getOrNull() ?: continue
+                if (!parsedUrl.scheme.equals("https", ignoreCase = true) || parsedUrl.host.isNullOrBlank()) continue
                 val size = info.optLong("size", 0L)
                 if (size <= 0L) continue
+                val encodedFileName = java.net.URLEncoder.encode(fileName.replace(' ', '_'), Charsets.UTF_8.name())
+                    .replace("+", "%20")
                 val pageUrl = info.optString("descriptionurl").takeIf { it.startsWith("https://") }
-                    ?: "https://commons.wikimedia.org/wiki/File:${Uri.encode(fileName.replace(' ', '_'))}"
+                    ?: "https://commons.wikimedia.org/wiki/File:$encodedFileName"
                 add(
                     AnimeDownloadFile(
                         id = "commons:$fileName",
@@ -906,6 +960,7 @@ internal fun AnimeSearchScreen(
     var selectedFileIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var rightsConfirmed by remember { mutableStateOf(false) }
     var downloadMessage by remember { mutableStateOf("") }
+    var requestedEpisodeNumber by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
 
     suspend fun loadDiscovery() {
@@ -938,8 +993,51 @@ internal fun AnimeSearchScreen(
             error = ""
             submittedQuery = term
             selectedAnime = null
+            showDownloadDetail = false
+            requestedEpisodeNumber = null
             try {
-                results = AnimeCatalogRepository.searchAcrossCatalogs(term)
+                val intent = AnimeSearchIntentParser.parse(term)
+                val catalogQuery = intent?.title ?: term
+                val found = AnimeCatalogRepository.searchAcrossCatalogs(catalogQuery)
+                results = found
+
+                val episodeNumber = intent?.episodeNumber
+                if (episodeNumber != null && found.isNotEmpty()) {
+                    val normalizedQuery = normalizeAnimeSearchTitle(catalogQuery)
+                    val selected = found.maxByOrNull { anime ->
+                        val candidate = normalizeAnimeSearchTitle(anime.title)
+                        when {
+                            candidate == normalizedQuery -> 100
+                            candidate.startsWith(normalizedQuery) -> 80
+                            normalizedQuery.startsWith(candidate) -> 70
+                            candidate.contains(normalizedQuery) -> 60
+                            else -> 0
+                        }
+                    } ?: found.first()
+                    selectedAnime = selected
+                    showDownloadDetail = true
+                    requestedEpisodeNumber = episodeNumber
+                    relatedSeasons = listOf(selected)
+                    relatedRecommendations = emptyList()
+                    sourceFiles = emptyList()
+                    selectedFileIds = emptySet()
+                    rightsConfirmed = false
+                    sourceError = ""
+                    downloadMessage = ""
+                    loadingSources = true
+                    try {
+                        val matching = AuthorizedAnimeMediaRepository.search(selected.title)
+                            .filter { it.episodeNumber == episodeNumber }
+                        sourceFiles = matching
+                        val lightest = matching.minByOrNull { it.sizeBytes }
+                        selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
+                    } catch (exception: Exception) {
+                        sourceError = exception.localizedMessage
+                            ?: "No se pudieron consultar archivos autorizados para el episodio."
+                    } finally {
+                        loadingSources = false
+                    }
+                }
             } catch (exception: Exception) {
                 error = exception.localizedMessage ?: "No se pudo completar la búsqueda."
                 results = emptyList()
@@ -960,6 +1058,7 @@ internal fun AnimeSearchScreen(
     fun openAnime(anime: AnimeEntry) {
         selectedAnime = anime
         showDownloadDetail = false
+        requestedEpisodeNumber = null
         relatedSeasons = listOf(anime)
         relatedRecommendations = emptyList()
         sourceFiles = emptyList()
@@ -1017,9 +1116,10 @@ internal fun AnimeSearchScreen(
         }
     }
 
-    fun openAuthorizedDownloads(anime: AnimeEntry) {
+    fun openAuthorizedDownloads(anime: AnimeEntry, episodeNumber: Int? = null) {
         selectedAnime = anime
         showDownloadDetail = true
+        requestedEpisodeNumber = episodeNumber
         sourceFiles = emptyList()
         selectedFileIds = emptySet()
         rightsConfirmed = false
@@ -1028,7 +1128,13 @@ internal fun AnimeSearchScreen(
         loadingSources = true
         scope.launch {
             try {
-                sourceFiles = AuthorizedAnimeMediaRepository.search(anime.title)
+                val matches = AuthorizedAnimeMediaRepository.search(anime.title)
+                    .let { files -> if (episodeNumber == null) files else files.filter { it.episodeNumber == episodeNumber } }
+                sourceFiles = matches
+                if (episodeNumber != null) {
+                    val lightest = matches.minByOrNull { it.sizeBytes }
+                    selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
+                }
             } catch (exception: Exception) {
                 sourceError = exception.localizedMessage
                     ?: "No se pudieron consultar fuentes con licencia abierta."
@@ -1057,6 +1163,7 @@ internal fun AnimeSearchScreen(
                 selectedFileIds = selectedFileIds,
                 rightsConfirmed = rightsConfirmed,
                 downloadMessage = downloadMessage,
+                requestedEpisodeNumber = requestedEpisodeNumber,
                 onBack = { showDownloadDetail = false },
                 onOpenUrl = onOpenUrl,
                 onSelectSeason = { openAnime(it) },
@@ -1096,7 +1203,8 @@ internal fun AnimeSearchScreen(
                 onSelectRecommendation = { openAnime(it) },
                 onOpenPage = onOpenUrl,
                 onSearchEpisode = onSearchWeb,
-                onOpenDownloads = { openAuthorizedDownloads(currentAnime) }
+                onOpenDownloads = { openAuthorizedDownloads(currentAnime) },
+                onOpenEpisodeDownloads = { episode -> openAuthorizedDownloads(currentAnime, episode) }
             )
         }
         return
@@ -1256,6 +1364,7 @@ private fun AnimeDownloadDetailScreen(
     selectedFileIds: Set<String>,
     rightsConfirmed: Boolean,
     downloadMessage: String,
+    requestedEpisodeNumber: Int?,
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onSelectSeason: (AnimeEntry) -> Unit,
@@ -1271,6 +1380,8 @@ private fun AnimeDownloadDetailScreen(
         numberedFiles.groupBy { it.episodeNumber }.values.mapNotNull { variants -> variants.minByOrNull { it.sizeBytes }?.id }
     val allSelected = defaultSelectableIds.isNotEmpty() && defaultSelectableIds.all { it in selectedFileIds }
     val registeredEpisodes = anime.episodes ?: 0
+    val displayedEpisodes = requestedEpisodeNumber?.let { listOf(it) }
+        ?: if (registeredEpisodes > 0) (1..registeredEpisodes.coerceAtMost(2000)).toList() else emptyList()
 
     Column(Modifier.fillMaxSize().background(AnimeBackground).padding(horizontal = 16.dp)) {
         Row(
@@ -1362,7 +1473,10 @@ private fun AnimeDownloadDetailScreen(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Archivos encontrados", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(
+                    requestedEpisodeNumber?.let { "Archivos del episodio ${it.toString().padStart(2, '0')}" } ?: "Archivos encontrados",
+                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp
+                )
                         Text("${files.size} archivos con licencia declarada", color = AnimeMuted, fontSize = 11.sp)
                     }
                     if (loadingSources) CircularProgressIndicator(color = AnimeBlue, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -1411,13 +1525,19 @@ private fun AnimeDownloadDetailScreen(
                 }
             }
 
-            if (registeredEpisodes > 0) {
+            if (displayedEpisodes.isNotEmpty()) {
                 item {
-                    Text("Episodios de esta temporada", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("La lista procede del catálogo. Solo puedes marcar capítulos cuando Nexa encuentra un archivo directo permitido.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    Text(
+                        if (requestedEpisodeNumber != null) "Episodio solicitado" else "Episodios de esta temporada",
+                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp
+                    )
+                    Text(
+                        if (requestedEpisodeNumber != null) "Nexa buscó únicamente este capítulo y preseleccionó la versión más ligera disponible."
+                        else "La lista procede del catálogo. Solo puedes marcar capítulos cuando Nexa encuentra un archivo directo permitido.",
+                        color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp
+                    )
                 }
-                items(count = registeredEpisodes.coerceAtMost(2000), key = { index -> "episode-${index + 1}" }) { index ->
-                    val episode = index + 1
+                items(displayedEpisodes, key = { episode -> "episode-$episode" }) { episode ->
                     val matching = numberedFiles.filter { it.episodeNumber == episode }.sortedBy { it.sizeBytes }
                     val preferred = matching.firstOrNull()
                     val checked = preferred != null && preferred.id in selectedFileIds
@@ -1484,7 +1604,7 @@ private fun AnimeDownloadDetailScreen(
                         }
                     }
                 }
-                if (registeredEpisodes > 2000) {
+                if (requestedEpisodeNumber == null && registeredEpisodes > 2000) {
                     item { Text("Se muestran los primeros 2.000 episodios; el catálogo registra $registeredEpisodes.", color = AnimeMuted, fontSize = 10.sp) }
                 }
                 val unnumberedFiles = files.filter { it.episodeNumber == null }
@@ -1555,7 +1675,8 @@ private fun AnimeSearchDetailScreen(
     onSelectRecommendation: (AnimeEntry) -> Unit,
     onOpenPage: (String) -> Unit,
     onSearchEpisode: (String) -> Unit,
-    onOpenDownloads: () -> Unit
+    onOpenDownloads: () -> Unit,
+    onOpenEpisodeDownloads: (Int) -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(AnimeBackground)) {
         Row(
@@ -1669,7 +1790,7 @@ private fun AnimeSearchDetailScreen(
                         color = AnimeCard,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().clickable {
-                            onSearchEpisode("${anime.title} episodio ${episode.toString().padStart(2, '0')}")
+                            onOpenEpisodeDownloads(episode)
                         }
                     ) {
                         Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1682,9 +1803,9 @@ private fun AnimeSearchDetailScreen(
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Episodio ${episode.toString().padStart(2, '0')}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                Text("Buscar páginas y archivos disponibles", color = AnimeMuted, fontSize = 10.sp)
+                                Text("Ver fuentes permitidas y versión más ligera", color = AnimeMuted, fontSize = 10.sp)
                             }
-                            Icon(Icons.Default.Search, contentDescription = "Buscar episodio", tint = AnimeBlue)
+                            Icon(Icons.Default.Download, contentDescription = "Buscar descarga autorizada", tint = AnimeBlue)
                         }
                     }
                 }
