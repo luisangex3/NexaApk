@@ -985,8 +985,8 @@ internal fun AnimeSearchScreen(
         if (discoveryAnime.isEmpty() && popularAnime.isEmpty()) loadDiscovery()
     }
 
-    fun searchAnime() {
-        val term = query.trim()
+    fun searchAnime(rawQuery: String = query) {
+        val term = rawQuery.trim()
         if (term.length < 2 || loading) return
         scope.launch {
             loading = true
@@ -1028,6 +1028,7 @@ internal fun AnimeSearchScreen(
                     try {
                         val matching = AuthorizedAnimeMediaRepository.search(selected.title)
                             .filter { it.episodeNumber == episodeNumber }
+                            .sortedBy { it.sizeBytes }
                         sourceFiles = matching
                         val lightest = matching.minByOrNull { it.sizeBytes }
                         selectedFileIds = lightest?.let { setOf(it.id) } ?: emptySet()
@@ -1051,7 +1052,7 @@ internal fun AnimeSearchScreen(
         val initial = initialQuery.trim()
         if (initial.length >= 2) {
             query = initial
-            searchAnime()
+            searchAnime(initial)
         }
     }
 
@@ -1489,12 +1490,22 @@ private fun AnimeDownloadDetailScreen(
             if (sourceError.isNotBlank()) {
                 item { Text(sourceError, color = Color(0xFFFFA6A6), fontSize = 12.sp) }
             }
-            if (!loadingSources && files.isEmpty() && sourceError.isBlank()) {
+            if (!loadingSources && files.isEmpty()) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = AnimeCard), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("No encontramos archivos directos autorizados.", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("El anime puede estar en el catálogo, pero no haber una copia que Nexa pueda descargar directamente. Puedes comprobar su disponibilidad legal en tu región.", color = AnimeMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                            Text(
+                                if (requestedEpisodeNumber != null) "No hay una descarga directa autorizada para el episodio ${requestedEpisodeNumber}."
+                                else "No encontramos archivos directos autorizados.",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Nexa no inventa enlaces ni descarga copias comerciales sin permiso. Comprueba dónde está disponible oficialmente; las descargas sin conexión se gestionan dentro de cada servicio autorizado.",
+                                color = AnimeMuted,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = { onOpenUrl(AnimeProviderLinks.justWatch(anime.title)) },
