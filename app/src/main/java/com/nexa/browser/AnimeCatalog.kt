@@ -538,7 +538,7 @@ internal object AnimeCatalogRepository {
         }
         (firstLevel + secondLevel)
             .asSequence()
-            .filter { it.id != animeId && it.format in setOf("TV", "TV_SHORT", "ONA") }
+            .filter { it.id != animeId && it.isGeneralAudience() && it.format in setOf("TV", "TV_SHORT", "ONA") }
             .distinctBy { it.id }
             .sortedWith(compareBy<AnimeEntry> { it.year ?: 0 }.thenBy { it.id })
             .toList()
@@ -561,6 +561,7 @@ internal object AnimeCatalogRepository {
                       seasonYear
                       averageScore
                       genres
+                      isAdult
                       siteUrl
                     }
                   }
@@ -589,7 +590,7 @@ internal object AnimeCatalogRepository {
                 val parsed = parseAnimeItem(item) ?: continue
                 if (parsed.format in setOf("TV", "TV_SHORT", "ONA")) add(parsed)
             }
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.filter { it.isGeneralAudience() }
     }
 }
 
