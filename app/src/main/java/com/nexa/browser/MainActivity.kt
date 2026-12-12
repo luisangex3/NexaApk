@@ -714,7 +714,8 @@ private fun NexaApp(
                                     description = webView.title?.ifBlank { "Descarga del navegador" } ?: "Descarga del navegador",
                                     userAgent = webView.settings.userAgentString.orEmpty(),
                                     referer = webView.url.orEmpty(),
-                                    cookie = cookie
+                                    cookie = cookie,
+                                    thumbnailUrl = candidate.thumbnailUrl
                                 )
                                 downloadMessage = "Descarga añadida a la cola: $fileName"
                                 showMessage = true
@@ -1619,9 +1620,7 @@ private fun MediaThumbnail(url: String?, audio: Boolean) {
                         readTimeout = 7000
                         instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "Nexa Android Browser")
-                        CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
-                            setRequestProperty("Cookie", it)
-                        }
+                        setRequestProperty("Accept", "image/avif,image/webp,image/*,*/*;q=0.8")
                     }
                     connection = activeConnection
                     activeConnection.inputStream.use { stream ->
@@ -1637,8 +1636,8 @@ private fun MediaThumbnail(url: String?, audio: Boolean) {
         } else null
     }
     Box(
-        Modifier.size(width = 58.dp, height = 44.dp)
-            .clip(RoundedCornerShape(10.dp))
+        Modifier.size(width = 64.dp, height = 86.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF263B60)),
         contentAlignment = Alignment.Center
     ) {
@@ -2052,24 +2051,36 @@ private fun ResumableTransferRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(tile),
+            Modifier.size(width = 64.dp, height = 86.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tile),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                when (classification.kind) {
-                    FileKind.VIDEO -> Icons.Default.VideoLibrary
-                    FileKind.AUDIO -> Icons.Default.AudioFile
-                    FileKind.IMAGE -> Icons.Default.Image
-                    FileKind.DOCUMENT -> Icons.Default.Description
-                    FileKind.ARCHIVE -> Icons.Default.FolderZip
-                    FileKind.APK -> Icons.Default.Android
-                    FileKind.CODE -> Icons.Default.Code
-                    FileKind.OTHER -> Icons.Default.InsertDriveFile
-                },
-                contentDescription = classification.kind.label,
-                tint = tint,
-                modifier = Modifier.size(25.dp)
-            )
+            if (
+                record.thumbnailUrl.isNotBlank() &&
+                classification.kind in setOf(FileKind.VIDEO, FileKind.AUDIO)
+            ) {
+                MediaThumbnail(
+                    url = record.thumbnailUrl,
+                    audio = classification.kind == FileKind.AUDIO
+                )
+            } else {
+                Icon(
+                    when (classification.kind) {
+                        FileKind.VIDEO -> Icons.Default.VideoLibrary
+                        FileKind.AUDIO -> Icons.Default.AudioFile
+                        FileKind.IMAGE -> Icons.Default.Image
+                        FileKind.DOCUMENT -> Icons.Default.Description
+                        FileKind.ARCHIVE -> Icons.Default.FolderZip
+                        FileKind.APK -> Icons.Default.Android
+                        FileKind.CODE -> Icons.Default.Code
+                        FileKind.OTHER -> Icons.Default.InsertDriveFile
+                    },
+                    contentDescription = classification.kind.label,
+                    tint = tint,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

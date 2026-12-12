@@ -63,7 +63,8 @@ internal data class TransferRecord(
     val error: String,
     val fileUri: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val thumbnailUrl: String = ""
 ) {
     val progress: Float
         get() = if (totalBytes > 0L) (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
@@ -101,7 +102,8 @@ internal object ResumableDownloadEngine {
         description: String = "Descarga directa",
         userAgent: String = "",
         referer: String = "",
-        cookie: String = ""
+        cookie: String = "",
+        thumbnailUrl: String = ""
     ): String {
         val parsed = Uri.parse(url)
         require(parsed.scheme in setOf("http", "https") && !parsed.host.isNullOrBlank()) {
@@ -130,7 +132,8 @@ internal object ResumableDownloadEngine {
             error = "",
             fileUri = "",
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
+            thumbnailUrl = normalizeThumbnailUrl(thumbnailUrl)
         )
         synchronized(lock) {
             val records = readRecords(context).toMutableList()
@@ -361,6 +364,17 @@ internal object ResumableDownloadEngine {
         return "${System.currentTimeMillis()}_$desiredName"
     }
 
+    private fun normalizeThumbnailUrl(raw: String): String {
+        val value = raw.trim()
+        if (value.isBlank()) return ""
+        val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return ""
+        return if (uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
+            uri.toString()
+        } else {
+            ""
+        }
+    }
+
     private fun readRecords(context: Context): List<TransferRecord> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(RECORDS_KEY, "[]") ?: "[]"
         val array = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
@@ -387,7 +401,8 @@ internal object ResumableDownloadEngine {
                         error = o.optString("error"),
                         fileUri = o.optString("fileUri"),
                         createdAt = o.optLong("createdAt"),
-                        updatedAt = o.optLong("updatedAt")
+                        updatedAt = o.optLong("updatedAt"),
+                        thumbnailUrl = normalizeThumbnailUrl(o.optString("thumbnailUrl"))
                     )
                 )
             }
@@ -416,6 +431,7 @@ internal object ResumableDownloadEngine {
                     .put("fileUri", record.fileUri)
                     .put("createdAt", record.createdAt)
                     .put("updatedAt", record.updatedAt)
+                    .put("thumbnailUrl", record.thumbnailUrl)
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
