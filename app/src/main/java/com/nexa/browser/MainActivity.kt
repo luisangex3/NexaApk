@@ -503,6 +503,10 @@ private fun NexaApp(
                     AppScreen.ANIME -> AnimeSearchScreen(
                         initialQuery = animeInitialQuery,
                         onBack = { screen = AppScreen.SEARCH },
+                        onSearchWeb = { query ->
+                            searchInitialQuery = query
+                            screen = AppScreen.SEARCH
+                        },
                         onOpenUrl = { target ->
                             address = target
                             webView.loadUrl(target)
