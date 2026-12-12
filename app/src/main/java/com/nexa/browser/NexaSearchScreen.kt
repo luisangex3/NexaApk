@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,7 +78,8 @@ internal fun NexaSearchScreen(
     initialQuery: String,
     onBack: () -> Unit,
     onOpenWeb: (String) -> Unit,
-    onOpenAnime: (String) -> Unit
+    onOpenAnime: (String) -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     var query by remember { mutableStateOf(initialQuery) }
     var submitted by remember { mutableStateOf(initialQuery) }
@@ -93,8 +95,22 @@ internal fun NexaSearchScreen(
     var aiSummary by remember { mutableStateOf("") }
     var aiSummaryError by remember { mutableStateOf("") }
     var aiSummaryLoading by remember { mutableStateOf(false) }
+    var popularRanking by remember { mutableStateOf(emptyList<AnimeEntry>()) }
+    var popularLoading by remember { mutableStateOf(false) }
+    var popularCategory by remember { mutableStateOf("Para ti") }
     val scope = rememberCoroutineScope()
     val historyContext = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        popularLoading = true
+        val (trending, popular) = coroutineScope {
+            val trendingTask = async { runCatching { AnimeCatalogRepository.discoverTrending() } }
+            val popularTask = async { runCatching { AnimeCatalogRepository.discoverPopular() } }
+            trendingTask.await() to popularTask.await()
+        }
+        popularRanking = (trending.getOrDefault(emptyList()) + popular.getOrDefault(emptyList())).distinctBy { it.id }
+        popularLoading = false
+    }
 
     fun summarizeSearchResults() {
         if (aiSummaryLoading || submitted.isBlank()) return
@@ -245,8 +261,8 @@ internal fun NexaSearchScreen(
                 Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = SearchText)
             }
             Column(Modifier.weight(1f)) {
-                Text("Buscar en Nexa", color = SearchText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Anime, series, vídeos y páginas web", color = SearchMuted, fontSize = 11.sp)
+                Text("Buscar", color = SearchText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Historial, tendencias y resultados", color = SearchMuted, fontSize = 11.sp)
             }
             Box(
                 Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF22395F)),
@@ -255,32 +271,6 @@ internal fun NexaSearchScreen(
                 Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = SearchAccent, modifier = Modifier.size(21.dp))
             }
         }
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            singleLine = true,
-            placeholder = { Text("Ej. Solo Leveling temporada 1", color = SearchMuted, fontSize = 13.sp) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = SearchMuted) },
-            trailingIcon = {
-                IconButton(onClick = { runSearch(query) }, enabled = query.trim().length >= 2 && !loading) {
-                    Icon(Icons.Default.Search, contentDescription = "Buscar", tint = SearchAccent)
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
-            shape = RoundedCornerShape(19.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = SearchText,
-                unfocusedTextColor = SearchText,
-                focusedContainerColor = SearchSurface,
-                unfocusedContainerColor = SearchSurface,
-                focusedBorderColor = SearchAccent,
-                unfocusedBorderColor = Color(0xFF2B3341),
-                cursorColor = SearchAccent
-            )
-        )
 
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -318,19 +308,79 @@ internal fun NexaSearchScreen(
                 contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Text(
-                        if (submitted.isBlank()) "Escribe algo para empezar" else "Resultados para “$submitted”",
-                        color = SearchText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    )
-                    Text(
-                        "${anime.size} títulos · ${web.size} páginas encontradas",
-                        color = SearchMuted,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
+                if (submitted.isBlank()) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Historial", color = SearchText, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = onOpenHistory) { Text("Historial completo  ›", color = SearchMuted, fontSize = 10.sp) }
+                        }
+                    }
+                    val recent = SearchHistoryStore.history(historyContext).take(5)
+                    if (recent.isEmpty()) {
+                        item { Text("Tus búsquedas recientes aparecerán aquí.", color = SearchMuted, fontSize = 11.sp) }
+                    } else {
+                        items(recent, key = { "recent-${it.query}" }) { item ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    query = item.query
+                                    runSearch(item.query)
+                                }.padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.History, contentDescription = null, tint = SearchMuted, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(item.query, color = SearchText, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                Icon(Icons.Default.ArrowForward, contentDescription = null, tint = SearchMuted, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                    item {
+                        Text("Ranking popular", color = SearchText, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 9.dp))
+                    }
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            listOf("Para ti", "Películas", "Series", "Anime", "Minidramas").forEach { category ->
+                                FilterChip(
+                                    selected = popularCategory == category,
+                                    onClick = { popularCategory = category },
+                                    label = { Text(category, fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                    }
+                    val ranking = when (popularCategory) {
+                        "Películas" -> popularRanking.filter { it.format == "MOVIE" }
+                        "Series" -> popularRanking.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
+                        "Minidramas" -> popularRanking.filter { it.format in listOf("TV_SHORT", "ONA") }
+                        else -> popularRanking
+                    }.take(10)
+                    if (popularLoading) {
+                        item { CircularProgressIndicator(color = SearchAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp) }
+                    } else if (ranking.isNotEmpty()) {
+                        items(ranking, key = { "popular-${it.id}" }) { item ->
+                            AnimeSearchResultCard(item = item, onOpen = { onOpenAnime(item.title) })
+                        }
+                    } else {
+                        item { Text("No hay títulos disponibles en esta categoría.", color = SearchMuted, fontSize = 11.sp) }
+                    }
+                } else {
+                    item {
+                        Text(
+                            "Resultados para “$submitted”",
+                            color = SearchText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
+                        )
+                        Text(
+                            "${anime.size} títulos · ${web.size} páginas encontradas",
+                            color = SearchMuted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    }
                 }
 
                 if (submitted.isNotBlank()) {
