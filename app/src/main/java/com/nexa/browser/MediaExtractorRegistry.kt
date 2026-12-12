@@ -210,9 +210,9 @@ internal class Html5MediaExtractor : MediaExtractor {
         }
 
         document.select("[data-video-url], [data-video], [data-file], [data-src], [data-mp4], [data-webm], [data-source]").forEach { element ->
-            listOf("data-video-url", "data-video", "data-file", "data-src", "data-mp4", "data-webm", "data-source").forEach { attr ->
+            listOf("data-video-url", "data-video", "data-file", "data-src", "data-mp4", "data-webm", "data-source").forEach attrLoop@ { attr ->
                 val raw = element.attr(attr)
-                if (raw.isBlank()) return@forEach
+                if (raw.isBlank()) return@attrLoop
                 add(
                     raw,
                     element.attr("type"),
