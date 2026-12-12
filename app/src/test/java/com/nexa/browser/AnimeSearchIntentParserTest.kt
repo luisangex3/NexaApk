@@ -46,6 +46,11 @@ class AnimeSearchIntentParserTest {
     }
 
     @Test
+    fun recognizesAccentedSpanishEpisodeLabelsInOpenMediaFiles() {
+        assertEquals(1, OpenLicenseAnimeSource.parseEpisodeNumber("Naruto - Capítulo 01.webm"))
+    }
+
+    @Test
     fun leavesPlainAnimeTitleUnchanged() {
         assertNull(AnimeSearchIntentParser.parse("Naruto"))
     }
