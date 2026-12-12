@@ -8,7 +8,7 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 
 ## Nexa 0.18.1
 
-- PeerTube license validation also recognizes the standard instance API license IDs for CC BY, CC BY-SA, CC BY-ND and Public Domain when the description omits the license URL.
+- PeerTube license validation maps the official API IDs exactly: 1=CC BY, 2=CC BY-SA, 3=CC BY-ND, 7=CC0, 8=Public Domain Mark. NonCommercial variants and All Rights Reserved are excluded when the description omits a license URL.
 - PeerTube NonCommercial license variants remain excluded from Nexa's automatic archive-download list.
 - Added a unit test for license-ID based recognition.
 
