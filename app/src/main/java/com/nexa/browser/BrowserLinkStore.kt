@@ -132,7 +132,7 @@ internal object BrowserLinkStore {
 
     private fun writeFolders(context: Context, folders: List<String>) {
         val array = JSONArray()
-        folders.distinct().take(40).forEach(array::put)
+        folders.distinct().take(40).forEach { array.put(it) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(BOOKMARK_FOLDERS, array.toString())
