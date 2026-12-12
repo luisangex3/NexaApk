@@ -894,11 +894,12 @@ internal object OpenImagesMediaSource : AnimeMediaSource {
         document.select("video source[src]").forEach { source ->
             val url = source.absUrl("src")
             if (!url.startsWith("https://", true)) return@forEach
+            val sourceUri = runCatching { java.net.URI(url) }.getOrNull() ?: return@forEach
             val mime = source.attr("type").substringBefore(';').trim().lowercase(Locale.ROOT)
-            val ext = Uri.parse(url).lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val ext = sourceUri.path.orEmpty().substringAfterLast('/', "").substringAfterLast('.', "").lowercase(Locale.ROOT)
             if (ext !in allowedExtensions || !mime.startsWith("video/")) return@forEach
-            val fileName = Uri.parse(url).lastPathSegment.orEmpty().ifBlank { "$itemTitle.$ext" }
-            val itemId = Uri.parse(pageUrl).pathSegments.lastOrNull().orEmpty()
+            val fileName = sourceUri.path.orEmpty().substringAfterLast('/').ifBlank { "$itemTitle.$ext" }
+            val itemId = runCatching { java.net.URI(pageUrl).path.orEmpty().substringAfterLast('/') }.getOrDefault("")
             output.putIfAbsent(
                 url,
                 AnimeDownloadFile(
