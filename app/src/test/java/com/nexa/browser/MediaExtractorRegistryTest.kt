@@ -175,7 +175,7 @@ class MediaExtractorRegistryTest {
     @Test
     fun reportsTheRegisteredExtractorModules() {
         assertEquals(
-            listOf("runtime_player_api", "html5", "open_graph", "json_ld", "js_literal", "download_attribute"),
+            listOf("public_social_video", "runtime_player_api", "html5", "open_graph", "json_ld", "js_literal", "download_attribute"),
             MediaExtractorRegistry.extractorIds()
         )
     }
