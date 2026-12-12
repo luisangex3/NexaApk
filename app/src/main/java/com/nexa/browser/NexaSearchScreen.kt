@@ -180,13 +180,13 @@ internal fun NexaSearchScreen(
         scope.launch {
             loading = true
             try {
-                val pair = coroutineScope {
-                    val animeTask = async { runCatching { AnimeCatalogRepository.search(normalized) } }
-                    val webTask = async { runCatching { NexaWebSearch.search(normalized) } }
-                    animeTask.await() to webTask.await()
+                val (animeResult, sourceResult) = coroutineScope {
+                    val animeTask = async { runCatching { AnimeCatalogRepository.searchAcrossCatalogs(normalized) } }
+                    val sourceTask = async { runCatching { AnimeCatalogRepository.searchSourcePages(normalized) } }
+                    animeTask.await() to sourceTask.await()
                 }
-                anime = pair.first.getOrDefault(emptyList())
-                web = pair.second.getOrDefault(emptyList())
+                anime = animeResult.getOrDefault(emptyList()).filter { it.isGeneralAudience() }
+                web = sourceResult.getOrDefault(emptyList())
                 youtube = emptyList()
                 facebook = emptyList()
                 youtubeLoadedQuery = ""
@@ -245,7 +245,7 @@ internal fun NexaSearchScreen(
     }
 
     val visibleAnime = activeTab == "Todo" || activeTab == "Anime"
-    val visibleWeb = activeTab == "Todo" || activeTab == "Web"
+    val visibleWeb = activeTab == "Todo" || activeTab == "Fuentes"
     val activePlatformResults = when (activeTab) {
         "YouTube" -> youtube
         "Facebook" -> facebook
@@ -276,7 +276,7 @@ internal fun NexaSearchScreen(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Todo", "Anime", "Web", "YouTube", "Facebook").forEach { tab ->
+            listOf("Todo", "Anime", "Fuentes", "YouTube", "Facebook").forEach { tab ->
                 FilterChip(
                     selected = activeTab == tab,
                     onClick = { selectTab(tab) },
@@ -437,7 +437,7 @@ internal fun NexaSearchScreen(
 
                 if (visibleWeb && web.isNotEmpty()) {
                     item {
-                        SectionHeading("Páginas relacionadas", "Abre una página; Nexa detectará los archivos directos disponibles")
+                        SectionHeading("Fuentes de anime", "Resultados encontrados en los catálogos que configuraste")
                     }
                     items(web, key = { "web-${it.url}" }) { item ->
                         WebSearchResultCard(item = item, label = "Página web", onOpen = { onOpenWeb(item.url) })
