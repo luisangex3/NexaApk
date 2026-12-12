@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
 
 }
 
-private enum class AppScreen { HOME, SEARCH, BROWSER, TABS, DOWNLOADS, AI, ANIME, BOOKMARKS, PROFILE, SETTINGS, WINDOWS }
+private enum class AppScreen { HOME, SEARCH, BROWSER, TABS, DOWNLOADS, AI, ANIME, SOURCES, BOOKMARKS, PROFILE, SETTINGS, WINDOWS }
 
 @androidx.media3.common.util.UnstableApi
 @Composable
@@ -541,7 +541,7 @@ private fun NexaApp(
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenSettings = { screen = AppScreen.SETTINGS }
                     )
-                } else if (screen in setOf(AppScreen.ANIME, AppScreen.DOWNLOADS, AppScreen.AI)) {
+                } else if (screen in setOf(AppScreen.ANIME, AppScreen.DOWNLOADS, AppScreen.AI, AppScreen.SOURCES)) {
                     NexaBottomBar(screen = screen, language = appLanguage, onNavigate = { destination ->
                         when (destination) {
                             AppScreen.ANIME -> {
@@ -587,7 +587,8 @@ private fun NexaApp(
                             SearchHistoryStore.record(context, term)
                             searchReturnScreen = AppScreen.HOME
                             screen = AppScreen.SEARCH
-                        }
+                        },
+                        onOpenSources = { screen = AppScreen.SOURCES }
                     )
                     AppScreen.SEARCH -> DramasFreeSearchScreen(
                         initialQuery = searchInitialQuery,
@@ -596,6 +597,13 @@ private fun NexaApp(
                             screen = AppScreen.BROWSER
                         },
                         onOpenSource = { target ->
+                            navigateInActiveTab(target)
+                            screen = AppScreen.BROWSER
+                        }
+                    )
+                    AppScreen.SOURCES -> AnimeSourceDirectoryScreen(
+                        onBack = { screen = AppScreen.HOME },
+                        onOpenUrl = { target ->
                             navigateInActiveTab(target)
                             screen = AppScreen.BROWSER
                         }
@@ -997,6 +1005,7 @@ private fun NexaBottomBar(screen: AppScreen, language: String, onNavigate: (AppS
         AppScreen.ANIME -> AppScreen.ANIME
         AppScreen.AI -> AppScreen.AI
         AppScreen.DOWNLOADS -> AppScreen.DOWNLOADS
+        AppScreen.SOURCES -> AppScreen.ANIME
         else -> AppScreen.HOME
     }
     Surface(
