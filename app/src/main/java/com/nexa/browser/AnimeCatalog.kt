@@ -105,11 +105,10 @@ internal data class AnimeEntry(
 
 internal fun AnimeEntry.isGeneralAudience(): Boolean {
     if (isAdult) return false
-    val rating = contentRating.lowercase(Locale.ROOT)
-    val restrictedRatings = listOf("r18", "r-18", "rx", "nc-17", "xxx", "adult")
-    if (restrictedRatings.any(rating::contains)) return false
-    val restrictedGenres = setOf("adult", "ecchi", "erotica")
-    return genres.none { it.trim().lowercase(Locale.ROOT) in restrictedGenres }
+    val metadata = (title + " " + genres.joinToString(" ") + " " + contentRating).lowercase(Locale.ROOT)
+    val restrictedLabels = listOf("hentai", "ecchi", "r18", "r-18", "rx", "nc-17", "xxx", "adult")
+    if (restrictedLabels.any(metadata::contains)) return false
+    return true
 }
 
 internal data class AnimeDownloadFile(
@@ -1542,8 +1541,7 @@ internal fun AnimeSearchScreen(
                 onSelectRecommendation = { openAnime(it) },
                 onOpenPage = onOpenUrl,
                 onSearchEpisode = onSearchWeb,
-                onOpenDownloads = { openAuthorizedDownloads(currentAnime) },
-                onOpenEpisodeDownloads = { episode -> openAuthorizedDownloads(currentAnime, episode) }
+                onOpenDownloads = { openAuthorizedDownloads(currentAnime) }
             )
         }
         return
@@ -2123,8 +2121,7 @@ private fun AnimeSearchDetailScreen(
     onSelectRecommendation: (AnimeEntry) -> Unit,
     onOpenPage: (String) -> Unit,
     onSearchEpisode: (String) -> Unit,
-    onOpenDownloads: () -> Unit,
-    onOpenEpisodeDownloads: (Int) -> Unit
+    onOpenDownloads: () -> Unit
 ) {
     val registeredEpisodes = (anime.episodes ?: 0).coerceAtMost(2000)
     val episodePreview = (1..registeredEpisodes.coerceAtMost(20)).toList()
