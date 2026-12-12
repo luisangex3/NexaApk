@@ -2534,7 +2534,7 @@ private const val MEDIA_SCAN_SCRIPT = """(() => {
   try {
     document.querySelectorAll('script').forEach(script => {
       const text = script.textContent || '';
-      const pattern = /(?:https?:\\/\\/|\\/)[^"'\\s<>\\\\]+?\\.(?:m3u8|mpd)(?:\\?[^"'\\s<>\\\\]*)?/ig;
+      const pattern = /[A-Za-z0-9:/._?&=%-]+\\.(?:m3u8|mpd)(?:\\?[A-Za-z0-9:/._?&=%-]*)?/ig;
       let match;
       while ((match = pattern.exec(text)) !== null) addStream(match[0], 'JavaScript público');
     });
