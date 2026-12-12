@@ -747,6 +747,9 @@ internal object AnimeProviderLinks {
 
     /** NFAJ streams early Japanese animation; its site prohibits unauthorized copying. */
     const val japaneseAnimatedFilmClassics: String = "https://animation.filmarchives.jp/en/"
+
+    /** Open Images provides audiovisual material under item-specific CC or public-domain terms. */
+    const val openImagesArchive: String = "https://www.openimages.eu/media.en"
 }
 
 /**
@@ -1537,8 +1540,12 @@ private fun AnimeDownloadDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Anime japonés clásico", fontSize = 10.sp, maxLines = 1) }
                             }
+                            OutlinedButton(
+                                onClick = { onOpenUrl(AnimeProviderLinks.openImagesArchive) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Buscar animación en Open Images (Creative Commons)", fontSize = 10.sp) }
                             Text(
-                                "Los archivos históricos son para consulta: revisa los derechos de cada obra. NFAJ prohíbe la copia no autorizada y no se integra como descarga automática.",
+                                "Open Images incluye material CC y de dominio público: revisa la licencia y atribución de cada obra (algunas licencias limitan el uso comercial). LoC requiere comprobar derechos por título; NFAJ no permite copias no autorizadas. Estos archivos históricos no se integran como episodios comerciales automáticos.",
                                 color = Color(0xFF9DAFA3),
                                 fontSize = 9.sp,
                                 lineHeight = 13.sp
