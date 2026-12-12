@@ -155,6 +155,7 @@ internal fun NexaHistoryScreen(
                         val host = Uri.parse(entry.url).host.orEmpty().removePrefix("www.")
                         val favicon = if (host.isNotBlank()) "https://$host/favicon.ico" else ""
                         var faviconFailed by remember(entry.url) { mutableStateOf(false) }
+                        var thumbnailFailed by remember(entry.url) { mutableStateOf(false) }
                         Row(
                             Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(17.dp))
@@ -169,13 +170,20 @@ internal fun NexaHistoryScreen(
                                     .background(Color(0xFF1B2A40)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                val preview = entry.thumbnailUrl.ifBlank { favicon }
-                                if (preview.isNotBlank() && (!faviconFailed || entry.thumbnailUrl.isNotBlank())) {
+                                if (entry.thumbnailUrl.isNotBlank() && !thumbnailFailed) {
                                     AsyncImage(
-                                        model = preview,
-                                        contentDescription = if (entry.thumbnailUrl.isNotBlank()) "Portada de ${entry.title}" else localizedNexaText(language, "site_icon"),
-                                        contentScale = if (entry.thumbnailUrl.isNotBlank()) ContentScale.Crop else ContentScale.Fit,
+                                        model = entry.thumbnailUrl,
+                                        contentDescription = "Portada de ${entry.title}",
+                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
+                                        onError = { thumbnailFailed = true }
+                                    )
+                                } else if (favicon.isNotBlank() && !faviconFailed) {
+                                    AsyncImage(
+                                        model = favicon,
+                                        contentDescription = localizedNexaText(language, "site_icon"),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(27.dp),
                                         onError = { faviconFailed = true }
                                     )
                                 } else {
