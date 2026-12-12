@@ -113,7 +113,9 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run tests, lint and build APK
+      - name: Run unit tests, live media smoke tests, lint and build APK
+        env:
+          NEXA_LIVE_MEDIA_TESTS: "true"
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
       - name: Upload APK
