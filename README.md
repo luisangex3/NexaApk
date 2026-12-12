@@ -247,7 +247,7 @@ No se añade todavía el wrapper `youtubedl-android`: el proyecto consultado pub
 GitHub Actions ejecuta `NexaLiveMediaSmokeTest` con `NEXA_LIVE_MEDIA_TESTS=true`:
 
 - MDN: valida las URLs públicas del vídeo Flower MP4/WebM bajo CC0 y comprueba que los archivos responden con MIME de vídeo. En CI, el HTML del ejemplo puede omitir el marcado multimedia dinámico, así que este test no afirma que haya extraído etiquetas `<video>` de esa respuesta.
-- Wikimedia Commons: `https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm`. El test analiza el HTML público real, detecta el enlace al WebM original y comprueba la respuesta del archivo. La página declara CC BY-SA 4.0; respeta la atribución y los términos de esa licencia si reutilizas el material.
+- Wikimedia Commons: comprueba el WebM original público en `upload.wikimedia.org` mediante una petición de un solo byte y valida que Nexa reconoce el tipo de archivo. La ficha HTML de Commons puede responder con restricciones temporales en CI, por lo que su extracción HTML se valida con las pruebas unitarias locales. El material declara CC BY-SA 4.0; respeta la atribución y los términos de esa licencia si reutilizas el archivo.
 
 Las comprobaciones de archivos usan una petición de un solo byte para confirmar que responden como vídeo sin descargar el contenido completo. Si el proveedor externo está temporalmente fuera de servicio, la prueba puede fallar aunque las pruebas unitarias locales sigan funcionando.
 

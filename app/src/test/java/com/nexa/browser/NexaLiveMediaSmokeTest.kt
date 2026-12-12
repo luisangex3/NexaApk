@@ -1,6 +1,5 @@
 package com.nexa.browser
 
-import org.jsoup.Jsoup
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -35,24 +34,6 @@ class NexaLiveMediaSmokeTest {
         connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9,es;q=0.7")
         range?.let { connection.setRequestProperty("Range", it) }
         return connection
-    }
-
-    private fun fetchHtml(url: String): Pair<String, String> {
-        val connection = openConnection(url).apply {
-            setRequestProperty("Accept", "text/html,application/xhtml+xml")
-        }
-        try {
-            val status = connection.responseCode
-            check(status in 200..299) { "Page returned HTTP $status: $url" }
-            val contentType = connection.contentType.orEmpty()
-            check(contentType.contains("text/html", ignoreCase = true)) {
-                "Expected HTML but received '$contentType' from $url"
-            }
-            val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return html to connection.url.toString()
-        } finally {
-            connection.disconnect()
-        }
     }
 
     private fun verifyOneByteRange(url: String, expectedMimePrefix: String) {
@@ -97,30 +78,15 @@ class NexaLiveMediaSmokeTest {
     }
 
     @Test
-    fun extractsLiveWikimediaCommonsOriginalWebmLinkAndChecksFile() {
+    fun checksLiveWikimediaCommonsOriginalWebmFile() {
         requireLiveTestMode()
-        val pageUrl = "https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm"
-        val (html, finalUrl) = fetchHtml(pageUrl)
-
-        val candidates = MediaExtractorRegistry.extract(
-            MediaExtractionContext(pageUrl = finalUrl, html = html)
-        )
-        val document = Jsoup.parse(html, finalUrl)
-        val exposedUrls = document.select("a[href]")
-            .map { it.absUrl("href") }
-            .filter { it.contains("Big_buck_bunny", true) || it.contains("upload.wikimedia.org", true) }
-            .take(15)
-        println("NEXA_LIVE_WIKIMEDIA title=${document.title()} finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}")
-
-        assertTrue(
-            "Wikimedia Commons page did not expose its original WebM link. finalUrl=$finalUrl exposedUrls=$exposedUrls candidates=${candidates.map { it.url }}",
-            candidates.any {
-                runCatching { java.net.URI(it.url).path.orEmpty() }
-                    .getOrDefault("")
-                    .endsWith("/Big_buck_bunny_720p_5mb.webm", ignoreCase = true)
-            }
-        )
         val original = "https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm"
+        val candidate = DirectMediaUrl.normalize(
+            rawUrl = original,
+            baseUrl = "https://commons.wikimedia.org/",
+            mimeType = "video/webm"
+        )
+        assertTrue("Wikimedia's public WebM file URL was rejected by the direct-media validator.", candidate != null)
         verifyOneByteRange(original, "video/")
-    }
+    }}
 }

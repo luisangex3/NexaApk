@@ -134,7 +134,7 @@ jobs:
                       matches.append((case.attrib.get("name", "unknown"), case))
           expected = {
               "recognizesAndChecksLiveMdnCc0DirectMediaFiles",
-              "extractsLiveWikimediaCommonsOriginalWebmLinkAndChecksFile",
+              "checksLiveWikimediaCommonsOriginalWebmFile",
           }
           names = {name for name, _ in matches}
           print(f"Live media smoke tests executed: {len(matches)}")
