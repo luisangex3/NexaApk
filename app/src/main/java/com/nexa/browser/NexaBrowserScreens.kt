@@ -153,7 +153,7 @@ internal fun BrowserTabsScreen(
             Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(
-                        if (incognitoSelected) Icons.Default.Shield else Icons.Default.Tabs,
+                        if (incognitoSelected) Icons.Default.Shield else Icons.Default.Apps,
                         contentDescription = null,
                         tint = Color(0xFF78869B),
                         modifier = Modifier.size(45.dp)
@@ -319,58 +319,110 @@ internal fun NexaProfileDashboard(
     history: List<BrowserLink>,
     bookmarkCount: Int,
     downloadCount: Int,
+    tabCount: Int,
     onBack: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenRecent: (String) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenTabs: () -> Unit,
+    onOpenBrowser: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(TabsBg)) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = TabsWhite) }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = TabsWhite)
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("Mi Nexa", color = TabsWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Text("Tu actividad y navegación en este dispositivo", color = TabsMuted, fontSize = 11.sp)
+                        Text("Tu navegador, tus archivos y tu actividad", color = TabsMuted, fontSize = 11.sp)
                     }
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF253C61)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Person, contentDescription = null, tint = TabsBlue, modifier = Modifier.size(25.dp))
+                    Box(
+                        Modifier.size(43.dp).clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(Color(0xFF276FD0), Color(0xFF8AABF0)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                 }
             }
+
             item {
                 Surface(
                     color = Color(0xFF17263A),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBrowser)
                 ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF2671CD), Color(0xFF79A9F4)))), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(52.dp).clip(RoundedCornerShape(17.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF2671CD), Color(0xFF79A9F4)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Language, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Nexa Browser", color = TabsWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Navegación privada, pestañas y descargas en un solo lugar.", color = Color(0xFFB7C7DD), fontSize = 10.sp, lineHeight = 14.sp)
+                            Text("Abrir navegador  ›", color = Color(0xFF9CC2FF), fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tu actividad", color = TabsWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        Text("Guardada en este dispositivo", color = TabsMuted, fontSize = 9.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProfileStat("Marcadores", bookmarkCount.toString(), Icons.Default.BookmarkBorder, Modifier.weight(1f), onOpenBookmarks)
+                        ProfileStat("Historial", history.size.toString(), Icons.Default.History, Modifier.weight(1f), onOpenHistory)
+                        ProfileStat("Descargas", downloadCount.toString(), Icons.Default.Download, Modifier.weight(1f), onOpenDownloads)
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    color = TabsCard,
+                    shape = RoundedCornerShape(19.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenTabs)
+                ) {
+                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF25344C)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Apps, contentDescription = null, tint = TabsBlue, modifier = Modifier.size(23.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Tu espacio Nexa", color = TabsWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Historial, marcadores y descargas guardados localmente.", color = Color(0xFFB7C7DD), fontSize = 10.sp, lineHeight = 14.sp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Pestañas abiertas", color = TabsWhite, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text("$tabCount pestañas · Normal e incógnito", color = TabsMuted, fontSize = 10.sp)
                         }
                         Icon(Icons.Default.ArrowForward, contentDescription = null, tint = TabsBlue)
                     }
                 }
             }
+
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Continuar navegando", color = TabsWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        Text("Seguir explorando", color = TabsWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = onOpenHistory) { Text("Todo  ›", color = TabsBlue, fontSize = 11.sp) }
                     }
                     if (history.isEmpty()) {
                         Surface(color = TabsCard, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                            Text("Las páginas que visites aparecerán aquí.", color = TabsMuted, fontSize = 11.sp, modifier = Modifier.padding(16.dp))
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Todavía no hay páginas recientes", color = TabsWhite, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text("Cuando navegues por Nexa, tus páginas aparecerán aquí.", color = TabsMuted, fontSize = 10.sp)
+                            }
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -381,7 +433,11 @@ internal fun NexaProfileDashboard(
                                     modifier = Modifier.weight(1f).clickable { onOpenRecent(item.url) }
                                 ) {
                                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Box(Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF243651)), contentAlignment = Alignment.Center) {
+                                        Box(
+                                            Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(10.dp))
+                                                .background(Brush.linearGradient(listOf(Color(0xFF243651), Color(0xFF172131)))),
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Icon(Icons.Default.Language, contentDescription = null, tint = TabsBlue, modifier = Modifier.size(26.dp))
                                         }
                                         Text(item.title.ifBlank { item.url }, color = TabsWhite, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -393,26 +449,21 @@ internal fun NexaProfileDashboard(
                     }
                 }
             }
+
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProfileStat("Marcadores", bookmarkCount.toString(), Icons.Default.BookmarkBorder, Modifier.weight(1f), onOpenBookmarks)
-                    ProfileStat("Historial", history.size.toString(), Icons.Default.History, Modifier.weight(1f), onOpenHistory)
-                    ProfileStat("Descargas", downloadCount.toString(), Icons.Default.Download, Modifier.weight(1f), onOpenDownloads)
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Herramientas", color = TabsWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
-                    ProfileRow(Icons.Default.History, "Historial de navegación", "Revisa o elimina tus visitas", onOpenHistory)
+                    ProfileRow(Icons.Default.Language, "Navegador", "Abrir una página o buscar en la web", onOpenBrowser)
+                    ProfileRow(Icons.Default.Apps, "Pestañas", "Cambiar entre ventanas normales e incógnito", onOpenTabs)
+                    ProfileRow(Icons.Default.History, "Historial", "Revisar o eliminar tus visitas", onOpenHistory)
                     ProfileRow(Icons.Default.BookmarkBorder, "Marcadores", "Tus páginas guardadas", onOpenBookmarks)
                     ProfileRow(Icons.Default.Download, "Gestor de descargas", "Progreso, pausas y archivos", onOpenDownloads)
-                    ProfileRow(Icons.Default.Settings, "Ajustes", "Privacidad, datos e IA", onOpenSettings)
+                    ProfileRow(Icons.Default.Settings, "Ajustes", "Privacidad, ahorro de datos y notificaciones", onOpenSettings)
                 }
             }
         }
     }
 }
-
 @Composable
 private fun ProfileStat(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
     Surface(color = TabsCard, shape = RoundedCornerShape(16.dp), modifier = modifier.clickable(onClick = onClick)) {
