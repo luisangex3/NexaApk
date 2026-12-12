@@ -13,7 +13,10 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 - Search history now stores web and anime searches separately from visited-link history. The links tab shows the website favicon and lets users reopen pages.
 - Added Spanish, English, Portuguese and French options for Home, navigation, Settings and History. Other screens are not fully translated yet.
 - AI provider keys entered by the user are stored encrypted using Android Keystore. No shared API key is embedded in the APK.
-- Added an on-demand AI summary action to web search; the chat remains a separate conversational assistant.
+- Added an on-demand AI summary action to web search; the chat remains a separate conversational assistant. The model summarizes retrieved results only after the user taps the button.
+- Added named public-page extractors for Facebook, Instagram, Vimeo, Dailymotion, Reddit, X and TikTok. They only accept direct media URLs exposed by HTML5/Open Graph metadata; protected embeds and private video APIs are not resolved.
+- Android share intents can open a shared public Facebook URL in Nexa; a downloadable file appears only when the page exposes a normal direct media URL.
+- PeerTube searches public instances and only accepts videos with `downloadEnabled=true`, a recognized license URL, and a direct downloadable video file.
 - Direct media detection remains limited to public media URLs and downloads explicitly exposed by the source. No DRM/private-video bypass is included.
 
 ### Nexa 0.17.2
