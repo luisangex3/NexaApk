@@ -265,6 +265,7 @@ private fun NexaApp(
     var searchReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var animeInitialQuery by remember { mutableStateOf("") }
     var animeReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
+    var tabsReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var aiPrompt by remember { mutableStateOf("") }
     var downloadMessage by remember { mutableStateOf("") }
     var showMessage by remember { mutableStateOf(false) }
@@ -512,15 +513,25 @@ private fun NexaApp(
         Scaffold(
             containerColor = Black,
             bottomBar = {
-                if (screen == AppScreen.HOME || screen == AppScreen.SEARCH) {
+                if (screen == AppScreen.HOME) {
+                    NexaBottomBar(onNavigate = { destination ->
+                        when (destination) {
+                            AppScreen.TABS -> tabsReturnScreen = AppScreen.HOME
+                            AppScreen.ANIME -> {
+                                animeInitialQuery = ""
+                                animeReturnScreen = AppScreen.HOME
+                            }
+                            else -> Unit
+                        }
+                        screen = destination
+                    })
+                } else if (screen == AppScreen.SEARCH) {
                     NexaSeekeeBrowserBar(
-                        query = if (screen == AppScreen.HOME) homeQuery else searchInitialQuery,
+                        query = searchInitialQuery,
                         tabCount = browserTabs.size,
-                        onQueryChange = { value ->
-                            if (screen == AppScreen.HOME) homeQuery = value else searchInitialQuery = value
-                        },
+                        onQueryChange = { searchInitialQuery = it },
                         onSubmit = {
-                            val typed = if (screen == AppScreen.HOME) homeQuery.trim() else searchInitialQuery.trim()
+                            val typed = searchInitialQuery.trim()
                             if (typed.isNotEmpty()) {
                                 if (looksLikeUrl(typed)) {
                                     address = normalizeUrl(typed)
@@ -534,24 +545,13 @@ private fun NexaApp(
                                 }
                             }
                         },
-                        onBack = { if (screen == AppScreen.SEARCH) screen = searchReturnScreen else screen = AppScreen.HOME },
+                        onBack = { screen = searchReturnScreen },
                         onHome = { screen = AppScreen.HOME },
-                        onOpenTabs = { screen = AppScreen.TABS },
+                        onOpenTabs = { tabsReturnScreen = AppScreen.SEARCH; screen = AppScreen.TABS },
                         onOpenHistory = { screen = AppScreen.WINDOWS },
                         onOpenDownloads = { screen = AppScreen.DOWNLOADS },
                         onOpenSettings = { screen = AppScreen.SETTINGS }
                     )
-                } else if (screen in setOf(AppScreen.ANIME, AppScreen.DOWNLOADS, AppScreen.AI, AppScreen.SOURCES)) {
-                    NexaBottomBar(screen = screen, language = appLanguage, onNavigate = { destination ->
-                        when (destination) {
-                            AppScreen.ANIME -> {
-                                animeInitialQuery = ""
-                                animeReturnScreen = AppScreen.HOME
-                            }
-                            else -> Unit
-                        }
-                        screen = destination
-                    })
                 }
             }
         ) { padding ->
@@ -580,15 +580,44 @@ private fun NexaApp(
                 ) { targetScreen ->
                     when (targetScreen) {
                     AppScreen.HOME -> NexaSeekeeHomeScreen(
-                        recentSearches = SearchHistoryStore.history(context).take(5),
+                        query = homeQuery,
+                        onQueryChange = { homeQuery = it },
+                        recentSearches = SearchHistoryStore.history(context).take(1),
                         onSearch = { term ->
-                            homeQuery = term
-                            searchInitialQuery = term
-                            SearchHistoryStore.record(context, term)
-                            searchReturnScreen = AppScreen.HOME
-                            screen = AppScreen.SEARCH
+                            val typed = term.trim()
+                            if (typed.isNotEmpty()) {
+                                if (looksLikeUrl(typed)) {
+                                    navigateInActiveTab(normalizeUrl(typed))
+                                    screen = AppScreen.BROWSER
+                                } else {
+                                    homeQuery = typed
+                                    searchInitialQuery = typed
+                                    SearchHistoryStore.record(context, typed)
+                                    searchReturnScreen = AppScreen.HOME
+                                    screen = AppScreen.SEARCH
+                                }
+                            }
                         },
-                        onOpenSources = { screen = AppScreen.SOURCES }
+                        onNavigate = { destination ->
+                            when (destination) {
+                                "anime" -> {
+                                    animeInitialQuery = ""
+                                    animeReturnScreen = AppScreen.HOME
+                                    screen = AppScreen.ANIME
+                                }
+                                "sources" -> screen = AppScreen.SOURCES
+                                "history" -> screen = AppScreen.WINDOWS
+                                "bookmarks" -> screen = AppScreen.BOOKMARKS
+                                "tabs" -> {
+                                    tabsReturnScreen = AppScreen.HOME
+                                    screen = AppScreen.TABS
+                                }
+                                "downloads" -> screen = AppScreen.DOWNLOADS
+                                "ai" -> screen = AppScreen.AI
+                                "settings" -> screen = AppScreen.SETTINGS
+                                else -> Unit
+                            }
+                        }
                     )
                     AppScreen.SEARCH -> DramasFreeSearchScreen(
                         initialQuery = searchInitialQuery,
@@ -621,7 +650,7 @@ private fun NexaApp(
                         },
                         incognitoSelected = browserTabs.firstOrNull { it.id == activeTabId }?.isIncognito ?: false,
                         incognitoSupported = incognitoSupported,
-                        onBack = { screen = AppScreen.BROWSER },
+                        onBack = { screen = tabsReturnScreen },
                         onSelectMode = { privateMode ->
                             val existing = browserTabs.firstOrNull { it.isIncognito == privateMode }
                             if (existing != null) {
@@ -649,7 +678,7 @@ private fun NexaApp(
                         address = address,
                         tabCount = browserTabs.size,
                         incognito = activeTab.isIncognito,
-                        onOpenTabs = { screen = AppScreen.TABS },
+                        onOpenTabs = { tabsReturnScreen = AppScreen.BROWSER; screen = AppScreen.TABS },
                         onNewTab = { createBrowserTab(activeTab.isIncognito); screen = AppScreen.BROWSER },
                         onAddressChange = { address = it },
                         onLoad = { entered ->
@@ -782,10 +811,19 @@ private fun NexaApp(
                         },
                         onOpenProfile = { screen = AppScreen.PROFILE }
                     )
-                    AppScreen.BOOKMARKS -> SavedLinksScreen(
-                        title = "Marcadores",
-                        isHistory = false,
-                        onOpen = { url -> navigateInActiveTab(url) }
+                    AppScreen.BOOKMARKS -> NexaSeekeeLibraryScreen(
+                        initialTab = "bookmarks",
+                        onOpenLink = { url ->
+                            navigateInActiveTab(url)
+                            screen = AppScreen.BROWSER
+                        },
+                        onRepeatSearch = { term ->
+                            searchInitialQuery = term
+                            SearchHistoryStore.record(context, term)
+                            searchReturnScreen = AppScreen.HOME
+                            screen = AppScreen.SEARCH
+                        },
+                        onBack = { screen = AppScreen.HOME }
                     )
                     AppScreen.PROFILE -> NexaProfileDashboard(
                         history = BrowserLinkStore.history(context),
@@ -812,8 +850,8 @@ private fun NexaApp(
                             settingsPrefs.edit().putString("language", selected).apply()
                         }
                     )
-                    AppScreen.WINDOWS -> NexaHistoryScreen(
-                        language = appLanguage,
+                    AppScreen.WINDOWS -> NexaSeekeeLibraryScreen(
+                        initialTab = "history",
                         onOpenLink = { url ->
                             navigateInActiveTab(url)
                             screen = AppScreen.BROWSER
@@ -823,7 +861,8 @@ private fun NexaApp(
                             SearchHistoryStore.record(context, term)
                             searchReturnScreen = AppScreen.WINDOWS
                             screen = AppScreen.SEARCH
-                        }
+                        },
+                        onBack = { screen = AppScreen.HOME }
                     )
                     }
                 }
@@ -999,33 +1038,25 @@ private fun SavedLinksScreen(
 }
 
 @Composable
-private fun NexaBottomBar(screen: AppScreen, language: String, onNavigate: (AppScreen) -> Unit) {
-    val selected = when (screen) {
-        AppScreen.SEARCH -> AppScreen.SEARCH
-        AppScreen.ANIME -> AppScreen.ANIME
-        AppScreen.AI -> AppScreen.AI
-        AppScreen.DOWNLOADS -> AppScreen.DOWNLOADS
-        AppScreen.SOURCES -> AppScreen.ANIME
-        else -> AppScreen.HOME
-    }
+private fun NexaBottomBar(onNavigate: (AppScreen) -> Unit) {
     Surface(
-        color = Color(0xFF111722),
-        shape = RoundedCornerShape(26.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252F40)),
+        color = Color(0xFF171B21),
+        shape = RoundedCornerShape(28.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252B35)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 4.dp)
+            .padding(start = 18.dp, end = 18.dp, bottom = 10.dp, top = 4.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 7.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomItem(Icons.Default.Home, localizedNexaText(language, "home"), selected == AppScreen.HOME) { onNavigate(AppScreen.HOME) }
-            BottomItem(Icons.Default.Search, localizedNexaText(language, "search"), selected == AppScreen.SEARCH) { onNavigate(AppScreen.SEARCH) }
-            BottomItem(Icons.Default.Movie, localizedNexaText(language, "anime"), selected == AppScreen.ANIME) { onNavigate(AppScreen.ANIME) }
-            BottomItem(Icons.Default.Download, localizedNexaText(language, "downloads"), selected == AppScreen.DOWNLOADS) { onNavigate(AppScreen.DOWNLOADS) }
-            BottomItem(Icons.Default.AutoAwesome, localizedNexaText(language, "ai"), selected == AppScreen.AI) { onNavigate(AppScreen.AI) }
+            BottomItem(Icons.Default.Apps, "Ventanas", false) { onNavigate(AppScreen.TABS) }
+            BottomItem(Icons.Default.Star, "Marcadores", false) { onNavigate(AppScreen.BOOKMARKS) }
+            BottomItem(Icons.Default.AutoAwesome, "Chat con IA", false) { onNavigate(AppScreen.AI) }
+            BottomItem(Icons.Default.Download, "Descargar", false) { onNavigate(AppScreen.DOWNLOADS) }
+            BottomItem(Icons.Default.Person, "Mi perfil", false) { onNavigate(AppScreen.PROFILE) }
         }
     }
 }
