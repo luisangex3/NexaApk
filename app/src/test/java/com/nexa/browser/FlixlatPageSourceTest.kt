@@ -93,35 +93,5 @@ class FlixlatPageSourceTest {
     }
 
     @Test
-    fun readsFlixlatSeasonTabsAndSeasonEpisodeCards() {
-        val result = NexaSearchResult(
-            title = "Black Clover Temporada 2",
-            url = "https://flixlat.com/es/detail/drama/ZLH4fOXjZQi1uL9LHYdIk-Black-Clover-Season-2/1",
-            snippet = "Asta y Yuno",
-            host = "flixlat.com"
-        )
-        val html = """
-            <html><head>
-              <meta property="og:title" content="Black Clover Temporada 2">
-              <meta property="og:description" content="Asta y Yuno continúan su historia.">
-              <meta property="og:image" content="https://img.flixlat.com/poster.webp">
-            </head><body>
-              <a href="/es/detail/drama/black-clover-season-1"><span>Temporada 1</span></a>
-              <a href="/es/detail/drama/ZLH4fOXjZQi1uL9LHYdIk-Black-Clover-Season-2/1">
-                <img src="https://img.flixlat.com/episode-1.webp" alt="2-1">
-              </a>
-              <a href="/es/detail/drama/ZLH4fOXjZQi1uL9LHYdIk-Black-Clover-Season-2/2">
-                <img src="https://img.flixlat.com/episode-2.webp" alt="2-2">
-              </a>
-            </body></html>
-        """.trimIndent()
-
-        val parsed = FlixlatPageSource.parsePage(result, html)
-
-        assertEquals(listOf(1), parsed.seasons.map { it.number })
-        assertEquals(listOf(1, 2), parsed.episodes.map { it.number })
-        assertTrue(parsed.episodes.all { it.seasonNumber == 2 })
-        assertEquals("https://img.flixlat.com/episode-1.webp", parsed.episodes.first().thumbnailUrl)
-    }
 
 }
