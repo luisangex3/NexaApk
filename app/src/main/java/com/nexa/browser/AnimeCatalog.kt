@@ -1047,7 +1047,8 @@ private fun AnimeDownloadDetailScreen(
                     Text("Episodios de esta temporada", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("La lista procede del catálogo. Solo puedes marcar capítulos cuando Nexa encuentra un archivo directo permitido.", color = AnimeMuted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
-                items((1..registeredEpisodes.coerceAtMost(100)).toList(), key = { "episode-$it" }) { episode ->
+                items(count = registeredEpisodes.coerceAtMost(2000), key = { index -> "episode-${index + 1}" }) { index ->
+                    val episode = index + 1
                     val matching = numberedFiles.filter { it.episodeNumber == episode }.sortedBy { it.sizeBytes }
                     val preferred = matching.firstOrNull()
                     val checked = preferred != null && preferred.id in selectedFileIds
@@ -1289,7 +1290,8 @@ private fun AnimeSearchDetailScreen(
             }
 
             if ((anime.episodes ?: 0) > 0) {
-                items((1..(anime.episodes ?: 0).coerceAtMost(100)).toList(), key = { "ep-$it" }) { episode ->
+                items(count = (anime.episodes ?: 0).coerceAtMost(2000), key = { index -> "ep-${index + 1}" }) { index ->
+                    val episode = index + 1
                     Surface(
                         color = AnimeCard,
                         shape = RoundedCornerShape(14.dp),
