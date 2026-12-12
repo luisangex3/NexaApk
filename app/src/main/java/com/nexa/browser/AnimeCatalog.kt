@@ -41,6 +41,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -634,14 +636,6 @@ internal fun AnimeSearchScreen(
         if (discoveryAnime.isEmpty() && popularAnime.isEmpty()) loadDiscovery()
     }
 
-    LaunchedEffect(initialQuery) {
-        val initial = initialQuery.trim()
-        if (initial.length >= 2) {
-            query = initial
-            searchAnime()
-        }
-    }
-
     fun searchAnime() {
         val term = query.trim()
         if (term.length < 2 || loading) return
@@ -658,6 +652,14 @@ internal fun AnimeSearchScreen(
             } finally {
                 loading = false
             }
+        }
+    }
+
+    LaunchedEffect(initialQuery) {
+        val initial = initialQuery.trim()
+        if (initial.length >= 2) {
+            query = initial
+            searchAnime()
         }
     }
 
