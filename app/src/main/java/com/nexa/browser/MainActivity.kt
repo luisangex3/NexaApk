@@ -245,6 +245,7 @@ private fun NexaApp(
     var address by remember { mutableStateOf(initialUrl.orEmpty()) }
     var homeQuery by remember { mutableStateOf("") }
     var searchInitialQuery by remember { mutableStateOf("") }
+    var searchReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var animeInitialQuery by remember { mutableStateOf("") }
     var aiPrompt by remember { mutableStateOf("") }
     var downloadMessage by remember { mutableStateOf("") }
@@ -421,6 +422,7 @@ private fun NexaApp(
                                     webView.loadUrl(address)
                                     screen = AppScreen.BROWSER
                                 } else {
+                                    searchReturnScreen = AppScreen.HOME
                                     searchInitialQuery = typed
                                     screen = AppScreen.SEARCH
                                 }
@@ -435,7 +437,7 @@ private fun NexaApp(
                     )
                     AppScreen.SEARCH -> NexaSearchScreen(
                         initialQuery = searchInitialQuery,
-                        onBack = { screen = AppScreen.HOME },
+                        onBack = { screen = searchReturnScreen },
                         onOpenWeb = { target ->
                             address = target
                             webView.loadUrl(target)
@@ -458,6 +460,7 @@ private fun NexaApp(
                                 webView.loadUrl(target)
                             } else if (term.length >= 2) {
                                 homeQuery = term
+                                searchReturnScreen = AppScreen.BROWSER
                                 searchInitialQuery = term
                                 screen = AppScreen.SEARCH
                             }
@@ -512,6 +515,7 @@ private fun NexaApp(
                         initialQuery = animeInitialQuery,
                         onBack = { screen = AppScreen.SEARCH },
                         onSearchWeb = { query ->
+                            searchReturnScreen = AppScreen.ANIME
                             searchInitialQuery = query
                             screen = AppScreen.SEARCH
                         },
@@ -544,6 +548,7 @@ private fun NexaApp(
                     AppScreen.AI -> AiScreen(
                         initialPrompt = aiPrompt,
                         onOpenWebSearch = { query ->
+                            searchReturnScreen = AppScreen.AI
                             searchInitialQuery = query
                             screen = AppScreen.SEARCH
                         },
