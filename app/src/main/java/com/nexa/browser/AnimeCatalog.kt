@@ -459,12 +459,19 @@ internal object AnimeCatalogRepository {
  * uploader-provided rights metadata, so Nexa always shows the item page and asks the user
  * to review the declared license before enqueueing a file.
  */
-internal object OpenLicenseAnimeSource {
+/** Common contract for media providers that return only independently downloadable files. */
+internal interface AnimeMediaSource {
+    val sourceId: String
+    suspend fun search(title: String): List<AnimeDownloadFile>
+}
+
+internal object OpenLicenseAnimeSource : AnimeMediaSource {
+    override val sourceId: String = "internet-archive"
     private const val SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php"
     private const val USER_AGENT = "NexaAndroid/0.8.0 (open-license media search)"
     private val videoExtensions = setOf("mp4", "m4v", "webm", "ogv", "mov", "mkv")
 
-    suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
+    override suspend fun search(title: String): List<AnimeDownloadFile> = withContext(Dispatchers.IO) {
         val cleaned = title.trim().take(100)
         require(cleaned.length >= 2) { "Escribe un título más largo." }
         val safeQuery = cleaned.replace(Regex("[+\\-!(){}\\[\\]^\\\"~*?:\\\\]"), " ")
@@ -573,7 +580,8 @@ internal object OpenLicenseAnimeSource {
  * recognized CC BY / BY-SA / BY-ND or public-domain license are returned.
  * The Commons description page is retained so users can review attribution and terms.
  */
-internal object WikimediaCommonsAnimeSource {
+internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
+    override val sourceId: String = "wikimedia-commons"
     private const val ENDPOINT = "https://commons.wikimedia.org/w/api.php"
     private const val USER_AGENT =
         "NexaAndroid/0.16.0 (Wikimedia Commons search; https://github.com/luisangex3/NexaApk)"
@@ -647,17 +655,21 @@ internal object WikimediaCommonsAnimeSource {
 
 /** Combines only providers that expose an open-license downloadable original file. */
 internal object AuthorizedAnimeMediaRepository {
+    private val sources: List<AnimeMediaSource> = listOf(
+        OpenLicenseAnimeSource,
+        WikimediaCommonsAnimeSource
+    )
+
     suspend fun search(title: String): List<AnimeDownloadFile> = coroutineScope {
-        val archiveTask = async { runCatching { OpenLicenseAnimeSource.search(title) } }
-        val commonsTask = async { runCatching { WikimediaCommonsAnimeSource.search(title) } }
-        val archive = archiveTask.await()
-        val commons = commonsTask.await()
-        if (archive.isFailure && commons.isFailure) {
+        val attempts = sources.map { source ->
+            async { runCatching { source.search(title) } }
+        }.map { it.await() }
+        if (attempts.all { it.isFailure }) {
             throw IllegalStateException(
-                "No se pudieron consultar Internet Archive ni Wikimedia Commons. Comprueba tu conexión e inténtalo de nuevo."
+                "No se pudieron consultar las fuentes abiertas. Comprueba tu conexión e inténtalo de nuevo."
             )
         }
-        (archive.getOrDefault(emptyList()) + commons.getOrDefault(emptyList()))
+        attempts.flatMap { it.getOrDefault(emptyList()) }
             .distinctBy { it.id }
             .sortedWith(compareBy<AnimeDownloadFile> { it.episodeNumber ?: Int.MAX_VALUE }.thenBy { it.sizeBytes })
     }
@@ -1339,7 +1351,7 @@ private fun AnimeDownloadDetailScreen(
                             Text("Fuentes con licencia abierta", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         Text(
-                            "Nexa busca archivos de vídeo en Internet Archive y solo muestra los que incluyen una licencia Creative Commons o de dominio público reconocida. La licencia la declara quien subió el material; revisa la ficha original antes de descargar.",
+                            "Nexa busca vídeos con licencia abierta en Internet Archive y Wikimedia Commons. Solo muestra archivos originales con una licencia Creative Commons o de dominio público reconocida. La licencia la declara quien subió el material; revisa la ficha original antes de descargar.",
                             color = Color(0xFFC6D1CA), fontSize = 11.sp, lineHeight = 16.sp
                         )
                         Text("El catálogo puede mostrar todos los episodios aunque todavía no exista un archivo autorizado para descargar. No se inventan enlaces.", color = Color(0xFF9DAFA3), fontSize = 10.sp, lineHeight = 14.sp)
