@@ -88,8 +88,8 @@ internal object StreamManifestDetector {
                 "data-file" to element.attr("data-file"),
                 "data-video-url" to element.attr("data-video-url")
             )
-            candidates.forEach { (attribute, raw) ->
-                if (raw.isBlank()) return@forEach
+            candidates.forEach candidateLoop@ { (attribute, raw) ->
+                if (raw.isBlank()) return@candidateLoop
                 val item = fromUrl(
                     rawUrl = raw,
                     baseUrl = pageUrl,
@@ -100,7 +100,7 @@ internal object StreamManifestDetector {
                         else -> "Enlace de página"
                     },
                     displayName = element.attr("title").ifBlank { pageTitle }
-                ) ?: return@forEach
+                ) ?: return@candidateLoop
                 result.putIfAbsent(item.url, item)
             }
         }
@@ -295,6 +295,16 @@ internal object NexaMedia3DownloadEngine {
             NexaMediaDownloadService::class.java,
             id,
             Download.STOP_REASON_NONE,
+            true
+        )
+    }
+
+    fun retry(context: Context, id: String) {
+        val download = resources(context).downloadIndex.getDownload(id) ?: return
+        DownloadService.sendAddDownload(
+            context,
+            NexaMediaDownloadService::class.java,
+            download.request,
             true
         )
     }
