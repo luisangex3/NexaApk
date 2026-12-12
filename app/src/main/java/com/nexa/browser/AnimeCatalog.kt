@@ -1181,7 +1181,7 @@ internal fun AnimeSearchScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var submittedQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("Todos") }
+    var selectedFilter by remember { mutableStateOf("Para ti") }
     var selectedAnime by remember { mutableStateOf<AnimeEntry?>(null) }
     var showDownloadDetail by remember { mutableStateOf(false) }
     var relatedSeasons by remember { mutableStateOf(emptyList<AnimeEntry>()) }
@@ -1387,8 +1387,16 @@ internal fun AnimeSearchScreen(
     val visibleResults = when (selectedFilter) {
         "Series" -> results.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
         "Películas" -> results.filter { it.format == "MOVIE" }
+        "Minidramas" -> results.filter { it.format in listOf("TV_SHORT", "ONA") }
         else -> results
     }
+    val rankingSource = (discoveryAnime + popularAnime).distinctBy { it.id }
+    val rankingItems = when (selectedFilter) {
+        "Películas" -> rankingSource.filter { it.format == "MOVIE" }
+        "Series" -> rankingSource.filter { it.format in listOf("TV", "TV_SHORT", "ONA", "OVA", "SPECIAL") }
+        "Minidramas" -> rankingSource.filter { it.format in listOf("TV_SHORT", "ONA") }
+        else -> rankingSource
+    }.take(40)
 
     if (selectedAnime != null) {
         val currentAnime = selectedAnime!!
@@ -1459,8 +1467,8 @@ internal fun AnimeSearchScreen(
                 Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
             }
             Column(Modifier.weight(1f)) {
-                Text("Buscar anime", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Busca títulos, temporadas y páginas relacionadas", color = AnimeMuted, fontSize = 12.sp)
+                Text("Búsquedas populares", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Explora rankings y busca títulos, temporadas y episodios", color = AnimeMuted, fontSize = 12.sp)
             }
             Icon(Icons.Default.Movie, contentDescription = null, tint = AnimeBlue, modifier = Modifier.size(27.dp))
         }
@@ -1497,7 +1505,7 @@ internal fun AnimeSearchScreen(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Todos", "Series", "Películas").forEach { filter ->
+            listOf("Para ti", "Películas", "Series", "Anime", "Minidramas").forEach { filter ->
                 FilterChip(selected = selectedFilter == filter, onClick = { selectedFilter = filter }, label = { Text(filter) })
             }
         }
@@ -1510,44 +1518,52 @@ internal fun AnimeSearchScreen(
             )
             results.isEmpty() -> LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        Text("Descubre tu próximo anime", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Explora títulos populares y encuentra algo nuevo para ver.", color = AnimeMuted, fontSize = 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                        Text(
+                            when (selectedFilter) {
+                                "Películas" -> "Películas populares"
+                                "Series" -> "Series populares"
+                                "Minidramas" -> "Minidramas"
+                                else -> "Ranking popular"
+                            },
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text("Títulos generales del catálogo público de AniList.", color = AnimeMuted, fontSize = 11.sp)
                     }
                 }
-                item {
-                    when {
-                        discoveryLoading && discoveryAnime.isEmpty() -> LoadingAnimeState("Preparando recomendaciones…")
-                        discoveryError.isNotBlank() && discoveryAnime.isEmpty() -> CenterAnimeMessage(discoveryError, "Reintentar") {
+                if (discoveryLoading && rankingSource.isEmpty()) {
+                    item { LoadingAnimeState("Preparando recomendaciones…") }
+                } else if (discoveryError.isNotBlank() && rankingSource.isEmpty()) {
+                    item {
+                        CenterAnimeMessage(discoveryError, "Reintentar") {
                             scope.launch { loadDiscovery() }
                         }
-                        discoveryAnime.isNotEmpty() -> AnimeSuggestionShelf(
-                            title = "En tendencia",
-                            subtitle = "Lo que está llamando la atención ahora",
-                            anime = discoveryAnime,
-                            onAnimeClick = { openAnime(it) }
-                        )
-                        else -> Text("No hay sugerencias disponibles por ahora.", color = AnimeMuted, fontSize = 12.sp)
                     }
-                }
-                if (popularAnime.isNotEmpty()) {
-                    item {
-                        AnimeSuggestionShelf(
-                            title = "Populares que quizá te gusten",
-                            subtitle = "Los títulos más vistos del catálogo",
-                            anime = popularAnime.take(14),
-                            onAnimeClick = { openAnime(it) }
+                } else if (rankingItems.isEmpty()) {
+                    item { CenterAnimeMessage("No hay títulos disponibles en esta categoría por ahora.", null, null) }
+                } else {
+                    items(rankingItems, key = { it.id }) { anime ->
+                        AnimeRankingRow(
+                            rank = rankingItems.indexOf(anime) + 1,
+                            anime = anime,
+                            onClick = { openAnime(anime) }
                         )
                     }
                 }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFF52627C), modifier = Modifier.size(22.dp))
-                        Text("Busca por nombre para encontrar temporadas y episodios.", color = AnimeMuted, fontSize = 11.sp)
-                    }
+                    Text(
+                        "El ranking usa el orden de tendencias y popularidad publicado por AniList. Las puntuaciones solo aparecen cuando el catálogo las proporciona.",
+                        color = AnimeMuted,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(vertical = 7.dp)
+                    )
                 }
             }
             visibleResults.isEmpty() -> CenterAnimeMessage("No hay resultados en esta categoría.", null, null)
@@ -1587,6 +1603,70 @@ internal fun AnimeSearchScreen(
                         lineHeight = 16.sp,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun AnimeRankingRow(
+    rank: Int,
+    anime: AnimeEntry,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(13.dp))
+            .background(AnimeCard)
+            .clickable(onClick = onClick)
+            .padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Box(
+            Modifier.size(width = 78.dp, height = 112.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Color(0xFF262A33)),
+            contentAlignment = Alignment.TopStart
+        ) {
+            AsyncImage(
+                model = anime.imageUrl,
+                contentDescription = "Portada de ${anime.title}",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Surface(
+                color = when (rank) {
+                    1 -> Color(0xFFE33A37)
+                    2 -> Color(0xFFE17B32)
+                    3 -> Color(0xFFB88739)
+                    else -> Color(0xFF5C4A30)
+                },
+                shape = RoundedCornerShape(topStart = 9.dp, bottomEnd = 8.dp)
+            ) {
+                Text(rank.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(anime.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(anime.year?.toString(), anime.format.replace('_', ' '), anime.genres.firstOrNull()).joinToString(" · "),
+                color = AnimeMuted,
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                if (anime.episodes != null) "${anime.episodes} episodios" else "Episodios sin especificar",
+                color = AnimeMuted,
+                fontSize = 10.sp
+            )
+            if (anime.score != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFC247), modifier = Modifier.size(13.dp))
+                    Text(String.format(java.util.Locale.US, "%.1f", anime.score / 10f), color = Color(0xFFFFC247), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
