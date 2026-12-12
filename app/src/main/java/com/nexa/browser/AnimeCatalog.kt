@@ -679,13 +679,17 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
                 val extMetadata = info.optJSONObject("extmetadata") ?: continue
                 val licenseUrl = extMetadata.optJSONObject("LicenseUrl")?.optString("value").orEmpty().trim()
                 if (!OpenLicenseAnimeSource.isRecognizedOpenLicense(licenseUrl)) continue
-                val downloadUrl = info.optString("url")
-                val parsedUrl = runCatching { java.net.URI(downloadUrl) }.getOrNull() ?: continue
-                if (!parsedUrl.scheme.equals("https", ignoreCase = true) || parsedUrl.host.isNullOrBlank()) continue
+                val downloadUrl = info.optString("url").trim()
+                if (!downloadUrl.startsWith("https://", ignoreCase = true)) continue
+                val host = downloadUrl.substringAfter("https://", "").substringBefore('/').substringBefore(':')
+                if (host.isBlank() || host.any { !(it.isLetterOrDigit() || it == '.' || it == '-') }) continue
                 val size = info.optLong("size", 0L)
                 if (size <= 0L) continue
-                val encodedFileName = java.net.URLEncoder.encode(fileName.replace(' ', '_'), Charsets.UTF_8.name())
-                    .replace("+", "%20")
+                val encodedFileName = fileName
+                    .replace(" ", "_")
+                    .replace(":", "%3A")
+                    .replace("#", "%23")
+                    .replace("?", "%3F")
                 val pageUrl = info.optString("descriptionurl").takeIf { it.startsWith("https://") }
                     ?: "https://commons.wikimedia.org/wiki/File:$encodedFileName"
                 add(
