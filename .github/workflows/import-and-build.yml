@@ -64,7 +64,7 @@ jobs:
           git reset -- .github/workflows/android.yml || true
           if ! git diff --cached --quiet; then
             git commit -m "Prepare Nexa Android source"
-            git push origin HEAD:main
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
       - name: Set up Java 21
