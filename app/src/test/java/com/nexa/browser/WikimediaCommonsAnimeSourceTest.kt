@@ -61,7 +61,12 @@ class WikimediaCommonsAnimeSourceTest {
             """.trimIndent()
         )
 
-        val files = WikimediaCommonsAnimeSource.parseSearchResponse(root)
+        val files = try {
+            WikimediaCommonsAnimeSource.parseSearchResponse(root)
+        } catch (error: Throwable) {
+            error.printStackTrace()
+            throw error
+        }
 
         assertEquals(1, files.size)
         assertEquals("Open Anime Episode 02.webm", files.single().fileName)
@@ -109,6 +114,12 @@ class WikimediaCommonsAnimeSourceTest {
             """.trimIndent()
         )
 
-        assertTrue(WikimediaCommonsAnimeSource.parseSearchResponse(root).isEmpty())
+        val files = try {
+            WikimediaCommonsAnimeSource.parseSearchResponse(root)
+        } catch (error: Throwable) {
+            error.printStackTrace()
+            throw error
+        }
+        assertTrue(files.isEmpty())
     }
 }
