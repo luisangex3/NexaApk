@@ -1,4 +1,4 @@
-name: Import and build Nexa Android
+name: Build Nexa Android
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Reconstruct Nexa 0.8.1 source
+      - name: Prepare Nexa Android source
         shell: bash
         run: |
           set -euo pipefail
@@ -51,7 +51,7 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
           echo "Nexa source is ready for compilation."
 
-      - name: Commit extracted Android source (keep workflow files untouched)
+      - name: Commit prepared Android source (keep workflow files untouched)
         shell: bash
         run: |
           set -euo pipefail
@@ -63,7 +63,7 @@ jobs:
           # job and do not attempt to push it to .github/workflows.
           git reset -- .github/workflows/android.yml || true
           if ! git diff --cached --quiet; then
-            git commit -m "Import Nexa Android 0.8.1 source"
+            git commit -m "Prepare Nexa Android source"
             git push origin HEAD:main
           fi
 
