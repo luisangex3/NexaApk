@@ -725,9 +725,9 @@ internal object WikimediaCommonsAnimeSource : AnimeMediaSource {
 internal object PeerTubeAnimeSource : AnimeMediaSource {
     override val sourceId: String = "peertube-open-downloads"
     private val instances = listOf(
-        "https://peertube.tv",
-        "https://peertube.fr",
-        "https://peer.tube"
+        "https://peertube.cpy.re",
+        "https://peer.tube",
+        "https://framatube.org"
     )
     private const val USER_AGENT =
         "NexaAndroid/0.18.0 (PeerTube public licensed media search; https://github.com/luisangex3/NexaApk)"
