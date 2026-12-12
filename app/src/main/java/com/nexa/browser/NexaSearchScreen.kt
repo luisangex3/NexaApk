@@ -1,0 +1,328 @@
+package com.nexa.browser
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+private val SearchBackground = Color(0xFF080A0F)
+private val SearchSurface = Color(0xFF171B24)
+private val SearchSurfaceAlt = Color(0xFF202633)
+private val SearchText = Color(0xFFF4F6FA)
+private val SearchMuted = Color(0xFF9AA4B5)
+private val SearchAccent = Color(0xFF6EA8FF)
+
+@Composable
+internal fun NexaSearchScreen(
+    initialQuery: String,
+    onBack: () -> Unit,
+    onOpenWeb: (String) -> Unit,
+    onOpenAnime: (String) -> Unit
+) {
+    var query by remember { mutableStateOf(initialQuery) }
+    var submitted by remember { mutableStateOf(initialQuery) }
+    var activeTab by remember { mutableStateOf("Todo") }
+    var anime by remember { mutableStateOf(emptyList<AnimeEntry>()) }
+    var web by remember { mutableStateOf(emptyList<NexaSearchResult>()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    fun runSearch(term: String) {
+        val normalized = term.trim()
+        if (normalized.length < 2 || loading) return
+        submitted = normalized
+        activeTab = "Todo"
+        error = ""
+        scope.launch {
+            loading = true
+            try {
+                val pair = coroutineScope {
+                    val animeTask = async { runCatching { AnimeCatalogRepository.search(normalized) } }
+                    val webTask = async { runCatching { NexaWebSearch.search(normalized) } }
+                    animeTask.await() to webTask.await()
+                }
+                anime = pair.first.getOrDefault(emptyList())
+                web = pair.second.getOrDefault(emptyList())
+                if (anime.isEmpty() && web.isEmpty()) {
+                    error = pair.first.exceptionOrNull()?.localizedMessage
+                        ?: pair.second.exceptionOrNull()?.localizedMessage
+                        ?: "No encontramos resultados. Prueba con otro nombre."
+                }
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.length >= 2) runSearch(initialQuery)
+    }
+
+    val visibleAnime = activeTab == "Todo" || activeTab == "Anime"
+    val visibleWeb = activeTab == "Todo" || activeTab == "Web"
+
+    Column(Modifier.fillMaxSize().background(SearchBackground)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = SearchText)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Buscar en Nexa", color = SearchText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Anime, series, vídeos y páginas web", color = SearchMuted, fontSize = 11.sp)
+            }
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF22395F)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = SearchAccent, modifier = Modifier.size(21.dp))
+            }
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            singleLine = true,
+            placeholder = { Text("Ej. Solo Leveling temporada 1", color = SearchMuted, fontSize = 13.sp) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = SearchMuted) },
+            trailingIcon = {
+                IconButton(onClick = { runSearch(query) }, enabled = query.trim().length >= 2 && !loading) {
+                    Icon(Icons.Default.Search, contentDescription = "Buscar", tint = SearchAccent)
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
+            shape = RoundedCornerShape(19.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = SearchText,
+                unfocusedTextColor = SearchText,
+                focusedContainerColor = SearchSurface,
+                unfocusedContainerColor = SearchSurface,
+                focusedBorderColor = SearchAccent,
+                unfocusedBorderColor = Color(0xFF2B3341),
+                cursorColor = SearchAccent
+            )
+        )
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("Todo", "Anime", "Web").forEach { tab ->
+                FilterChip(
+                    selected = activeTab == tab,
+                    onClick = { activeTab = tab },
+                    label = { Text(tab, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(color = SearchAccent)
+                    Text("Buscando en la web y el catálogo…", color = SearchMuted, fontSize = 12.sp)
+                }
+            }
+            error.isNotBlank() && anime.isEmpty() && web.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.Search, contentDescription = null, tint = SearchMuted, modifier = Modifier.size(42.dp))
+                    Text(error, color = SearchText, fontSize = 13.sp)
+                    TextButton(onClick = { runSearch(submitted) }) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Reintentar")
+                    }
+                }
+            }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Text(
+                        if (submitted.isBlank()) "Escribe algo para empezar" else "Resultados para “$submitted”",
+                        color = SearchText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
+                    Text(
+                        "${anime.size} títulos · ${web.size} páginas encontradas",
+                        color = SearchMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+
+                if (visibleAnime && anime.isNotEmpty()) {
+                    item {
+                        SectionHeading("Anime y series", "Temporadas y episodios del catálogo")
+                    }
+                    items(anime, key = { "anime-${it.id}" }) { item ->
+                        AnimeSearchResultCard(item = item, onOpen = { onOpenAnime(item.title) })
+                    }
+                }
+
+                if (visibleWeb && web.isNotEmpty()) {
+                    item {
+                        SectionHeading("Páginas relacionadas", "Abre una página; Nexa detectará los archivos directos disponibles")
+                    }
+                    items(web, key = { "web-${it.url}" }) { item ->
+                        WebSearchResultCard(item = item, onOpen = { onOpenWeb(item.url) })
+                    }
+                }
+
+                if (activeTab == "Todo" && anime.isEmpty() && web.isEmpty()) {
+                    item {
+                        Surface(color = SearchSurface, shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("No encontramos resultados", color = SearchText, fontWeight = FontWeight.SemiBold)
+                                Text("Prueba el nombre original, el título en inglés o una búsqueda más corta.", color = SearchMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Surface(color = Color(0xFF121C2D), shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = SearchAccent)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "Cuando una página exponga un archivo de vídeo directo compatible, aparecerá el botón de descarga en el navegador de Nexa.",
+                                color = Color(0xFFC3D3EA),
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 5.dp, bottom = 1.dp)) {
+        Text(title, color = SearchText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(subtitle, color = SearchMuted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun AnimeSearchResultCard(item: AnimeEntry, onOpen: () -> Unit) {
+    Surface(
+        color = SearchSurface,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)
+    ) {
+        Row(Modifier.padding(11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(
+                model = item.imageUrl,
+                contentDescription = "Portada de ${item.title}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.width(90.dp).height(124.dp).clip(RoundedCornerShape(12.dp))
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(item.title, color = SearchText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(item.year?.toString(), item.format.replace('_', ' '), item.episodes?.let { "$it episodios" })
+                        .joinToString(" · "),
+                    color = SearchMuted,
+                    fontSize = 10.sp
+                )
+                val description = item.description.take(100).let { if (item.description.length > 100) "$it…" else it }
+                if (description.isNotBlank()) Text(description, color = Color(0xFFB7C0CE), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f, fill = false))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Temporadas y episodios", color = SearchAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = SearchAccent, modifier = Modifier.size(15.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebSearchResultCard(item: NexaSearchResult, onOpen: () -> Unit) {
+    Surface(color = SearchSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(24.dp).clip(CircleShape).background(SearchSurfaceAlt), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Language, contentDescription = null, tint = SearchAccent, modifier = Modifier.size(14.dp))
+                }
+                Text("Página web", color = SearchMuted, fontSize = 10.sp)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.ArrowForward, contentDescription = null, tint = SearchMuted, modifier = Modifier.size(15.dp))
+            }
+            Text(item.title, color = SearchText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.snippet.isNotBlank()) {
+                Text(item.snippet, color = SearchMuted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            Text(item.host, color = Color(0xFF7FAEFF), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Abrir en Nexa  ›", color = SearchAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
