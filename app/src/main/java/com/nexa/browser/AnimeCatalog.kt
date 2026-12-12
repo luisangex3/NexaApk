@@ -77,11 +77,11 @@ import java.util.Locale
 import org.json.JSONObject
 import org.jsoup.Jsoup
 
-private val AnimeBackground = Color(0xFF08090D)
-private val AnimeCard = Color(0xFF191C24)
-private val AnimeMuted = Color(0xFFA5AAB6)
-private val AnimeBlue = Color(0xFF438BFF)
-private val AnimeGreen = Color(0xFF67D5A5)
+private val AnimeBackground = Color(0xFF080611)
+private val AnimeCard = Color(0xFF171026)
+private val AnimeMuted = Color(0xFFA79ABF)
+private val AnimeBlue = Color(0xFFA855F7)
+private val AnimeGreen = Color(0xFFC084FC)
 
 internal data class AnimeEntry(
     val id: Int,
