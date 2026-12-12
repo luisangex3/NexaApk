@@ -85,19 +85,11 @@ internal fun NexaSeekeeHomeScreen(
     ) {
         Spacer(Modifier.weight(0.55f))
 
-        Box(
-            Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(SeekeeBlue),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Movie, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
-        }
-        Text(
-            "Nexa",
-            color = SeekeeText,
-            fontSize = 42.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-1.5).sp,
-            modifier = Modifier.padding(top = 3.dp)
+        AsyncImage(
+            model = R.drawable.nexa_banner,
+            contentDescription = "Banner de Nexa",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().height(118.dp).padding(horizontal = 2.dp)
         )
         Surface(
             color = Color(0xFF0D5ED7),
