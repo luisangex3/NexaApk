@@ -3153,7 +3153,13 @@ private fun enqueueDirectDownload(context: Context, manager: DownloadManager, ra
     }
 }
 
-private fun callAiEndpoint(endpoint: String, model: String, apiKey: String, prompt: String): Result<String> {
+internal fun callAiEndpoint(
+    endpoint: String,
+    model: String,
+    apiKey: String,
+    prompt: String,
+    systemPrompt: String = "Responde en español de forma clara. No inventes fuentes ni datos."
+): Result<String> {
     if (endpoint.isBlank() || model.isBlank() || apiKey.isBlank()) {
         return Result.failure(IllegalStateException("Configura la URL, el modelo y la clave API desde Mi perfil para activar la IA."))
     }
@@ -3170,7 +3176,7 @@ private fun callAiEndpoint(endpoint: String, model: String, apiKey: String, prom
         val body = JSONObject()
             .put("model", model)
             .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system").put("content", "Responde en español de forma clara. No inventes fuentes ni datos."))
+                .put(JSONObject().put("role", "system").put("content", systemPrompt))
                 .put(JSONObject().put("role", "user").put("content", prompt)))
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode
