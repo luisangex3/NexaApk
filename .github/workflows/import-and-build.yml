@@ -118,6 +118,36 @@ jobs:
           NEXA_LIVE_MEDIA_TESTS: "true"
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
+      - name: Verify that live media pages were actually tested
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+
+          matches = []
+          for path in glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              root = ET.parse(path).getroot()
+              for case in root.iter("testcase"):
+                  if "NexaLiveMediaSmokeTest" in case.attrib.get("classname", ""):
+                      matches.append((case.attrib.get("name", "unknown"), case))
+          expected = {
+              "extractsLiveMdnCc0Html5VideoSourcesAndChecksDirectFiles",
+              "extractsLiveWikimediaCommonsOriginalWebmLinkAndChecksFile",
+          }
+          names = {name for name, _ in matches}
+          print(f"Live media smoke tests executed: {len(matches)}")
+          for name, case in matches:
+              outcome = "FAILED" if case.find("failure") is not None or case.find("error") is not None else "SKIPPED" if case.find("skipped") is not None else "PASSED"
+              print(f" - {name}: {outcome}")
+          if names != expected or any(
+              case.find("failure") is not None or case.find("error") is not None or case.find("skipped") is not None
+              for _, case in matches
+          ):
+              sys.exit("The live MDN/Wikimedia smoke tests did not both run and pass.")
+          PY
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
