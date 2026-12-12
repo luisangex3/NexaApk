@@ -1,10 +1,20 @@
-# Nexa Android — 0.17.0
+# Nexa Android — 0.18.0
 
 Nexa es un navegador Android con gestor de descargas integrado y un espacio separado para consultas de IA. La interfaz está inspirada en la organización visual de Seekee/Snaptube que compartiste, pero utiliza nombre, icono y diseño propios.
 
 > **Estado:** proyecto fuente preparado para compilar con GitHub Actions. El workflow de GitHub Actions compila una APK Debug y la publica como artefacto descargable.
 
 ## Funciones incluidas
+
+## Nexa 0.18.0
+
+- Added PeerTube search as a public-video source. Nexa accepts only results where the creator has enabled downloads, the public description includes a recognized Creative Commons/public-domain URL, and a direct MP4/WebM/Ogg file is exposed.
+- Added Open Images as a direct-video archive source, checking the item page license and retaining attribution.
+- Search history now stores web and anime searches separately from visited-link history. The links tab shows the website favicon and lets users reopen pages.
+- Added Spanish, English, Portuguese and French options for Home, navigation, Settings and History. Other screens are not fully translated yet.
+- AI provider keys entered by the user are stored encrypted using Android Keystore. No shared API key is embedded in the APK.
+- Added an on-demand AI summary action to web search; the chat remains a separate conversational assistant.
+- Direct media detection remains limited to public media URLs and downloads explicitly exposed by the source. No DRM/private-video bypass is included.
 
 ### Nexa 0.17.2
 
