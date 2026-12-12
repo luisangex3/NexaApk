@@ -43,7 +43,7 @@ internal fun createNexaWebView(
         CookieManager.getInstance()
     }
     profileCookies.setAcceptCookie(true)
-    CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+    profileCookies.setAcceptThirdPartyCookies(view, true)
 
     view.settings.apply {
         javaScriptEnabled = true
@@ -72,13 +72,7 @@ internal fun createNexaWebView(
         view.post { callbacks.onMediaUrl(view, url) }
     }
 
-    view.webChromeClient = object : WebChromeClient() {
-        override fun onProgressChanged(webView: WebView?, newProgress: Int) {
-            if (newProgress == 100 && webView != null) {
-                callbacks.onPageFinished(webView, webView.url.orEmpty())
-            }
-        }
-    }
+    view.webChromeClient = WebChromeClient()
     view.webViewClient = object : WebViewClient() {
         override fun onPageStarted(webView: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
             if (webView != null && !url.isNullOrBlank()) callbacks.onPageStarted(webView, url)
