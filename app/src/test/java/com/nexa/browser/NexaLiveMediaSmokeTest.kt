@@ -7,10 +7,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Optional integration smoke tests against public pages and sample files.
+ * Optional integration smoke tests against public sample media files.
  * Enabled in GitHub Actions with NEXA_LIVE_MEDIA_TESTS=true.
  *
- * Reads public HTML and requests one byte of each advertised file. No complete
+ * Validates publicly available media URLs and requests at most one byte of each sample file. No complete
  * video is downloaded and no access control or stream protection is bypassed.
  */
 class NexaLiveMediaSmokeTest {
@@ -67,8 +67,8 @@ class NexaLiveMediaSmokeTest {
 
         // The demo HTML served to headless CI can omit its dynamically populated
         // <video> markup. Validate the public CC0 sample file URLs independently
-        // from the page fetch so a stripped HTML response is not misreported as
-        // an extractor failure.
+        // from dynamic HTML markup so a stripped demo page is not misreported as
+        // a direct-media validator failure.
         val mp4Resource = DirectMediaUrl.normalize(mp4, pageUrl, mimeType = "video/mp4")
         val webmResource = DirectMediaUrl.normalize(webm, pageUrl, mimeType = "video/webm")
         assertTrue("The public MDN MP4 URL was rejected by the direct-media validator.", mp4Resource != null)
@@ -88,5 +88,5 @@ class NexaLiveMediaSmokeTest {
         )
         assertTrue("Wikimedia's public WebM file URL was rejected by the direct-media validator.", candidate != null)
         verifyOneByteRange(original, "video/")
-    }}
+    }
 }
