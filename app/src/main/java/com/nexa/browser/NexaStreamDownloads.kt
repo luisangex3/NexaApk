@@ -86,9 +86,9 @@ internal object StreamManifestDetector {
         )
         document.select("script").forEach { script ->
             val scriptText = script.data().ifBlank { script.html() }
-            scriptLiteralPattern.findAll(scriptText).forEach { literal ->
+            scriptLiteralPattern.findAll(scriptText).forEach literalLoop@ { literal ->
                 val raw = literal.groupValues[1].trim().replace("\\/", "/")
-                if (!manifestValuePattern.matches(raw)) return@forEach
+                if (!manifestValuePattern.matches(raw)) return@literalLoop
                 fromUrl(
                     rawUrl = raw,
                     baseUrl = pageUrl,
