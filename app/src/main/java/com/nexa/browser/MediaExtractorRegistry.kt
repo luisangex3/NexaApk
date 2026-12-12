@@ -136,7 +136,7 @@ internal object DirectMediaUrl {
             extension = resolvedExtension,
             source = source.ifBlank { host },
             displayName = displayName.trim(),
-            thumbnailUrl = thumbnailUrl.takeIf { validImageUrl(it, resolved.toString()) }.orEmpty()
+            thumbnailUrl = resolveImageUrl(thumbnailUrl, resolved.toString())
         )
     }
 
@@ -152,10 +152,11 @@ internal object DirectMediaUrl {
     fun isDirectMediaUrl(rawUrl: String, baseUrl: String, mimeType: String = ""): Boolean =
         normalize(rawUrl, baseUrl, mimeType) != null
 
-    private fun validImageUrl(raw: String, baseUrl: String): Boolean {
-        if (raw.isBlank()) return false
-        val uri = runCatching { URI(baseUrl).resolve(URI(raw)) }.getOrNull() ?: return false
-        return uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
+    private fun resolveImageUrl(raw: String, baseUrl: String): String {
+        if (raw.isBlank()) return ""
+        val uri = runCatching { URI(baseUrl).resolve(URI(raw)).normalize() }.getOrNull() ?: return ""
+        return uri.takeIf { it.scheme in setOf("http", "https") && !it.host.isNullOrBlank() }
+            ?.toASCIIString().orEmpty()
     }
 }
 
