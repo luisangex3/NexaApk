@@ -14,6 +14,14 @@ import java.util.concurrent.TimeUnit
 internal data class DramasFreeEpisode(
     val number: Int,
     val title: String,
+    val url: String,
+    val seasonNumber: Int? = null,
+    val thumbnailUrl: String = ""
+)
+
+internal data class DramasFreeSeason(
+    val number: Int,
+    val title: String,
     val url: String
 )
 
@@ -23,7 +31,8 @@ internal data class DramasFreeResult(
     val posterUrl: String,
     val pageUrl: String,
     val sourceHost: String,
-    val episodes: List<DramasFreeEpisode>
+    val episodes: List<DramasFreeEpisode>,
+    val seasons: List<DramasFreeSeason> = emptyList()
 )
 
 internal object DramasFreeSearchSource {

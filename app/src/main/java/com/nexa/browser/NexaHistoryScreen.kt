@@ -65,7 +65,7 @@ internal fun NexaHistoryScreen(
     }
 
     val isLinks = selectedTab == "links"
-    Column(Modifier.fillMaxSize().background(Color(0xFF080B11))) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF080611))) {
         Row(
             Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 18.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -79,7 +79,7 @@ internal fun NexaHistoryScreen(
                 )
                 Text(
                     localizedNexaText(language, "history_subtitle"),
-                    color = Color(0xFF929EAF),
+                    color = Color(0xFFA79ABF),
                     fontSize = 11.sp
                 )
             }

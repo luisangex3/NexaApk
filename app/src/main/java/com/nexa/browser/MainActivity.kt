@@ -148,13 +148,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.text.DecimalFormat
 
-private val Black = Color(0xFF050505)
-private val Panel = Color(0xFF202126)
-private val Panel2 = Color(0xFF292B32)
-private val Muted = Color(0xFFA3A5AD)
-private val Blue = Color(0xFF1976F3)
-private val Teal = Color(0xFF4FC3B2)
-private val White = Color(0xFFF4F4F6)
+private val Black = Color(0xFF080611)
+private val Panel = Color(0xFF171026)
+private val Panel2 = Color(0xFF211638)
+private val Muted = Color(0xFFA79ABF)
+private val Blue = Color(0xFF8B5CF6)
+private val Teal = Color(0xFFC084FC)
+private val White = Color(0xFFF5F3FF)
 
 class MainActivity : ComponentActivity() {
     private lateinit var downloadManager: DownloadManager
@@ -538,46 +538,30 @@ private fun NexaApp(
         browserPrefs.edit().putBoolean("data_saver", dataSaver).apply()
     }
 
-    MaterialTheme {
+    MaterialTheme(
+        colorScheme = androidx.compose.material3.darkColorScheme(
+            primary = Color(0xFF8B5CF6),
+            secondary = Color(0xFFA855F7),
+            tertiary = Color(0xFFC084FC),
+            background = Black,
+            surface = Panel,
+            onPrimary = White,
+            onSecondary = White,
+            onBackground = White,
+            onSurface = White
+        )
+    ) {
         Scaffold(
             containerColor = Black,
             bottomBar = {
-                if (screen == AppScreen.HOME || screen == AppScreen.SEARCH) {
-                    NexaSeekeeBrowserBar(
-                        query = if (screen == AppScreen.HOME) homeQuery else searchInitialQuery,
-                        tabCount = browserTabs.size,
-                        onQueryChange = { value ->
-                            if (screen == AppScreen.HOME) homeQuery = value else searchInitialQuery = value
-                        },
-                        onSubmit = {
-                            val typed = if (screen == AppScreen.HOME) homeQuery.trim() else searchInitialQuery.trim()
-                            if (typed.isNotEmpty()) {
-                                if (looksLikeUrl(typed)) {
-                                    address = normalizeUrl(typed)
-                                    navigateInActiveTab(address)
-                                    screen = AppScreen.BROWSER
-                                } else {
-                                    SearchHistoryStore.record(context, typed)
-                                    searchInitialQuery = typed
-                                    searchReturnScreen = AppScreen.HOME
-                                    screen = AppScreen.SEARCH
-                                }
-                            }
-                        },
-                        onBack = { if (screen == AppScreen.SEARCH) screen = searchReturnScreen else screen = AppScreen.HOME },
-                        onHome = { screen = AppScreen.HOME },
-                        onOpenTabs = { screen = AppScreen.TABS },
-                        onOpenHistory = { screen = AppScreen.WINDOWS },
-                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
-                        onOpenSettings = { screen = AppScreen.SETTINGS }
-                    )
-                } else if (screen in setOf(AppScreen.ANIME, AppScreen.DOWNLOADS, AppScreen.AI)) {
+                if (screen in setOf(AppScreen.HOME, AppScreen.SEARCH, AppScreen.ANIME, AppScreen.DOWNLOADS, AppScreen.AI)) {
                     NexaBottomBar(screen = screen, language = appLanguage, onNavigate = { destination ->
                         when (destination) {
                             AppScreen.ANIME -> {
                                 animeInitialQuery = ""
                                 animeReturnScreen = AppScreen.HOME
                             }
+                            AppScreen.SEARCH -> searchReturnScreen = AppScreen.HOME
                             else -> Unit
                         }
                         screen = destination
@@ -613,14 +597,27 @@ private fun NexaApp(
                         recentSearches = SearchHistoryStore.history(context).take(5),
                         onSearch = { term ->
                             homeQuery = term
+                            if (!looksLikeUrl(term)) SearchHistoryStore.record(context, term)
                             searchInitialQuery = term
-                            SearchHistoryStore.record(context, term)
                             searchReturnScreen = AppScreen.HOME
                             screen = AppScreen.SEARCH
-                        }
+                        },
+                        onOpenBrowser = { screen = AppScreen.BROWSER },
+                        onOpenAnime = {
+                            animeInitialQuery = ""
+                            animeReturnScreen = AppScreen.HOME
+                            screen = AppScreen.ANIME
+                        },
+                        onOpenDownloads = { screen = AppScreen.DOWNLOADS },
+                        onOpenAi = { screen = AppScreen.AI },
+                        onOpenProfile = { screen = AppScreen.PROFILE }
                     )
                     AppScreen.SEARCH -> DramasFreeSearchScreen(
                         initialQuery = searchInitialQuery,
+                        onSearch = { term ->
+                            searchInitialQuery = term
+                            if (!looksLikeUrl(term)) SearchHistoryStore.record(context, term)
+                        },
                         onOpenEpisode = { target ->
                             navigateInActiveTab(target)
                             screen = AppScreen.BROWSER

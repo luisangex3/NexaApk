@@ -56,10 +56,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val TabsBg = Color(0xFF0B0D12)
-private val TabsCard = Color(0xFF191E28)
+private val TabsBg = Color(0xFF080611)
+private val TabsCard = Color(0xFF171026)
 private val TabsMuted = Color(0xFF9BA6B7)
-private val TabsBlue = Color(0xFF76A9FF)
+private val TabsBlue = Color(0xFFA855F7)
 private val TabsWhite = Color(0xFFF5F7FB)
 
 internal data class NexaBrowserTabInfo(
@@ -201,7 +201,7 @@ internal fun BrowserTabsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF25344C)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF3B1D61)), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Add, contentDescription = null, tint = TabsBlue, modifier = Modifier.size(24.dp))
                             }
                             Text("Nueva página", color = TabsWhite, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)

@@ -12,8 +12,8 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Reads public page metadata and same-site episode navigation links only.
- * It does not inspect embedded players, discover stream URLs, or download media.
+ * Reads public metadata, season navigation, episode labels and thumbnails only.
+ * It does not inspect embedded players, extract media streams, or download video.
  */
 internal object FlixlatPageSource {
     private const val SOURCE_HOST = "flixlat.com"
@@ -37,14 +37,7 @@ internal object FlixlatPageSource {
         require(query.length >= 2) { "Escribe al menos dos caracteres." }
 
         val results = if (isFlixlatUrl(query)) {
-            listOf(
-                NexaSearchResult(
-                    title = "",
-                    url = query,
-                    snippet = "",
-                    host = runCatching { URI(query).host.orEmpty() }.getOrDefault(SOURCE_HOST)
-                )
-            )
+            listOf(NexaSearchResult("", query, "", runCatching { URI(query).host.orEmpty() }.getOrDefault(SOURCE_HOST)))
         } else {
             NexaWebSearch.search("site:flixlat.com/es/detail $query")
                 .filter { isFlixlatHost(it.host) && isFlixlatUrl(it.url) }
@@ -56,14 +49,7 @@ internal object FlixlatPageSource {
             results.map { result ->
                 async(Dispatchers.IO) {
                     runCatching { loadResultPage(result) }.getOrElse {
-                        DramasFreeResult(
-                            title = result.title,
-                            synopsis = result.snippet,
-                            posterUrl = "",
-                            pageUrl = result.url,
-                            sourceHost = result.host,
-                            episodes = emptyList()
-                        )
+                        DramasFreeResult(result.title, result.snippet, "", result.url, result.host, emptyList())
                     }
                 }
             }.awaitAll()
@@ -81,45 +67,19 @@ internal object FlixlatPageSource {
         client.newCall(request).execute().use { response ->
             val finalUrl = response.request.url.toString()
             if (!response.isSuccessful || !isFlixlatUrl(finalUrl)) {
-                return DramasFreeResult(
-                    result.title,
-                    result.snippet,
-                    "",
-                    result.url,
-                    result.host,
-                    emptyList()
-                )
+                return DramasFreeResult(result.title, result.snippet, "", result.url, result.host, emptyList())
             }
             val html = response.body?.string().orEmpty()
-            if (html.isBlank()) {
-                return DramasFreeResult(
-                    result.title,
-                    result.snippet,
-                    "",
-                    result.url,
-                    result.host,
-                    emptyList()
-                )
-            }
-            val finalResult = result.copy(
-                url = finalUrl,
-                host = runCatching { URI(finalUrl).host.orEmpty() }.getOrDefault(SOURCE_HOST)
-            )
-            return parsePage(finalResult, html)
+            if (html.isBlank()) return DramasFreeResult(result.title, result.snippet, "", result.url, result.host, emptyList())
+            return parsePage(result.copy(url = finalUrl, host = URI(finalUrl).host.orEmpty()), html)
         }
     }
 
     internal fun parsePage(result: NexaSearchResult, html: String): DramasFreeResult {
         if (!isFlixlatUrl(result.url)) {
-            return DramasFreeResult(
-                result.title,
-                result.snippet,
-                "",
-                result.url,
-                result.host,
-                emptyList()
-            )
+            return DramasFreeResult(result.title, result.snippet, "", result.url, result.host, emptyList())
         }
+
         val document = Jsoup.parse(html, result.url)
         val title = firstNonBlank(
             document.selectFirst("meta[property=og:title]")?.attr("content"),
@@ -141,27 +101,44 @@ internal object FlixlatPageSource {
             document.selectFirst(".poster img, .cover img, .detail-poster img")?.absUrl("src")
         ).takeIf(::isHttpUrl).orEmpty()
 
+        val seasons = document.select("a[href]").mapNotNull { anchor ->
+            val url = anchor.absUrl("href").trim()
+            if (!isFlixlatUrl(url)) return@mapNotNull null
+            val label = firstNonBlank(anchor.text(), anchor.attr("title"), anchor.attr("aria-label"))
+            val match = Regex("(?i)(?:temporada|season)\\s*(\\d{1,2})").find(label)
+                ?: Regex("(?i)(?:temporada|season)[-_/ ]*(\\d{1,2})").find(url)
+                ?: return@mapNotNull null
+            val number = match.groupValues.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+            if (number !in 1..99 || url == result.url) return@mapNotNull null
+            DramasFreeSeason(number, label.ifBlank { "Temporada $number" }, url)
+        }.distinctBy { it.number to it.url }.sortedBy { it.number }.take(50)
+
         val episodes = document.select("a[href]").mapNotNull { anchor ->
             val url = anchor.absUrl("href").trim()
             if (!isFlixlatUrl(url)) return@mapNotNull null
+            val image = anchor.selectFirst("img")
+            val label = firstNonBlank(anchor.text(), anchor.attr("title"), anchor.attr("aria-label"), image?.attr("alt"), image?.attr("title"))
+            val combined = "$label $url"
+            val seasonEpisode = Regex("(?<!\\d)(\\d{1,2})\\s*[-–x×]\\s*(\\d{1,3})(?!\\d)").find(label)
+                ?: Regex("(?i)(?:season|temporada)\\s*(\\d{1,2}).{0,24}?(?:episode|episodio|cap[ií]tulo)\\s*(\\d{1,3})").find(combined)
+            val seasonWord = Regex("(?i)(?:episodio|episode|cap[ií]tulo|ep)[ ._:#-]*(\\d{1,3})").find(combined)
+            val pathSegment = runCatching { URI(url).path.trimEnd('/').substringAfterLast('/').toIntOrNull() }.getOrNull()
+            val isSeasonLink = Regex("(?i)(?:temporada|season)\\s*\\d+").containsMatchIn(label)
+            val detailPathWithIndex = runCatching { URI(url).path.contains("/es/detail/drama/") && pathSegment != null }.getOrDefault(false)
+            val number = seasonEpisode?.groupValues?.getOrNull(2)?.toIntOrNull()
+                ?: seasonWord?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: (if (image != null && detailPathWithIndex && !isSeasonLink) pathSegment else null)
+                ?: return@mapNotNull null
+            val seasonNumber = seasonEpisode?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: Regex("(?i)(\\d{1,2})\\s*[-–x×]\\s*\\d{1,3}").find(label)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val hasEpisodeEvidence = seasonEpisode != null || seasonWord != null || (image != null && detailPathWithIndex && !isSeasonLink)
+            if (!hasEpisodeEvidence || number !in 1..2000 || isSeasonLink) return@mapNotNull null
 
-            val label = anchor.text().trim().ifBlank { anchor.attr("title").trim() }
-            val evidence = "$label $url"
-            val number = episodeNumber(evidence) ?: return@mapNotNull null
-            val hasEpisodeContext = evidence.contains("episod", true) ||
-                evidence.contains("episode", true) ||
-                evidence.contains("capítulo", true) ||
-                evidence.contains("capitulo", true) ||
-                Regex("(?i)/(?:episode|episodio|ep|capitulo|cap)[-_/]").containsMatchIn(url)
-            if (!hasEpisodeContext || number !in 1..2000) return@mapNotNull null
-
-            DramasFreeEpisode(
-                number = number,
-                title = label.ifBlank { "Episodio $number" },
-                url = url
-            )
-        }.distinctBy { it.number to it.url }
-            .sortedBy { it.number }
+            val thumbnail = firstNonBlank(image?.absUrl("data-src"), image?.absUrl("data-original"), image?.absUrl("src"), anchor.selectFirst("source")?.absUrl("src"))
+                .takeIf(::isHttpUrl).orEmpty()
+            DramasFreeEpisode(number, label.ifBlank { "Episodio $number" }, url, seasonNumber, thumbnail)
+        }.distinctBy { Triple(it.seasonNumber, it.number, it.url) }
+            .sortedWith(compareBy<DramasFreeEpisode> { it.seasonNumber ?: 0 }.thenBy { it.number })
             .take(200)
 
         return DramasFreeResult(
@@ -169,21 +146,10 @@ internal object FlixlatPageSource {
             synopsis = synopsis,
             posterUrl = poster,
             pageUrl = result.url,
-            sourceHost = result.host.ifBlank {
-                runCatching { URI(result.url).host.orEmpty() }.getOrDefault(SOURCE_HOST)
-            },
-            episodes = episodes
+            sourceHost = result.host.ifBlank { runCatching { URI(result.url).host.orEmpty() }.getOrDefault(SOURCE_HOST) },
+            episodes = episodes,
+            seasons = seasons
         )
-    }
-
-    private fun episodeNumber(value: String): Int? {
-        val patterns = listOf(
-            Regex("(?i)(?:episodio|episode|cap[ií]tulo|cap|ep)[ ._:#-]*(\\d{1,4})"),
-            Regex("(?i)/(?:episodio|episode|capitulo|cap|ep)[-_/](\\d{1,4})(?:/|\\?|$)")
-        )
-        return patterns.firstNotNullOfOrNull {
-            it.find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        }
     }
 
     private fun firstNonBlank(vararg values: String?): String =
@@ -196,9 +162,7 @@ internal object FlixlatPageSource {
 
     private fun isFlixlatUrl(rawUrl: String): Boolean {
         val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
-        return uri.scheme.equals("https", true) &&
-            !uri.host.isNullOrBlank() &&
-            isFlixlatHost(uri.host)
+        return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && isFlixlatHost(uri.host)
     }
 
     private fun isHttpUrl(rawUrl: String): Boolean {
