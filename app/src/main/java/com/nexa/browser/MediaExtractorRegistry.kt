@@ -402,9 +402,84 @@ internal class RuntimePlayerApiMediaExtractor : MediaExtractor {
         }
 }
 
+/**
+ * Named adapters for popular social/video platforms. They only read normal,
+ * publicly exposed HTML5/OG media file URLs from the already-open page.
+ * No iframe recursion, private API calls, signed-token extraction or DRM bypass.
+ */
+internal class PublicSocialVideoExtractor : MediaExtractor {
+    override val id: String = "public_social_video"
+
+    private val platforms = listOf(
+        "facebook.com" to "Facebook",
+        "fb.watch" to "Facebook",
+        "instagram.com" to "Instagram",
+        "vimeo.com" to "Vimeo",
+        "dailymotion.com" to "Dailymotion",
+        "reddit.com" to "Reddit",
+        "x.com" to "X",
+        "twitter.com" to "X",
+        "tiktok.com" to "TikTok",
+        "vm.tiktok.com" to "TikTok"
+    )
+
+    override fun extract(context: MediaExtractionContext): List<ExtractedMediaResource> {
+        if (context.html.isBlank()) return emptyList()
+        val host = runCatching { URI(context.pageUrl).host.orEmpty().lowercase(Locale.ROOT) }
+            .getOrDefault("")
+        val platform = platforms.firstOrNull { (domain, _) ->
+            host == domain || host.endsWith(".$domain")
+        }?.second ?: return emptyList()
+
+        val document = Jsoup.parse(context.html, context.pageUrl)
+        val title = document.selectFirst("meta[property='og:title']")?.attr("content")
+            ?.takeIf { it.isNotBlank() } ?: document.title().ifBlank { "$platform video" }
+        val thumbnail = document.selectFirst("meta[property='og:image'], meta[name='twitter:image']")
+            ?.absUrl("content").orEmpty()
+        val output = LinkedHashMap<String, ExtractedMediaResource>()
+
+        fun add(rawUrl: String, mimeType: String, quality: String, name: String) {
+            val candidate = DirectMediaUrl.normalize(
+                rawUrl = rawUrl,
+                baseUrl = context.pageUrl,
+                mimeType = mimeType,
+                quality = quality,
+                source = "$platform · HTML5 público",
+                displayName = name.ifBlank { title },
+                thumbnailUrl = thumbnail
+            ) ?: return
+            output.putIfAbsent(candidate.url, candidate)
+        }
+
+        document.select("video[src], video source[src], video source[data-src]").forEach { element ->
+            add(
+                element.absUrl(if (element.hasAttr("src")) "src" else "data-src"),
+                element.attr("type"),
+                element.attr("data-quality").ifBlank { element.attr("label") },
+                element.attr("title").ifBlank { title }
+            )
+        }
+        document.select(
+            "meta[property='og:video'], meta[property='og:video:url'], " +
+                "meta[property='og:video:secure_url'], meta[name='twitter:player:stream']"
+        ).forEach { meta ->
+            add(
+                meta.attr("content"),
+                meta.attr("type").ifBlank {
+                    document.selectFirst("meta[property='og:video:type']")?.attr("content").orEmpty()
+                },
+                "",
+                title
+            )
+        }
+        return output.values.toList()
+    }
+}
+
 /** Ordered registry. Site-specific public extractors can be added without touching the browser. */
 internal object MediaExtractorRegistry {
     private val builtInExtractors = listOf(
+        PublicSocialVideoExtractor(),
         RuntimePlayerApiMediaExtractor(),
         Html5MediaExtractor(),
         OpenGraphMediaExtractor(),
