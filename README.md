@@ -6,6 +6,14 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 
 ## Funciones incluidas
 
+## Nexa 0.19.0 — Seekee-inspired rebuild
+
+- Reworked the Home and Search flows around a compact browser-style bottom bar with back, Home, search, tabs and a menu.
+- Added a dark search-results layout inspired by the user's reference: source favicon/domain, blue title, synopsis, poster, compact episode-number selector and a full-width Play/Open button.
+- Added a DramasFree search adapter that restricts discovery to pages indexed under www3.dramasfree.com, then reads public page metadata, poster and same-domain episode links.
+- Selecting Play opens the selected episode page in the built-in WebView. This release does not resolve protected players or extract video files from the site.
+- The website's HTML could not be inspected from the build environment; episode-link parsing uses conservative public anchor text/URL patterns and is covered by parser tests.
+
 ## Nexa 0.18.1
 
 - PeerTube license validation maps the official API IDs exactly: 1=CC BY, 2=CC BY-SA, 3=CC BY-ND, 7=CC0, 8=Public Domain Mark. NonCommercial variants and All Rights Reserved are excluded when the description omits a license URL.
