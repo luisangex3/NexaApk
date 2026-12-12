@@ -535,10 +535,12 @@ private fun NexaApp(
                         incognitoSupported = incognitoSupported,
                         onBack = { screen = AppScreen.BROWSER },
                         onSelectMode = { privateMode ->
-                            if (privateMode && browserTabs.none { it.isIncognito }) {
-                                createBrowserTab(true)
-                            } else if (!privateMode && browserTabs.none { !it.isIncognito }) {
-                                createBrowserTab(false)
+                            val existing = browserTabs.firstOrNull { it.isIncognito == privateMode }
+                            if (existing != null) {
+                                activeTabId = existing.id
+                                mediaCandidates = emptyList()
+                            } else {
+                                createBrowserTab(privateMode)
                             }
                         },
                         onNewTab = { privateMode -> createBrowserTab(privateMode); screen = AppScreen.BROWSER },
