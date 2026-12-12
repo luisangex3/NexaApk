@@ -64,6 +64,12 @@ internal fun createNexaWebView(
         javaScriptCanOpenWindowsAutomatically = false
         mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         safeBrowsingEnabled = true
+        // Keep the Chromium version supplied by Android System WebView current,
+        // but remove the WebView-specific markers that make some mobile sites
+        // serve a reduced or incompatible page.
+        userAgentString = userAgentString
+            .replace("; wv", "")
+            .replace("Version/4.0 ", "")
     }
 
     fun publishMedia(rawUrl: String?) {
