@@ -524,6 +524,7 @@ private fun NexaApp(
                     NexaBottomBar(onNavigate = { destination ->
                         when (destination) {
                             AppScreen.TABS -> tabsReturnScreen = AppScreen.HOME
+                            AppScreen.BOOKMARKS -> libraryReturnScreen = AppScreen.HOME
                             AppScreen.ANIME -> {
                                 animeInitialQuery = ""
                                 animeReturnScreen = AppScreen.HOME
