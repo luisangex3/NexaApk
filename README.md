@@ -238,3 +238,21 @@ No se añade todavía el wrapper `youtubedl-android`: el proyecto consultado pub
 - Recursos de APIs públicas de reproductores.
 - Deduplicación, MIME exacto, y registro/retirada de módulos.
 - Construcción de consultas para YouTube y Facebook.
+- Smoke tests HTTP reales con el ejemplo de vídeo CC0 de MDN (MP4/WebM) y el archivo WebM original de Wikimedia Commons.
+- Comprobación con `Range: bytes=0-0` para verificar que los archivos anunciados responden como vídeo sin descargar el contenido completo.
+
+
+### Pruebas contra páginas reales
+
+GitHub Actions ejecuta `NexaLiveMediaSmokeTest` con `NEXA_LIVE_MEDIA_TESTS=true`:
+
+- MDN: `https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html`. La página de prueba ofrece el vídeo Flower en MP4 y WebM bajo CC0.
+- Wikimedia Commons: `https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm`. La página muestra un enlace al original WebM y declara CC BY-SA 4.0; respeta la atribución y los términos de esa licencia si reutilizas el material.
+
+Cada prueba obtiene el HTML público, ejecuta el registro real de extractores, comprueba las direcciones esperadas y realiza una petición de un solo byte para verificar el MIME del archivo. No guarda ni descarga el vídeo completo. Si el proveedor externo está temporalmente fuera de servicio, la prueba de integración puede fallar aunque las pruebas unitarias locales sigan funcionando.
+
+### Formatos de streaming y decisión sobre yt-dlp
+
+Los manifiestos HLS/DASH siguen diferenciados de los archivos MP4/WebM directos. No deben aparecer como descargas normales. Para permitir descargas offline autorizadas de esos manifiestos, la ruta nativa que se evaluará es AndroidX Media3 `DownloadService` + `DownloadManager`, con sus módulos HLS/DASH. Esa ruta conserva la descarga en el dispositivo y no necesita un servidor propio.
+
+Aclaración de licencias: el código fuente del proyecto yt-dlp se publica bajo Unlicense, pero el wrapper Android `yausername/youtubedl-android` declara GPL-3.0; ciertos ejecutables PyInstaller distribuidos por yt-dlp también tienen obligaciones GPLv3+. No son la misma pieza ni deben describirse como si todo yt-dlp fuera GPL. Antes de empaquetar un wrapper o runtime hay que auditar las licencias de los binarios y dependencias concretas y decidir la licencia de distribución de Nexa.
