@@ -6,7 +6,13 @@ Nexa es un navegador Android con gestor de descargas integrado y un espacio sepa
 
 ## Funciones incluidas
 
-### Nexa 0.17.0
+### Nexa 0.17.1
+
+- Añadidos accesos a archivos oficiales de animación histórica de la Library of Congress y Japanese Animated Film Classics (NFAJ).
+- Los archivos históricos se presentan como consulta: se debe verificar el derecho por obra. NFAJ prohíbe la copia no autorizada y no se trata como proveedor de descargas automáticas.
+- Se conserva el motor de descarga directa únicamente para archivos con permisos/licencias reconocidos.
+
+## Nexa 0.17.0
 
 - Buscar pasa a ser un destino permanente de la barra inferior; Perfil sigue accesible desde el encabezado de Inicio.
 - Se añaden transiciones breves entre pantallas y un fundido más suave al entrar o salir del navegador.
