@@ -41,9 +41,11 @@ internal object NexaWebSearch {
         val results = if (primary.isNotEmpty()) primary else
             runCatching { requestAndParse(buildUrl("lite", term)) }.getOrDefault(emptyList())
 
-        synchronized(cache) {
-            cache[key] = results
-            while (cache.size > 24) cache.remove(cache.keys.first())
+        if (results.isNotEmpty()) {
+            synchronized(cache) {
+                cache[key] = results
+                while (cache.size > 24) cache.remove(cache.keys.first())
+            }
         }
         results
     }
