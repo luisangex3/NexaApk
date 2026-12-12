@@ -277,6 +277,8 @@ private fun NexaApp(
     val incognitoSupported = remember { isNexaMultiProfileSupported() }
     val browserPrefs = remember { context.getSharedPreferences("nexa_browser_settings", Context.MODE_PRIVATE) }
     var dataSaver by remember { mutableStateOf(browserPrefs.getBoolean("data_saver", false)) }
+    val settingsPrefs = remember { context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
+    var appLanguage by remember { mutableStateOf(settingsPrefs.getString("language", "es") ?: "es") }
 
     fun showDownloadFeedback(message: String) {
         downloadMessage = message
@@ -518,7 +520,7 @@ private fun NexaApp(
                         AppScreen.AI
                     )
                 ) {
-                    NexaBottomBar(screen = screen, onNavigate = { destination ->
+                    NexaBottomBar(screen = screen, language = appLanguage, onNavigate = { destination ->
                         when (destination) {
                             AppScreen.SEARCH -> {
                                 searchInitialQuery = ""
@@ -560,6 +562,7 @@ private fun NexaApp(
                 ) { targetScreen ->
                     when (targetScreen) {
                     AppScreen.HOME -> HomeScreen(
+                        language = appLanguage,
                         query = homeQuery,
                         onQueryChange = { homeQuery = it },
                         onSearch = {
@@ -804,12 +807,21 @@ private fun NexaApp(
                         onBack = { screen = AppScreen.PROFILE },
                         dataSaver = dataSaver,
                         onDataSaverChange = { dataSaver = it },
-                        requestNotificationPermission = requestNotificationPermission
+                        requestNotificationPermission = requestNotificationPermission,
+                        language = appLanguage,
+                        onLanguageChange = { selected ->
+                            appLanguage = selected
+                            settingsPrefs.edit().putString("language", selected).apply()
+                        }
                     )
-                    AppScreen.WINDOWS -> SavedLinksScreen(
-                        title = "Historial",
-                        isHistory = true,
-                        onOpen = { url -> navigateInActiveTab(url) }
+                    AppScreen.WINDOWS -> NexaHistoryScreen(
+                        language = appLanguage,
+                        onOpenLink = { url -> navigateInActiveTab(url) },
+                        onRepeatSearch = { term ->
+                            searchInitialQuery = term
+                            searchReturnScreen = AppScreen.WINDOWS
+                            screen = AppScreen.SEARCH
+                        }
                     )
                     }
                 }
