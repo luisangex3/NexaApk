@@ -544,10 +544,8 @@ private fun NexaApp(
                     AppScreen.AI -> AiScreen(
                         initialPrompt = aiPrompt,
                         onOpenWebSearch = { query ->
-                            val target = "https://www.google.com/search?q=${Uri.encode(query)}"
-                            address = target
-                            webView.loadUrl(target)
-                            screen = AppScreen.BROWSER
+                            searchInitialQuery = query
+                            screen = AppScreen.SEARCH
                         },
                         onOpenProfile = { screen = AppScreen.PROFILE }
                     )
