@@ -4,6 +4,7 @@ mod runtime;
 mod project;
 mod dev_server;
 mod typecheck;
+mod ir;
 mod module_loader;
 
 use std::{env, fs, process};
@@ -66,6 +67,9 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
     let program = module_loader::load_entry(std::path::Path::new(path))
         .map_err(|error| format!("{path}: {error}"))?;
     typecheck::check(&program).map_err(|error| format!("{path}: {error}"))?;
+    // Build the compiler-facing IR after semantic validation. Execution still
+    // uses the interpreter until a native backend is implemented.
+    let _ir = ir::lower(&program).map_err(|error| format!("{path}: IR lowering: {error}"))?;
 
     match command {
         "check" => println!("CS: {path} is valid (types inferred)"),
