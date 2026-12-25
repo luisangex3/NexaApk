@@ -29,7 +29,7 @@ Implemented:
 - Beginner-oriented error hints for common syntax, type, name, argument and runtime mistakes\n- File/line/column diagnostics with source excerpts and caret markers for located lexer/parser errors
 - Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.8.1 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work.
+**Important:** CS 0.8.1 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. The Nexa Android AI screen is not yet connected to the CS compiler; see [the AI project-generation design](docs/AI_CODEGEN.md).
 
 ## A first program
 
@@ -92,7 +92,7 @@ In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `i
 - `cs ir <file.cs>` — validate and print the compiler's initial intermediate representation.
 - `cs build-web <file.cs> [output.html]` — generate a standalone HTML document.
 
-See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AI_CODEGEN.md](docs/AI_CODEGEN.md).
 
 ## Performance roadmap
 
