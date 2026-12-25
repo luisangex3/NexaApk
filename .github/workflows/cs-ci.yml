@@ -2,7 +2,7 @@ name: CS language checks
 
 on:
   push:
-    branches: [cs-language]
+    branches: [cs-language, feature/cs-decimal-numbers]
     paths:
       - "compiler/**"
       - "examples/**"
@@ -45,6 +45,10 @@ jobs:
           grep -q 'CS Studio' ../dist/collections.html
           test "$(cargo run --quiet -- check ../examples/collections.cs)" = "CS: ../examples/collections.cs is valid (types inferred)"
           test "$(cargo run --quiet -- run ../examples/typed.cs)" = "$(printf 'CS 0.8\n60\nHello, Angel')"
+          test "$(cargo run --quiet -- run ../examples/decimals.cs)" = "$(printf '21.5892\n2.5\n3\nnumber')"
+          cargo run --quiet -- check ../examples/decimals.cs
+          cargo run --quiet -- ir ../examples/decimals.cs > ../dist/decimals.ir
+          grep -q "Decimal(19.99)" ../dist/decimals.ir
           test "$(cargo run --quiet -- run ../examples/modules/main.cs)" = "42"
           test "$(cargo run --quiet -- run ../examples/inferred.cs)" = "$(printf '42\nCS says: Hello\n15')"
           test "$(cargo run --quiet -- check ../examples/inferred.cs)" = "CS: ../examples/inferred.cs is valid (types inferred)"
