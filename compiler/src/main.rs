@@ -4,6 +4,7 @@ mod runtime;
 mod project;
 mod dev_server;
 mod typecheck;
+mod module_loader;
 
 use std::{env, fs, process};
 
@@ -62,10 +63,8 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
     if !path.ends_with(".cs") {
         return Err("source files must use the .cs extension".into());
     }
-    let source = fs::read_to_string(path)
-        .map_err(|error| format!("cannot read '{path}': {error}"))?;
-    let tokens = lexer::lex(&source).map_err(|error| format!("{path}: {error}"))?;
-    let program = parser::parse(tokens).map_err(|error| format!("{path}: {error}"))?;
+    let program = module_loader::load_entry(std::path::Path::new(path))
+        .map_err(|error| format!("{path}: {error}"))?;
     typecheck::check(&program).map_err(|error| format!("{path}: {error}"))?;
 
     match command {
