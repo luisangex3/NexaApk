@@ -765,7 +765,7 @@ for value in range(2, 8, 2) {
 }
 "#).is_ok());
         assert!(check_source("print(range())").unwrap_err().contains("expects 1 to 3"));
-        assert!(check_source("print(range(1, 2, 3, 4))").unwrap_err().contains("expects 1 to 3"));
+        assert!(check_source('print(range("one"))').unwrap_err().contains("range() argument"));
     }
     #[test]
     fn validates_break_and_continue_only_inside_loops() {
