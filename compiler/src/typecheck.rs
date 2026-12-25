@@ -737,6 +737,20 @@ let also_valid: boolean = ends_with(title, "CS")
         assert!(check_source(r#"let parts: array<number> = split("a,b", ",")"#).unwrap_err().contains("declaration of 'parts'"));
     }
     #[test]
+    fn infers_string_helper_types_and_validates_arguments() {
+        assert!(check_source(r#"
+let title: string = upper(trim("  CS  "))
+let parts: array<string> = split("one,two", ",")
+let replaced: string = replace("hello world", "world", "CS")
+let valid: boolean = starts_with(title, "CS")
+let also_valid: boolean = ends_with(title, "CS")
+"#).is_ok());
+        assert!(check_source("print(upper(42))").unwrap_err().contains("upper"));
+        assert!(check_source(r#"print(split("a,b", 2))"#).unwrap_err().contains("split"));
+        assert!(check_source(r#"let parts: array<number> = split("a,b", ",")"#).unwrap_err().contains("declaration of 'parts'"));
+    }
+
+    #[test]
     fn accepts_decimal_literals_and_mixed_numeric_expressions() {
         assert!(check_source(r#"
 let price: number = 19.99
