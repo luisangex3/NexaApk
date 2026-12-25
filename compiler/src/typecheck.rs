@@ -301,7 +301,7 @@ fn check_statements(
                         require_type(&index_type, &Type::String, "map key")?;
                         require_type(&value_type, &item_type, "map value assignment")?;
                     }
-                    Type::Any => {}
+                    Type::Any | Type::Unknown => {}
                     other => return Err(format!(
                         "cannot assign by index: expected array or map, found {}",
                         other.label()
@@ -349,6 +349,7 @@ fn check_statements(
                     Type::Array(item) => *item,
                     Type::Map(_) | Type::String => Type::String,
                     Type::Any => Type::Any,
+                    Type::Unknown => Type::Unknown,
                     other => return Err(format!(
                         "for expects an integer, array, map, or string; found {}",
                         other.label()
@@ -425,7 +426,8 @@ fn infer(
                     require_type(&index_type, &Type::String, "map key")?;
                     Ok(*value)
                 }
-                Type::Any | Type::Unknown => Ok(Type::Any),
+                Type::Any => Ok(Type::Any),
+                Type::Unknown => Ok(Type::Unknown),
                 other => Err(format!(
                     "cannot index a value of type {}",
                     other.label()
@@ -605,7 +607,8 @@ fn infer_call(
             return Ok(Type::Array(Box::new(Type::join((**item_type).clone(), argument_types[1].clone()))));
         }
         "keys" => {
-            if !matches!(&argument_types[0], Type::Map(_) | Type::Any | Type::Unknown) {
+            if matches!(&argument_types[0], Type::Unknown) { return Ok(Type::Unknown); }
+            if !matches!(&argument_types[0], Type::Map(_) | Type::Any) {
                 return Err(format!("keys() expects a map, found {}", argument_types[0].label()));
             }
             return Ok(Type::Array(Box::new(Type::String)));
@@ -638,7 +641,8 @@ fn infer_call(
                     require_type(&argument_types[1], &Type::String, "get() map key")?;
                     (**value).clone()
                 }
-                Type::Any | Type::Unknown => Type::Unknown,
+                Type::Any => Type::Any,
+                Type::Unknown => Type::Unknown,
                 other => return Err(format!("get() expects an array or map, found {}", other.label())),
             };
             return Ok(if let Some(fallback) = argument_types.get(2) {
@@ -803,6 +807,71 @@ values = set(values, 0, "bad")"#).unwrap_err().contains("set() array item"));
 }
 unknown = [{"x": 1}, {"x": "text"}]
 print(total(unknown[0]))"#).unwrap_err().contains("argument 'items'"));
+    }
+
+
+    #[test]
+    fn infers_unannotated_function_return_types_and_calls() {
+        assert!(check_source(r#"
+fn twice(value: number) {
+    return value * 2
+}
+fn greeting(name: string) {
+    return make_message(name)
+}
+fn make_message(name: string) {
+    return "Hello, " + name
+}
+let amount: number = twice(21)
+let message: string = greeting("CS")
+"#).is_ok());
+    }
+
+    #[test]
+    fn infers_recursive_returns_from_concrete_base_cases() {
+        assert!(check_source(r#"
+fn count_down(value: number) {
+    if value <= 0 {
+        return 0
+    } else {
+        return count_down(value - 1)
+    }
+}
+let result: number = count_down(5)
+"#).is_ok());
+    }
+
+    #[test]
+    fn joins_multiple_return_paths_and_accounts_for_fallthrough() {
+        assert!(check_source(r#"
+fn choose(flag: boolean) {
+    if flag {
+        return 42
+    } else {
+        return "forty-two"
+    }
+}
+fn maybe(flag: boolean) {
+    if flag {
+        return 1
+    }
+}
+let choice: any = choose(true)
+let optional: any = maybe(false)
+"#).is_ok());
+    }
+
+    #[test]
+    fn validates_operations_after_function_return_inference() {
+        let error = check_source(r#"
+fn message() {
+    return "hello"
+}
+fn broken() {
+    return message() - 1
+}
+"#).unwrap_err();
+        assert!(error.contains("arithmetic operator"), "{error}");
     }
 
 }
