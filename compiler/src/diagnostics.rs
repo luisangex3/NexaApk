@@ -80,7 +80,7 @@ pub fn render(error: &str) -> String {
     };
 
     match hint {
-        Some(hint) => format!("CS error: {error}\\n  Help: {hint}"),
+        Some(hint) => format!("CS error: {error}\n  Help: {hint}"),
         None => format!("CS error: {error}"),
     }
 }
@@ -106,10 +106,10 @@ mod tests {
     #[test]
     fn adds_source_line_and_caret_for_errors_in_the_same_file() {
         let root = std::env::temp_dir().join(format!("cs-diagnostic-{}", std::process::id()));
-        std::fs::write(&root, "var nombre = 1\\nmostrar \"hola").unwrap();
+        std::fs::write(&root, "var nombre = 1\nmostrar \"hola").unwrap();
         let path = root.to_string_lossy().to_string();
         let error = format!("{path}: line 2, column 9: unterminated string");
-        let source = "var nombre = 1\\nmostrar \"hola";
+        let source = "var nombre = 1\nmostrar \"hola";
         let message = with_source_context(&error, &path, source);
         assert!(message.contains(&format!("--> {path}:2:9")));
         assert!(message.contains("2 | mostrar \"hola"));
