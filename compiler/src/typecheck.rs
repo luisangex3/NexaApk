@@ -555,7 +555,14 @@ fn infer_call(
         "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" => (1, 1, Type::Number),
         "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" => (2, 2, Type::Number),
         "clamp" | "limitar" => (3, 3, Type::Number),
-        "range" => (1, 3, Type::Array(Box::new(Type::Number))),
+                "range" => (1, 3, Type::Array(Box::new(Type::Number))),
+        "read_text" | "leer_texto" => (1, 1, Type::String),
+        "write_text" | "escribir_texto" | "append_text" | "anexar_texto" => (2, 2, Type::Bool),
+        "file_exists" | "existe_archivo" | "create_dir" | "crear_carpeta" | "delete_file" | "eliminar_archivo" => (1, 1, Type::Bool),
+        "list_dir" | "listar_carpeta" => (0, 1, Type::Array(Box::new(Type::String))),
+        "args" | "argumentos" => (0, 0, Type::Array(Box::new(Type::String))),
+        "argc" | "cantidad_argumentos" => (0, 0, Type::Number),
+        "arg" | "argumento" => (1, 1, Type::Any)
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
@@ -597,6 +604,21 @@ fn infer_call(
     }
 
     match name {
+        "read_text" | "leer_texto" | "file_exists" | "existe_archivo" | "create_dir" | "crear_carpeta" | "delete_file" | "eliminar_archivo" => {
+            require_type(&argument_types[0], &Type::String, "file path")?;
+        }
+        "write_text" | "escribir_texto" | "append_text" | "anexar_texto" => {
+            require_type(&argument_types[0], &Type::String, "file path")?;
+            require_type(&argument_types[1], &Type::String, "file content")?;
+        }
+        "list_dir" | "listar_carpeta" => {
+            if let Some(path) = argument_types.first() {
+                require_type(path, &Type::String, "directory path")?;
+            }
+        }
+        "arg" | "argumento" => {
+            require_type(&argument_types[0], &Type::Number, "argument index")?;
+        }
         "range" => {
             for argument in &argument_types {
                 require_type(argument, &Type::Number, "range() argument")?;
@@ -754,6 +776,25 @@ mod tests {
 
     fn check_source(source: &str) -> Result<(), String> {
         check(&parser::parse(lexer::lex(source)? )?)
+    }
+
+    #[test]
+    fn infers_file_and_argument_builtin_types() {
+        assert!(check_source(r#"
+let contents: string = read_text("data.txt")
+let saved: boolean = write_text("copy.txt", contents)
+let appended: boolean = append_text("copy.txt", "!")
+let exists: boolean = file_exists("copy.txt")
+let made: boolean = create_dir("output")
+let files: array<string> = list_dir("output")
+let removed: boolean = delete_file("copy.txt")
+let parameters: array<string> = args()
+let total: number = argc()
+let first: any = arg(0)
+"#).is_ok());
+        assert!(check_source("print(read_text(42))").unwrap_err().contains("file path"));
+        assert!(check_source(r#"print(write_text("a", 2))"#).unwrap_err().contains("file content"));
+        assert!(check_source(r#"print(arg("first"))"#).unwrap_err().contains("argument index"));
     }
 
     #[test]
