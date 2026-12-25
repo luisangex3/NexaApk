@@ -67,6 +67,7 @@ fn visit(
         .map_err(|error| format!("{}: {error}", canonical.display()))?;
     let program = parser::parse(tokens)
         .map_err(|error| format!("{}: {error}", canonical.display()))?;
+    reject_nested_imports(&program, &canonical)?;
 
     active.push(canonical.clone());
     for statement in program {
@@ -74,7 +75,7 @@ fn visit(
             Statement::Import(import_path) => {
                 let relative = Path::new(&import_path);
                 if relative.is_absolute() || relative.components().any(|part| {
-                    matches!(part, Component::RootDir | Component::Prefix(_))
+                    !matches!(part, Component::Normal(_))
                 }) {
                     active.pop();
                     return Err(format!("import path '{import_path}' must be relative"));
@@ -93,6 +94,35 @@ fn visit(
     active.pop();
     loaded.insert(canonical);
     Ok(())
+}
+
+fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), String> {
+    for statement in program {
+        let nested_import = match statement {
+            Statement::Import(_) => false,
+            Statement::Function(function) => contains_import(&function.body),
+            Statement::If { then_body, else_body, .. } => {
+                contains_import(then_body) || contains_import(else_body)
+            }
+            Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
+            _ => false,
+        };
+        if nested_import {
+            return Err(format!("{}: imports are only allowed at the top level", file.display()));
+        }
+    }
+    Ok(())
+}
+
+fn contains_import(statements: &[Statement]) -> bool {
+    statements.iter().any(|statement| match statement {
+        Statement::Import(_) => true,
+        Statement::Function(function) => contains_import(&function.body),
+        Statement::If { then_body, else_body, .. } =>
+            contains_import(then_body) || contains_import(else_body),
+        Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
+        _ => false,
+    })
 }
 
 #[cfg(test)]
@@ -128,7 +158,18 @@ mod tests {
 
         fs::write(root.join("outside.cs"), "print(\"not allowed\")\n").unwrap();
         fs::write(root.join("src/main.cs"), "import \"../outside.cs\"\n").unwrap();
-        assert!(load_within(&root.join("src/main.cs"), &root).unwrap_err().contains("outside the allowed"));
+        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("outside the allowed"));
         fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn rejects_imports_inside_functions_and_blocks() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/helper.cs"), "fn helper() {\n return 1\n}\n").unwrap();
+        fs::write(root.join("src/main.cs"), "fn lazy() {\n import \"helper.cs\"\n}\n").unwrap();
+        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("top level"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+
 }
