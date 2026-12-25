@@ -506,4 +506,35 @@ greet(name)
             _ => unreachable!(),
         }
     }
+
+    #[test]
+    fn parses_spanish_control_flow_boolean_and_import_aliases() {
+        let source = r#"
+constante activo = verdadero
+var cuenta = 0
+mientras cuenta < 2 y activo {
+    si no falso {
+        mostrar cuenta
+    } sino {
+        imprimir "desactivado"
+    }
+    cuenta = cuenta + 1
+}
+para indice en 2 {
+    mostrar indice
+}
+funcion doble(valor: number) -> number {
+    retornar valor * 2
+}
+importar "utilidades.cs"
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+
+        assert!(matches!(&program[0], Statement::Assign { constant: true, .. }));
+        assert!(matches!(&program[2], Statement::While { .. }));
+        assert!(matches!(&program[3], Statement::For { .. }));
+        assert!(matches!(&program[4], Statement::Function(function)
+            if function.name == "doble" && function.body.iter().any(|s| matches!(s, Statement::Return(_)))));
+        assert!(matches!(&program[5], Statement::Import(path) if path == "utilidades.cs"));
+    }
 }
