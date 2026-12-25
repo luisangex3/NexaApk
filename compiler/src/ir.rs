@@ -433,11 +433,17 @@ picked = items[0]
 "#;
         let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
         let ir = lower(&program).unwrap();
-        for index in [0usize, 1, 3, 4, 5] {
+        for index in [0usize, 1, 3, 5] {
             match &ir.statements[index] {
                 IrStatement::Assign { ty, .. } => assert_eq!(*ty, IrType::Number, "statement {index}"),
                 _ => panic!("expected assignment"),
             }
+        }
+        match &ir.statements[4] {
+            IrStatement::Assign { ty, .. } => {
+                assert_eq!(*ty, IrType::Array(Box::new(IrType::Number)));
+            }
+            _ => panic!("expected array assignment"),
         }
     }
 
