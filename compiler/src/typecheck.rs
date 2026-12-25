@@ -790,6 +790,21 @@ mod tests {
     }
 
     #[test]
+    fn infers_collection_transformations_and_numeric_reductions() {
+        assert!(check_source(r#"
+let values: array<number> = reverse([1, 2, 3])
+let middle: array<number> = slice(values, 1, 2)
+let sorted: array<number> = sort(values)
+let distinct: array<number> = unique(values)
+let total: number = sum(values)
+let mean: number = average(values)
+let letters: string = reverse("CS")
+"#).is_ok());
+        assert!(check_source("print(sort(42))").unwrap_err().contains("expects an array"));
+        assert!(check_source("print(sum([\"one\"]))").unwrap_err().contains("expects an array of numbers"));
+        assert!(check_source("print(slice(42, 0))").unwrap_err().contains("expects an array or string"));
+    }
+    #[test]
     fn infers_range_as_an_array_of_numbers_and_checks_arity() {
         assert!(check_source(r#"
 let numbers: array<number> = range(5)
