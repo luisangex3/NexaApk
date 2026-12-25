@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::parser::{BinaryOp, Expr, Function, Program, Statement, UnaryOp};
+use crate::parser::{BinaryOp, Expr, Function, Program, Statement, TypeName, UnaryOp};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Type {
@@ -26,6 +26,18 @@ impl Type {
         }
     }
 
+    fn from_name(name: &TypeName) -> Type {
+        match name {
+            TypeName::Number => Type::Number,
+            TypeName::String => Type::String,
+            TypeName::Boolean => Type::Bool,
+            TypeName::Null => Type::Null,
+            TypeName::Array(inner) => Type::Array(Box::new(Self::from_name(inner))),
+            TypeName::Map(inner) => Type::Map(Box::new(Self::from_name(inner))),
+            TypeName::Any => Type::Any,
+        }
+    }
+
     fn join(left: Type, right: Type) -> Type {
         if left == right { return left; }
         match (left, right) {
@@ -35,14 +47,20 @@ impl Type {
         }
     }
 
-    fn accepts(&self, expected: &Type) -> bool {
-        self == expected || matches!(self, Type::Any) || matches!(expected, Type::Any)
+    fn accepts(&self, actual: &Type) -> bool {
+        match (self, actual) {
+            (Type::Any, _) | (_, Type::Any) => true,
+            (Type::Array(expected), Type::Array(found)) => expected.accepts(found),
+            (Type::Map(expected), Type::Map(found)) => expected.accepts(found),
+            _ => self == actual,
+        }
     }
 }
 
 #[derive(Default, Clone)]
 struct Environment {
     variables: HashMap<String, Type>,
+    declared: HashMap<String, Type>,
 }
 
 impl Environment {
@@ -52,11 +70,36 @@ impl Environment {
     }
 
     fn set(&mut self, name: String, value: Type) {
-        self.variables.insert(name, value);
+        if let Some(declared) = self.declared.get(&name) {
+            self.variables.insert(name, declared.clone());
+        } else {
+            self.variables.insert(name, value);
+        }
+    }
+
+    fn declare(&mut self, name: String, expected: Type, actual: Type) -> Result<(), String> {
+        require_type(&actual, &expected, &format!("declaration of '{name}'"))?;
+        self.declared.insert(name.clone(), expected.clone());
+        self.variables.insert(name, expected);
+        Ok(())
+    }
+
+    fn assign(&mut self, name: String, actual: Type) -> Result<(), String> {
+        if let Some(expected) = self.declared.get(&name) {
+            require_type(&actual, expected, &format!("assignment to '{name}'"))?;
+            self.variables.insert(name, expected.clone());
+        } else {
+            self.variables.insert(name, actual);
+        }
+        Ok(())
     }
 
     fn merge_existing(&mut self, before: &Environment, left: &Environment, right: &Environment) {
         for (name, old_type) in &before.variables {
+            if let Some(declared) = before.declared.get(name) {
+                self.variables.insert(name.clone(), declared.clone());
+                continue;
+            }
             let left_type = left.variables.get(name).cloned().unwrap_or_else(|| old_type.clone());
             let right_type = right.variables.get(name).cloned().unwrap_or_else(|| old_type.clone());
             self.variables.insert(name.clone(), Type::join(left_type, right_type));
@@ -65,6 +108,10 @@ impl Environment {
 
     fn merge_loop(&mut self, before: &Environment, after: &Environment) {
         for (name, old_type) in &before.variables {
+            if let Some(declared) = before.declared.get(name) {
+                self.variables.insert(name.clone(), declared.clone());
+                continue;
+            }
             let next_type = after.variables.get(name).cloned().unwrap_or_else(|| old_type.clone());
             self.variables.insert(name.clone(), Type::join(old_type.clone(), next_type));
         }
@@ -86,7 +133,7 @@ pub fn check(program: &Program) -> Result<(), String> {
     }
 
     let mut environment = Environment::default();
-    check_statements(program, &mut environment, &functions, false)?;
+    check_statements(program, &mut environment, &functions, false, None)?;
     Ok(())
 }
 
@@ -96,9 +143,17 @@ fn check_function(
 ) -> Result<(), String> {
     let mut environment = Environment::default();
     for parameter in &function.params {
-        environment.set(parameter.clone(), Type::Any);
+        let parameter_type = parameter.annotation.as_ref()
+            .map(Type::from_name)
+            .unwrap_or(Type::Any);
+        if parameter.annotation.is_some() {
+            environment.declare(parameter.name.clone(), parameter_type.clone(), parameter_type)?;
+        } else {
+            environment.set(parameter.name.clone(), parameter_type);
+        }
     }
-    check_statements(&function.body, &mut environment, functions, true)
+    let expected_return = function.return_type.as_ref().map(Type::from_name);
+    check_statements(&function.body, &mut environment, functions, true, expected_return.as_ref())
 }
 
 fn check_statements(
@@ -106,12 +161,17 @@ fn check_statements(
     environment: &mut Environment,
     functions: &HashMap<String, Function>,
     inside_function: bool,
+    expected_return: Option<&Type>,
 ) -> Result<(), String> {
     for statement in statements {
         match statement {
-            Statement::Assign { name, value, .. } => {
+            Statement::Assign { name, value, annotation, .. } => {
                 let inferred = infer(value, environment, functions)?;
-                environment.set(name.clone(), inferred);
+                if let Some(annotation) = annotation {
+                    environment.declare(name.clone(), Type::from_name(annotation), inferred)?;
+                } else {
+                    environment.assign(name.clone(), inferred)?;
+                }
             }
             Statement::IndexAssign { name, index, value } => {
                 let collection_type = environment.get(name)?;
@@ -120,17 +180,11 @@ fn check_statements(
                 match collection_type {
                     Type::Array(item_type) => {
                         require_type(&index_type, &Type::Number, "array index")?;
-                        environment.set(
-                            name.clone(),
-                            Type::Array(Box::new(Type::join(*item_type, value_type))),
-                        );
+                        require_type(&value_type, &item_type, "array item assignment")?;
                     }
                     Type::Map(item_type) => {
                         require_type(&index_type, &Type::String, "map key")?;
-                        environment.set(
-                            name.clone(),
-                            Type::Map(Box::new(Type::join(*item_type, value_type))),
-                        );
+                        require_type(&value_type, &item_type, "map value assignment")?;
                     }
                     Type::Any => {}
                     other => return Err(format!(
@@ -139,15 +193,18 @@ fn check_statements(
                     )),
                 }
             }
+            Statement::Import(_) | Statement::Function(_) => {}
             Statement::Print(value) | Statement::Expression(value) => {
                 infer(value, environment, functions)?;
             }
-            Statement::Function(_) => {}
             Statement::Return(value) => {
                 if !inside_function {
                     return Err("'return' can only be used inside a function".into());
                 }
-                infer(value, environment, functions)?;
+                let actual = infer(value, environment, functions)?;
+                if let Some(expected) = expected_return {
+                    require_type(&actual, expected, "function return")?;
+                }
             }
             Statement::If { condition, then_body, else_body } => {
                 let condition_type = infer(condition, environment, functions)?;
@@ -156,8 +213,8 @@ fn check_statements(
                 let before = environment.clone();
                 let mut then_environment = before.clone();
                 let mut else_environment = before.clone();
-                check_statements(then_body, &mut then_environment, functions, inside_function)?;
-                check_statements(else_body, &mut else_environment, functions, inside_function)?;
+                check_statements(then_body, &mut then_environment, functions, inside_function, expected_return)?;
+                check_statements(else_body, &mut else_environment, functions, inside_function, expected_return)?;
                 environment.merge_existing(&before, &then_environment, &else_environment);
             }
             Statement::While { condition, body } => {
@@ -166,7 +223,7 @@ fn check_statements(
 
                 let before = environment.clone();
                 let mut after = before.clone();
-                check_statements(body, &mut after, functions, inside_function)?;
+                check_statements(body, &mut after, functions, inside_function, expected_return)?;
                 environment.merge_loop(&before, &after);
             }
             Statement::For { name, end, body } => {
@@ -183,7 +240,7 @@ fn check_statements(
                 };
                 let mut loop_environment = environment.clone();
                 loop_environment.set(name.clone(), item_type);
-                check_statements(body, &mut loop_environment, functions, inside_function)?;
+                check_statements(body, &mut loop_environment, functions, inside_function, expected_return)?;
             }
         }
     }
