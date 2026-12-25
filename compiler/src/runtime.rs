@@ -537,10 +537,42 @@ fn string_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
     Ok(Some(value))
 }
 
+fn collection_value_key(value: &Value) -> Result<String, String> {
+    Ok(match value {
+        Value::Number(number) => format!("number:{}", (*number as f64).to_string()),
+        Value::Decimal(number) => format!("number:{}", if *number == 0.0 { "0".into() } else { number.to_string() }),
+        Value::String(text) => format!("string:{}", serde_json::to_string(text).map_err(|error| error.to_string())?),
+        Value::Bool(value) => format!("boolean:{value}"),
+        Value::Null => "null".into(),
+        Value::Array(items) => {
+            let parts = items.iter().map(collection_value_key).collect::<Result<Vec<_>, _>>()?;
+            format!("array:[{}]", parts.join("|"))
+        }
+        Value::Map(items) => {
+            let parts = items.iter().map(|(key, value)| {
+                Ok(format!("{}={}", serde_json::to_string(key).map_err(|error| error.to_string())?, collection_value_key(value)?))
+            }).collect::<Result<Vec<_>, String>>()?;
+            format!("map:{{{}}}", parts.join("|"))
+        }
+    })
+}
+
+fn slice_bound(value: i64, length: usize) -> usize {
+    let length = length as i128;
+    let value = value as i128;
+    if value < 0 {
+        (length + value).clamp(0, length) as usize
+    } else {
+        value.clamp(0, length) as usize
+    }
+}
 fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
     let Some(expected) = (match name {
-        "len" | "keys" | "values" | "type" => Some((1, 1)),
+        "len" | "keys" | "values" | "type" |
+        "reverse" | "invertir" | "sort" | "ordenar" | "sum" | "suma" |
+        "average" | "promedio" | "unique" | "unicos" => Some((1, 1)),
         "append" | "contains" | "remove" | "join" => Some((2, 2)),
+        "slice" | "subarreglo" => Some((2, 3)),
         "range" => Some((1, 3)),
         "get" => Some((2, 3)),
         "set" => Some((3, 3)),
@@ -566,6 +598,112 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
                 _ => return Err("len() accepts a string, array, or map".into()),
             };
             Value::Number(i64::try_from(length).map_err(|_| "collection is too large".to_owned())?)
+        }
+        "reverse" | "invertir" => match &args[0] {
+            Value::Array(items) => Value::Array(items.iter().cloned().rev().collect()),
+            Value::String(text) => Value::String(text.chars().rev().collect()),
+            _ => return Err("reverse() expects an array or string".into()),
+        },
+        "slice" | "subarreglo" => {
+            let read_index = |index: usize| -> Result<i64, String> {
+                match args.get(index) {
+                    Some(Value::Number(value)) => Ok(*value),
+                    _ => Err("slice() indexes must be integers".into()),
+                }
+            };
+            let start = read_index(1)?;
+            match &args[0] {
+                Value::Array(items) => {
+                    let start = slice_bound(start, items.len());
+                    let end = args.get(2).map(|_| read_index(2)).transpose()?
+                        .map(|value| slice_bound(value, items.len())).unwrap_or(items.len());
+                    Value::Array(if end < start { Vec::new() } else { items[start..end].to_vec() })
+                }
+                Value::String(text) => {
+                    let characters = text.chars().collect::<Vec<_>>();
+                    let start = slice_bound(start, characters.len());
+                    let end = args.get(2).map(|_| read_index(2)).transpose()?
+                        .map(|value| slice_bound(value, characters.len())).unwrap_or(characters.len());
+                    Value::String(if end < start { String::new() } else { characters[start..end].iter().collect() })
+                }
+                _ => return Err("slice() expects an array or string".into()),
+            }
+        }
+        "sort" | "ordenar" => {
+            let mut items = match &args[0] {
+                Value::Array(items) => items.clone(),
+                _ => return Err("sort() expects an array".into()),
+            };
+            let numeric = items.iter().all(|item| numeric_value(item).is_some());
+            let textual = items.iter().all(|item| matches!(item, Value::String(_)));
+            if numeric {
+                items.sort_by(|left, right| numeric_value(left).unwrap().partial_cmp(&numeric_value(right).unwrap()).unwrap());
+            } else if textual {
+                items.sort_by(|left, right| match (left, right) {
+                    (Value::String(a), Value::String(b)) => a.cmp(b),
+                    _ => unreachable!(),
+                });
+            } else if !items.is_empty() {
+                return Err("sort() accepts arrays containing only numbers or only strings".into());
+            }
+            Value::Array(items)
+        }
+        "sum" | "suma" => {
+            let items = match &args[0] {
+                Value::Array(items) => items,
+                _ => return Err("sum() expects an array".into()),
+            };
+            let mut integer_total = 0_i64;
+            let mut decimal_total = 0.0_f64;
+            let mut has_decimal = false;
+            for item in items {
+                match item {
+                    Value::Number(value) if !has_decimal => {
+                        integer_total = integer_total.checked_add(*value)
+                            .ok_or_else(|| "sum() integer overflow".to_owned())?;
+                    }
+                    Value::Number(value) => decimal_total += *value as f64,
+                    Value::Decimal(value) => {
+                        if !has_decimal {
+                            decimal_total = integer_total as f64;
+                            has_decimal = true;
+                        }
+                        decimal_total += *value;
+                    }
+                    _ => return Err("sum() accepts arrays containing only numbers".into()),
+                }
+            }
+            if has_decimal { decimal_result(decimal_total)? } else { Value::Number(integer_total) }
+        }
+        "average" | "promedio" => {
+            let items = match &args[0] {
+                Value::Array(items) => items,
+                _ => return Err("average() expects an array".into()),
+            };
+            if items.is_empty() {
+                return Err("average() cannot calculate the average of an empty array".into());
+            }
+            let mut total = 0.0_f64;
+            for item in items {
+                total += numeric_value(item)
+                    .ok_or_else(|| "average() accepts arrays containing only numbers".to_owned())?;
+            }
+            decimal_result(total / items.len() as f64)?
+        }
+        "unique" | "unicos" => {
+            let items = match &args[0] {
+                Value::Array(items) => items,
+                _ => return Err("unique() expects an array".into()),
+            };
+            let mut seen = std::collections::HashSet::new();
+            let mut unique = Vec::new();
+            for item in items {
+                let key = collection_value_key(item)?;
+                if seen.insert(key) {
+                    unique.push(item.clone());
+                }
+            }
+            Value::Array(unique)
         }
         "range" => {
             let read_integer = |index: usize| -> Result<i64, String> {
@@ -1164,6 +1302,36 @@ for i in 2 {
         assert_eq!(result.unwrap_err(), "division by zero");
     }
 
+    #[test]
+    fn collection_helpers_reverse_slice_sort_sum_average_and_deduplicate() {
+        let source = r#"
+print(reverse([1, 2, 3]))
+print(invertir("Ángel"))
+print(slice([0, 1, 2, 3, 4], 1, 4))
+print(slice([0, 1, 2, 3, 4], -3))
+print(slice("mañana", 1, 4))
+print(sort([3, 1, 2, 1]))
+print(ordenar(["z", "a", "m"]))
+print(sum([1, 2, 3]))
+print(suma([1, 2.5, 3]))
+print(average([1, 2, 3]))
+print(unique([1, 1.0, 2, 2.0, 1, 3]))
+print(unicos(["a", "b", "a"]))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "[3, 2, 1]", "legnÁ", "[1, 2, 3]", "[2, 3, 4]", "aña",
+            "[1, 1, 2, 3]", "[a, m, z]", "6", "6.5", "2", "[1, 2, 3]", "[a, b]"
+        ]);
+    }
+
+    #[test]
+    fn collection_helpers_reject_invalid_inputs() {
+        assert_eq!(execute("print(reverse(42))").unwrap_err(), "reverse() expects an array or string");
+        assert_eq!(execute("print(slice([1, 2], 1.5))").unwrap_err(), "slice() indexes must be integers");
+        assert_eq!(execute(r#"print(sort([1, "two"]))"#).unwrap_err(), "sort() accepts arrays containing only numbers or only strings");
+        assert_eq!(execute(r#"print(sum(["one"]))"#).unwrap_err(), "sum() accepts arrays containing only numbers");
+        assert_eq!(execute("print(average([]))").unwrap_err(), "average() cannot calculate the average of an empty array");
+    }
     #[test]
     fn range_supports_start_stop_and_positive_or_negative_steps() {
         let source = r#"
