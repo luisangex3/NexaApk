@@ -815,7 +815,7 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
 
 fn collection_value_key(value: &Value) -> Result<String, String> {
     Ok(match value {
-        Value::Number(number) => format!("number:{}", (*number as f64).to_string()),
+        Value::Number(number) => format!("number:{number}"),
         Value::Decimal(number) => format!("number:{}", if *number == 0.0 { "0".into() } else { number.to_string() }),
         Value::String(text) => format!("string:{}", serde_json::to_string(text).map_err(|error| error.to_string())?),
         Value::Bool(value) => format!("boolean:{value}"),
@@ -1631,6 +1631,49 @@ print(arg(9))
             &["hello".to_owned(), "42".to_owned()],
         ).unwrap();
         assert_eq!(output, vec!["[\"hello\", \"42\"]", "2", "hello", "null"]);
+    }
+
+    #[test]
+    fn collection_helpers_reverse_slice_sort_sum_average_and_deduplicate() {
+        let source = r#"
+print(reverse([1, 2, 3]))
+print(invertir("Ángel"))
+print(slice([0, 1, 2, 3, 4], 1, 4))
+print(slice([0, 1, 2, 3, 4], -3))
+print(slice("mañana", 1, 4))
+print(sort([3, 1, 2, 1]))
+print(ordenar(["z", "a", "m"]))
+print(sum([1, 2, 3]))
+print(suma([1, 2.5, 3]))
+print(average([1, 2, 3]))
+print(unique([1, 1.0, 2, 2.0, 1, 3]))
+print(unicos(["a", "b", "a"]))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "[3, 2, 1]", "legnÁ", "[1, 2, 3]", "[2, 3, 4]", "aña",
+            "[1, 1, 2, 3]", "[\"a\", \"m\", \"z\"]", "6", "6.5", "2",
+            "[1, 2, 3]", "[\"a\", \"b\"]"
+        ]);
+    }
+
+    #[test]
+    fn collection_helpers_reject_invalid_inputs() {
+        assert_eq!(execute("print(reverse(42))").unwrap_err(), "reverse() expects an array or string");
+        assert_eq!(execute("print(slice([1, 2], 1.5))").unwrap_err(), "slice() indexes must be integers");
+        assert_eq!(execute(r#"print(sort([1, "two"]))"#).unwrap_err(), "sort() accepts arrays containing only numbers or only strings");
+        assert_eq!(execute(r#"print(sum(["one"]))"#).unwrap_err(), "sum() accepts arrays containing only numbers");
+        assert_eq!(execute("print(average([]))").unwrap_err(), "average() cannot calculate the average of an empty array");
+    }
+
+    #[test]
+    fn user_functions_can_shadow_builtin_names() {
+        let source = r#"
+fn sum(left: number, right: number) -> number {
+    return left + right
+}
+print(sum(20, 22))
+"#;
+        assert_eq!(execute(source).unwrap(), vec!["42"]);
     }
 
     #[test]
