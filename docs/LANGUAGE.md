@@ -125,7 +125,7 @@ for i in 3 {
 }
 ```
 
-The `for i in N` form iterates from zero up to, but not including, N. Iteration over collection values is planned but is not implemented yet. A safety ceiling prevents accidental unbounded loops in this prototype.
+The `for i in N` form iterates from zero up to, but not including, N. The same `for name in value` syntax iterates array items in order, map keys in alphabetical order, or Unicode characters in a string. Each loop variable is local to the loop. A safety ceiling prevents accidental unbounded loops in this prototype.
 
 ## HTML and projects
 
