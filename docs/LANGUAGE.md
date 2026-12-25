@@ -1,4 +1,4 @@
-# CS language — 0.8.6
+# CS language — 0.8.7
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -148,6 +148,28 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 - `range(start, stop, step)` — use a positive or negative integer step for ascending or descending ranges.
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
+
+## File and command-line helpers
+
+CS programs can work with UTF-8 text files inside the directory from which `cs run` is launched:
+
+- `read_text(path)` / `leer_texto(path)` — read a text file.
+- `write_text(path, content)` / `escribir_texto(...)` — create or replace a text file.
+- `append_text(path, content)` / `anexar_texto(...)` — append text to a file.
+- `file_exists(path)` / `existe_archivo(path)` — check whether a regular file exists.
+- `create_dir(path)` / `crear_carpeta(path)` — create a directory and missing parent directories.
+- `list_dir(path)` / `listar_carpeta(path)` — list a directory in sorted order; the path may be omitted to list the workspace root.
+- `delete_file(path)` / `eliminar_archivo(path)` — remove a regular file.
+
+Paths must be relative to the workspace. Absolute paths, parent-directory traversal and symbolic links are rejected. File contents are limited to 5 MiB, and directory listings are limited to 10,000 entries. These operations are for text files; binary-file APIs are not implemented yet.
+
+Command-line parameters are available when running a script:
+
+- `args()` / `argumentos()` — return all parameters as an `array<string>`.
+- `argc()` / `cantidad_argumentos()` — return the parameter count.
+- `arg(index)` / `argumento(index)` — return one parameter, or `null` when the index is out of range.
+
+Use `cs run src/main.cs one two` to pass `one` and `two` to the program.
 
 ## Math helpers
 
