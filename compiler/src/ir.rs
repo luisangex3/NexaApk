@@ -323,7 +323,7 @@ fn propagate_expr(
             propagate_expr(right, variables, functions);
         }
         IrExprKind::Call(name, arguments) => {
-            for argument in arguments { propagate_expr(argument, variables, functions); }
+            for argument in arguments.iter_mut() { propagate_expr(argument, variables, functions); }
             expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
                 "len" | "sum" | "suma" | "average" | "promedio" => IrType::Number,
                 "range" => IrType::Array(Box::new(IrType::Number)),
