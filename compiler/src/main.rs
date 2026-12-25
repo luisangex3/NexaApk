@@ -5,7 +5,6 @@ mod project;
 mod dev_server;
 mod typecheck;
 mod ir;
-mod ir;
 mod module_loader;
 
 use std::{env, fs, process};
