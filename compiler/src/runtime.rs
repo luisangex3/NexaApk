@@ -880,13 +880,15 @@ print(1.5 < 2)
 
     #[test]
     fn integer_arithmetic_keeps_exact_integer_results() {
-        assert_eq!(execute("print(10 / 2)\\nprint(10 % 3)\\n").unwrap(), vec!["5", "1"]);
+        assert_eq!(execute(r#"print(10 / 2)
+print(10 % 3)"#).unwrap(), vec!["5", "1"]);
     }
 
     #[test]
     fn decimal_values_cannot_be_used_as_array_indexes() {
         assert_eq!(
-            execute("items = [10, 20]\\nprint(items[1.0])"),
+            execute(r#"items = [10, 20]
+print(items[1.0])"#),
             Err("array index must be an integer".into())
         );
     }
