@@ -45,7 +45,7 @@ funcion saludar(persona: string) {
 saludar(nombre)
 ```
 
-You can also write `say`, `show`, `print` or `imprimir`; output parentheses are optional. Existing code using `let`, `fn` and `print(...)` continues to work. Try it with `cs run examples/simple.cs`.
+You can also write `say`, `show`, `print` or `imprimir`; output parentheses are optional. Control flow also supports `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; logical operators can be written `y`, `o` and `no`. Values accept `verdadero`, `falso` and `nulo`, and `constante`/`importar` are aliases too. Existing code using `let`, `fn` and `print(...)` continues to work. Try `cs run examples/simple.cs` or `cs run examples/espanol.cs`.
 
 ## Quick start
 
