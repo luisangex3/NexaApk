@@ -263,8 +263,16 @@ impl Parser {
     fn if_statement(&mut self) -> Result<Statement, String> {
         let condition = self.expression()?;
         let then_body = self.block()?;
+        // Look ahead for an `else` without consuming the newline that separates
+        // this `if` from the next statement when no `else` is present.
+        let after_then = self.current;
         self.skip_newlines();
-        let else_body = if self.matches(&TokenKind::Else) { self.block()? } else { Vec::new() };
+        let else_body = if self.matches(&TokenKind::Else) {
+            self.block()?
+        } else {
+            self.current = after_then;
+            Vec::new()
+        };
         Ok(Statement::If { condition, then_body, else_body })
     }
 
@@ -494,6 +502,17 @@ imprimir("Bienvenida")
         assert!(matches!(&program[3], Statement::Print(_)));
     }
 
+    #[test]
+    fn preserves_newline_after_if_without_else() {
+        let source = r#"
+if true {
+    print("inside")
+}
+print("after")
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert_eq!(program.len(), 2);
+    }
     #[test]
     fn parses_break_and_continue_keywords_in_both_languages() {
         let source = r#"
