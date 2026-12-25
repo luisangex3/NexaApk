@@ -1,4 +1,4 @@
-# CS language — 0.8.2
+# CS language — 0.8.3
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -146,6 +146,15 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
 
+## JSON helpers
+
+CS can parse and produce JSON values for APIs, configuration files and data exchange:
+
+- `json_parse(text)` / `parse_json(text)` / `analizar_json(text)` — parse JSON text into CS values.
+- `json_stringify(value)` / `to_json(value)` / `a_json(value)` — encode a compact JSON string.
+- `json_pretty(value)` / `json_bonito(value)` — encode readable, indented JSON.
+
+JSON objects become CS maps, JSON arrays become CS arrays, and JSON null/boolean/string values keep their corresponding CS types. JSON integers within the signed 64-bit range stay integers; other finite JSON numbers become CS decimals. Object keys are emitted in deterministic order. Invalid JSON, wrong argument types and collections exceeding the safety limit return clear errors.
 ## Text helpers
 
 CS includes built-in helpers for common string operations. They work with Unicode text and return new values:
