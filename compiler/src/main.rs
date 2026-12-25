@@ -3,12 +3,13 @@ mod parser;
 mod runtime;
 mod project;
 mod dev_server;
+mod typecheck;
 
 use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.5.0\n\n\
+        "CS language toolchain 0.6.0\n\n\
          Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
     );
 }
@@ -16,7 +17,7 @@ fn usage() {
 fn run_cli() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
-        println!("cs 0.5.0 (arrays, maps + CS Web project workflow)");
+        println!("cs 0.6.0 (static type inference + collections + CS Web)");
         return Ok(());
     }
 
@@ -65,6 +66,7 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
         .map_err(|error| format!("cannot read '{path}': {error}"))?;
     let tokens = lexer::lex(&source).map_err(|error| format!("{path}: {error}"))?;
     let program = parser::parse(tokens).map_err(|error| format!("{path}: {error}"))?;
+    typecheck::check(&program).map_err(|error| format!("{path}: {error}"))?;
 
     match command {
         "check" => println!("CS: {path} is valid"),
