@@ -1,0 +1,524 @@
+use std::collections::HashMap;
+
+use crate::parser::{BinaryOp, Expr, Function, Program, Statement, UnaryOp};
+
+#[derive(Debug, Clone, PartialEq)]
+enum Type {
+    Number,
+    String,
+    Bool,
+    Null,
+    Array(Box<Type>),
+    Map(Box<Type>),
+    Any,
+}
+
+impl Type {
+    fn label(&self) -> String {
+        match self {
+            Type::Number => "number".into(),
+            Type::String => "string".into(),
+            Type::Bool => "boolean".into(),
+            Type::Null => "null".into(),
+            Type::Array(inner) => format!("array<{ }>", inner.label()),
+            Type::Map(inner) => format!("map<string, {}>", inner.label()),
+            Type::Any => "any".into(),
+        }
+    }
+
+    fn join(left: Type, right: Type) -> Type {
+        if left == right { return left; }
+        match (left, right) {
+            (Type::Array(a), Type::Array(b)) => Type::Array(Box::new(Self::join(*a, *b))),
+            (Type::Map(a), Type::Map(b)) => Type::Map(Box::new(Self::join(*a, *b))),
+            _ => Type::Any,
+        }
+    }
+
+    fn accepts(&self, expected: &Type) -> bool {
+        self == expected || matches!(self, Type::Any) || matches!(expected, Type::Any)
+    }
+}
+
+#[derive(Default, Clone)]
+struct Environment {
+    variables: HashMap<String, Type>,
+}
+
+impl Environment {
+    fn get(&self, name: &str) -> Result<Type, String> {
+        self.variables.get(name).cloned()
+            .ok_or_else(|| format!("undefined variable '{name}'"))
+    }
+
+    fn set(&mut self, name: String, value: Type) {
+        self.variables.insert(name, value);
+    }
+
+    fn merge_existing(&mut self, before: &Environment, left: &Environment, right: &Environment) {
+        for (name, old_type) in &before.variables {
+            let left_type = left.variables.get(name).cloned().unwrap_or_else(|| old_type.clone());
+            let right_type = right.variables.get(name).cloned().unwrap_or_else(|| old_type.clone());
+            self.variables.insert(name.clone(), Type::join(left_type, right_type));
+        }
+    }
+
+    fn merge_loop(&mut self, before: &Environment, after: &Environment) {
+        for (name, old_type) in &before.variables {
+            let next_type = after.variables.get(name).cloned().unwrap_or_else(|| old_type.clone());
+            self.variables.insert(name.clone(), Type::join(old_type.clone(), next_type));
+        }
+    }
+}
+
+pub fn check(program: &Program) -> Result<(), String> {
+    let mut functions = HashMap::new();
+    for statement in program {
+        if let Statement::Function(function) = statement {
+            if functions.insert(function.name.clone(), function.clone()).is_some() {
+                return Err(format!("function '{}' is already defined", function.name));
+            }
+        }
+    }
+
+    for function in functions.values() {
+        check_function(function, &functions)?;
+    }
+
+    let mut environment = Environment::default();
+    check_statements(program, &mut environment, &functions, false)?;
+    Ok(())
+}
+
+fn check_function(
+    function: &Function,
+    functions: &HashMap<String, Function>,
+) -> Result<(), String> {
+    let mut environment = Environment::default();
+    for parameter in &function.params {
+        environment.set(parameter.clone(), Type::Any);
+    }
+    check_statements(&function.body, &mut environment, functions, true)
+}
+
+fn check_statements(
+    statements: &[Statement],
+    environment: &mut Environment,
+    functions: &HashMap<String, Function>,
+    inside_function: bool,
+) -> Result<(), String> {
+    for statement in statements {
+        match statement {
+            Statement::Assign { name, value, .. } => {
+                let inferred = infer(value, environment, functions)?;
+                environment.set(name.clone(), inferred);
+            }
+            Statement::IndexAssign { name, index, value } => {
+                let collection_type = environment.get(name)?;
+                let index_type = infer(index, environment, functions)?;
+                let value_type = infer(value, environment, functions)?;
+                match collection_type {
+                    Type::Array(_) => require_type(&index_type, &Type::Number, "array index")?,
+                    Type::Map(_) => require_type(&index_type, &Type::String, "map key")?,
+                    Type::Any => {}
+                    other => return Err(format!(
+                        "cannot assign by index: expected array or map, found {}",
+                        other.label()
+                    )),
+                }
+                let _ = value_type;
+            }
+            Statement::Print(value) | Statement::Expression(value) => {
+                infer(value, environment, functions)?;
+            }
+            Statement::Function(_) => {}
+            Statement::Return(value) => {
+                if !inside_function {
+                    return Err("'return' can only be used inside a function".into());
+                }
+                infer(value, environment, functions)?;
+            }
+            Statement::If { condition, then_body, else_body } => {
+                let condition_type = infer(condition, environment, functions)?;
+                require_type(&condition_type, &Type::Bool, "if condition")?;
+
+                let before = environment.clone();
+                let mut then_environment = before.clone();
+                let mut else_environment = before.clone();
+                check_statements(then_body, &mut then_environment, functions, inside_function)?;
+                check_statements(else_body, &mut else_environment, functions, inside_function)?;
+                environment.merge_existing(&before, &then_environment, &else_environment);
+            }
+            Statement::While { condition, body } => {
+                let condition_type = infer(condition, environment, functions)?;
+                require_type(&condition_type, &Type::Bool, "while condition")?;
+
+                let before = environment.clone();
+                let mut after = before.clone();
+                check_statements(body, &mut after, functions, inside_function)?;
+                environment.merge_loop(&before, &after);
+            }
+            Statement::For { name, end, body } => {
+                let iterable_type = infer(end, environment, functions)?;
+                let item_type = match iterable_type {
+                    Type::Number => Type::Number,
+                    Type::Array(item) => *item,
+                    Type::Map(_) | Type::String => Type::String,
+                    Type::Any => Type::Any,
+                    other => return Err(format!(
+                        "for expects an integer, array, map, or string; found {}",
+                        other.label()
+                    )),
+                };
+                let mut loop_environment = environment.clone();
+                loop_environment.set(name.clone(), item_type);
+                check_statements(body, &mut loop_environment, functions, inside_function)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn require_type(actual: &Type, expected: &Type, context: &str) -> Result<(), String> {
+    if actual.accepts(expected) {
+        Ok(())
+    } else {
+        Err(format!(
+            "type error in {context}: expected {}, found {}",
+            expected.label(),
+            actual.label()
+        ))
+    }
+}
+
+fn infer(
+    expression: &Expr,
+    environment: &Environment,
+    functions: &HashMap<String, Function>,
+) -> Result<Type, String> {
+    match expression {
+        Expr::Number(_) => Ok(Type::Number),
+        Expr::String(_) => Ok(Type::String),
+        Expr::Bool(_) => Ok(Type::Bool),
+        Expr::Null => Ok(Type::Null),
+        Expr::Variable(name) => environment.get(name),
+        Expr::Array(items) => {
+            let mut item_type = Type::Any;
+            for (index, item) in items.iter().enumerate() {
+                let next_type = infer(item, environment, functions)?;
+                item_type = if index == 0 {
+                    next_type
+                } else {
+                    Type::join(item_type, next_type)
+                };
+            }
+            Ok(Type::Array(Box::new(item_type)))
+        }
+        Expr::Map(entries) => {
+            let mut value_type = Type::Any;
+            for (index, (key, value)) in entries.iter().enumerate() {
+                let key_type = infer(key, environment, functions)?;
+                require_type(&key_type, &Type::String, "map key")?;
+                let next_type = infer(value, environment, functions)?;
+                value_type = if index == 0 {
+                    next_type
+                } else {
+                    Type::join(value_type, next_type)
+                };
+            }
+            Ok(Type::Map(Box::new(value_type)))
+        }
+        Expr::Index(collection, index) => {
+            let collection_type = infer(collection, environment, functions)?;
+            let index_type = infer(index, environment, functions)?;
+            match collection_type {
+                Type::Array(item) => {
+                    require_type(&index_type, &Type::Number, "array index")?;
+                    Ok(*item)
+                }
+                Type::Map(value) => {
+                    require_type(&index_type, &Type::String, "map key")?;
+                    Ok(*value)
+                }
+                Type::Any => Ok(Type::Any),
+                other => Err(format!(
+                    "cannot index a value of type {}",
+                    other.label()
+                )),
+            }
+        }
+        Expr::Unary(operator, value) => {
+            let value_type = infer(value, environment, functions)?;
+            match operator {
+                UnaryOp::Negate => {
+                    require_type(&value_type, &Type::Number, "unary '-'")?;
+                    Ok(Type::Number)
+                }
+                UnaryOp::Not => {
+                    require_type(&value_type, &Type::Bool, "unary '!'")?;
+                    Ok(Type::Bool)
+                }
+            }
+        }
+        Expr::Binary(left, operator, right) => {
+            let left_type = infer(left, environment, functions)?;
+            let right_type = infer(right, environment, functions)?;
+            infer_binary(&left_type, operator, &right_type)
+        }
+        Expr::Call(name, arguments) => infer_call(name, arguments, environment, functions),
+    }
+}
+
+fn infer_binary(left: &Type, operator: &BinaryOp, right: &Type) -> Result<Type, String> {
+    use BinaryOp::*;
+    match operator {
+        Add => {
+            if left.accepts(&Type::Number) && right.accepts(&Type::Number) {
+                if matches!(left, Type::Any) || matches!(right, Type::Any) { return Ok(Type::Any); }
+                return Ok(Type::Number);
+            }
+            if left.accepts(&Type::String) && right.accepts(&Type::String) {
+                if matches!(left, Type::Any) || matches!(right, Type::Any) { return Ok(Type::Any); }
+                return Ok(Type::String);
+            }
+            Err(format!("type error for '+': cannot combine {} and {}", left.label(), right.label()))
+        }
+        Subtract | Multiply | Divide | Remainder => {
+            require_type(left, &Type::Number, "arithmetic operator")?;
+            require_type(right, &Type::Number, "arithmetic operator")?;
+            if matches!(left, Type::Any) || matches!(right, Type::Any) { Ok(Type::Any) } else { Ok(Type::Number) }
+        }
+        Less | LessEqual | Greater | GreaterEqual => {
+            let compatible = (left.accepts(&Type::Number) && right.accepts(&Type::Number))
+                || (left.accepts(&Type::String) && right.accepts(&Type::String));
+            if !compatible {
+                return Err(format!("type error for comparison: incompatible types {} and {}", left.label(), right.label()));
+            }
+            Ok(Type::Bool)
+        }
+        Equal | NotEqual => Ok(Type::Bool),
+        And | Or => {
+            require_type(left, &Type::Bool, "logical operator")?;
+            require_type(right, &Type::Bool, "logical operator")?;
+            Ok(Type::Bool)
+        }
+    }
+}
+
+fn infer_call(
+    name: &str,
+    arguments: &[Expr],
+    environment: &Environment,
+    functions: &HashMap<String, Function>,
+) -> Result<Type, String> {
+    let argument_types = arguments.iter()
+        .map(|argument| infer(argument, environment, functions))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let (minimum, maximum, result) = match name {
+        "page" => (2, 2, Type::String),
+        "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" |
+        "strong" | "em" | "code" | "li" | "button" | "small" | "label" | "style" |
+        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" | "nav" |
+        "article" | "aside" | "figure" | "figcaption" | "blockquote" | "pre" |
+        "stylesheet" | "script" => (1, 1, Type::String),
+        "a" | "img" => (2, 2, Type::String),
+        "classed" => (3, 3, Type::String),
+        "br" => (0, 0, Type::String),
+        "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
+        "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
+        "get" => (2, 3, Type::Any),
+        "set" => (3, 3, Type::Any),
+        _ => {
+            let function = functions.get(name)
+                .ok_or_else(|| format!("undefined function '{name}'"))?;
+            if arguments.len() != function.params.len() {
+                return Err(format!(
+                    "function '{name}' expects {} argument(s), got {}",
+                    function.params.len(),
+                    arguments.len()
+                ));
+            }
+            return Ok(Type::Any);
+        }
+    };
+
+    if arguments.len() < minimum || arguments.len() > maximum {
+        let expected = if minimum == maximum {
+            minimum.to_string()
+        } else {
+            format!("{minimum} to {maximum}")
+        };
+        return Err(format!("'{name}' expects {expected} argument(s), got {}", arguments.len()));
+    }
+
+    match name {
+        "page" => {
+            require_type(&argument_types[0], &Type::String, "page title")?;
+            require_type(&argument_types[1], &Type::String, "page content")?;
+        }
+        "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" |
+        "strong" | "em" | "code" | "li" | "button" | "small" | "label" | "style" |
+        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" | "nav" |
+        "article" | "aside" | "figure" | "figcaption" | "blockquote" | "pre" |
+        "stylesheet" | "script" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::String, &format!("'{name}' argument"))?;
+            }
+        }
+        "a" | "img" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::String, &format!("'{name}' argument"))?;
+            }
+        }
+        "classed" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::String, "classed argument")?;
+            }
+        }
+        "len" => {
+            if !matches!(argument_types[0], Type::String | Type::Array(_) | Type::Map(_) | Type::Any) {
+                return Err(format!("len() cannot accept {}", argument_types[0].label()));
+            }
+            return Ok(Type::Number);
+        }
+        "append" => {
+            let Type::Array(item_type) = &argument_types[0] else {
+                if matches!(argument_types[0], Type::Any) { return Ok(Type::Any); }
+                return Err(format!("append() expects an array, found {}", argument_types[0].label()));
+            };
+            return Ok(Type::Array(Box::new(Type::join((**item_type).clone(), argument_types[1].clone()))));
+        }
+        "keys" => {
+            if !matches!(argument_types[0], Type::Map(_) | Type::Any) {
+                return Err(format!("keys() expects a map, found {}", argument_types[0].label()));
+            }
+            return Ok(Type::Array(Box::new(Type::String)));
+        }
+        "values" => {
+            if let Type::Map(value) = &argument_types[0] {
+                return Ok(Type::Array(value.clone()));
+            }
+            if matches!(argument_types[0], Type::Any) { return Ok(Type::Array(Box::new(Type::Any))); }
+            return Err(format!("values() expects a map, found {}", argument_types[0].label()));
+        }
+        "contains" => {
+            if !matches!(argument_types[0], Type::Array(_) | Type::Map(_) | Type::String | Type::Any) {
+                return Err(format!("contains() cannot search {}", argument_types[0].label()));
+            }
+            return Ok(Type::Bool);
+        }
+        "get" => {
+            let found = match &argument_types[0] {
+                Type::Array(item) => {
+                    require_type(&argument_types[1], &Type::Number, "get() array index")?;
+                    (**item).clone()
+                }
+                Type::Map(value) => {
+                    require_type(&argument_types[1], &Type::String, "get() map key")?;
+                    (**value).clone()
+                }
+                Type::Any => Type::Any,
+                other => return Err(format!("get() expects an array or map, found {}", other.label())),
+            };
+            return Ok(if let Some(fallback) = argument_types.get(2) {
+                Type::join(found, fallback.clone())
+            } else {
+                Type::join(found, Type::Null)
+            });
+        }
+        "set" => {
+            return match (&argument_types[0], &argument_types[1]) {
+                (Type::Array(item), Type::Number) => Ok(Type::Array(Box::new(Type::join((**item).clone(), argument_types[2].clone())))),
+                (Type::Map(value), Type::String) => Ok(Type::Map(Box::new(Type::join((**value).clone(), argument_types[2].clone())))),
+                (Type::Any, _) => Ok(Type::Any),
+                (other, _) => Err(format!("set() expects an array or map, found {}", other.label())),
+            };
+        }
+        "remove" => {
+            match (&argument_types[0], &argument_types[1]) {
+                (Type::Array(_), Type::Number) | (Type::Map(_), Type::String) => return Ok(argument_types[0].clone()),
+                (Type::Any, _) => return Ok(Type::Any),
+                (other, _) => return Err(format!("remove() expects an array or map, found {}", other.label())),
+            }
+        }
+        "join" => {
+            let Type::Array(item) = &argument_types[0] else {
+                if matches!(argument_types[0], Type::Any) { return Ok(Type::String); }
+                return Err(format!("join() expects an array, found {}", argument_types[0].label()));
+            };
+            require_type(item, &Type::String, "join() array item")?;
+            require_type(&argument_types[1], &Type::String, "join() separator")?;
+            return Ok(Type::String);
+        }
+        "type" => return Ok(Type::String),
+        _ => {}
+    }
+
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check;
+    use crate::{lexer, parser};
+
+    fn check_source(source: &str) -> Result<(), String> {
+        check(&parser::parse(lexer::lex(source)? )?)
+    }
+
+    #[test]
+    fn infers_scalar_array_and_map_types() {
+        assert!(check_source(r#"
+name = "CS"
+items = [1, 2, 3]
+profile = {"name": "Ada", "active": true}
+print(name)
+print(items[0] + 1)
+print(profile["name"])
+"#).is_ok());
+    }
+
+    #[test]
+    fn rejects_known_scalar_type_mismatches() {
+        assert!(check_source(r#"print(1 + "two")"#).unwrap_err().contains("cannot combine number and string"));
+        assert!(check_source("if 42 {\n print(\"no\")\n}").unwrap_err().contains("if condition"));
+        assert!(check_source("print(len(true))").unwrap_err().contains("len() cannot accept boolean"));
+    }
+
+    #[test]
+    fn checks_collection_index_types_and_loop_sources() {
+        assert!(check_source(r#"items = [1, 2]\nprint(items["zero"])"#).unwrap_err().contains("array index"));
+        assert!(check_source("for value in true {\n print(value)\n}").unwrap_err().contains("for expects"));
+        assert!(check_source(r#"profile = {"name": "Ada"}\nprint(profile[0])"#).unwrap_err().contains("map key"));
+    }
+
+    #[test]
+    fn validates_builtin_and_user_function_arguments() {
+        assert!(check_source("print(h1(42))").unwrap_err().contains("h1 argument"));
+        assert!(check_source("fn greet(name) {\n return name\n}\nprint(greet())").unwrap_err().contains("expects 1 argument"));
+    }
+
+    #[test]
+    fn permits_unknown_function_parameter_types_and_dynamic_assignments() {
+        assert!(check_source(r#"
+fn card(title) {
+    return h2(title)
+}
+value = 42
+value = "now text"
+print(card("Welcome"))
+"#).is_ok());
+    }
+
+    #[test]
+    fn checks_collection_iteration_and_html_builds() {
+        assert!(check_source(r#"
+items = [{"title": "one"}, {"title": "two"}]
+for item in items {
+    print(h2(item["title"]))
+}
+"#).is_ok());
+        assert!(check_source(r#"print(page("CS", main(h1("Hello"))))"#).is_ok());
+    }
+}
