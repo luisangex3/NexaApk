@@ -1,6 +1,6 @@
 # AI-assisted project generation with CS
 
-**Status: design specification; not integrated into the Nexa Android app yet.**
+**Status: design specification; the generation loop is not implemented yet.**
 
 The goal is to let a user describe a result in natural language — for example, "create a modern portfolio with a contact form" — and receive a complete, editable CS project rather than a code snippet that must be wired together manually.
 
@@ -11,7 +11,7 @@ The goal is to let a user describe a result in natural language — for example,
 3. **Write into an isolated workspace.** The host creates files only inside a generated project folder. Absolute paths, parent-directory traversal, symlinks and writes outside that folder are rejected.
 4. **Validate with the real compiler.** Run `cs check` on the entry source and imported modules, then `cs build` for web projects. The model is not allowed to claim a build succeeded until the compiler reports success.
 5. **Repair compiler errors.** Send the model the exact failing file, diagnostic, source excerpt and compiler version. Let it patch only affected project files, then validate again. Limit repair cycles and show the final diagnostics if the project still fails.
-6. **Preview and export.** Open the built result in Nexa's preview, show the generated file tree, and let the user save or export the complete project.
+6. **Preview and export.** Open the built result in the host editor's preview, show the generated file tree, and let the user save or export the complete project.
 
 ## Safety and reliability
 
@@ -22,9 +22,9 @@ The goal is to let a user describe a result in natural language — for example,
 - Preserve the original project before applying AI edits, and make changes reviewable.
 - Keep provider API keys in the existing secure credential store; never write keys into generated `.cs`, HTML, CSS or JavaScript files.
 
-## Nexa integration
+## Host integration
 
-The current CS compiler is a Rust command-line tool. Nexa's Android AI screen is a separate Kotlin feature and does not yet invoke this compiler. Android integration needs a supported compiler bridge — for example, a Rust library exposed through a small JNI interface — plus a managed project workspace and a WebView preview. The exact bridge should be selected after measuring APK size, Android ABI coverage, startup cost and offline behavior.
+The current CS compiler is a standalone Rust command-line tool. Any editor, IDE, AI assistant or application can integrate it through a managed project workspace and a preview adapter. An embedded library or language-server protocol can be considered later, but the compiler must remain usable independently of a particular host.
 
 ## Capability stages
 
@@ -38,6 +38,6 @@ A request outside the implemented capability set must be reported as unsupported
 
 User: "Créame una página para mi tienda, con catálogo, precios y contacto."
 
-Nexa should return a working CS project with `src/main.cs`, reusable components, styles and any required public assets; compile it; repair errors; and then open the preview. The user should be able to edit the `.cs` files or ask the AI to change the project.
+The assistant should return a working CS project with `src/main.cs`, reusable components, styles and any required public assets; compile it; repair errors; and then open the preview. The user should be able to edit the `.cs` files or ask the AI to change the project.
 
-Until the compiler bridge and generation loop are implemented, this workflow is a target design, not a feature currently available in the APK.
+Until the project-generation loop is implemented, this workflow is a target design, not a currently available feature.
