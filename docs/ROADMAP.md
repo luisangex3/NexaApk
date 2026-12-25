@@ -30,6 +30,7 @@
 - [x] Array and map literals, including nested values
 - [x] Indexed reads and writes with bounds/type checks
 - [x] Collection helpers for length, append, lookup, update, removal, membership checks and joining
+- [x] For-in iteration over arrays, map keys and string characters
 - [x] Deterministic map ordering and collection safety limits
 - [ ] Static types with type inference
 - [ ] Modules and imports
