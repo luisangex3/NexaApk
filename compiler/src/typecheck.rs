@@ -552,12 +552,6 @@ fn infer_call(
         "starts_with" | "empieza_con" | "ends_with" | "termina_con" => (2, 2, Type::Bool),
         "json_parse" | "parse_json" | "analizar_json" => (1, 1, Type::Any),
         "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => (1, 1, Type::String),
-        "range" => {
-            for argument in &argument_types {
-                require_type(argument, &Type::Number, "range() argument")?;
-            }
-            return Ok(Type::Array(Box::new(Type::Number)));
-        }
         "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" => (1, 1, Type::Number),
         "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" => (2, 2, Type::Number),
         "clamp" | "limitar" => (3, 3, Type::Number),
@@ -603,6 +597,11 @@ fn infer_call(
     }
 
     match name {
+        "range" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::Number, "range() argument")?;
+            }
+        }
         "json_parse" | "parse_json" | "analizar_json" => {
             require_type(&argument_types[0], &Type::String, "json_parse() input")?;
             return Ok(Type::Any);
