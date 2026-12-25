@@ -185,7 +185,7 @@ mod tests {
             let target = target.to_owned();
             let server = thread::spawn(move || {
                 let (mut stream, _) = listener.accept().unwrap();
-                handle_request(&mut stream, &project, &fingerprint).unwrap();
+                super::handle_request(&mut stream, &project, &fingerprint).unwrap();
             });
             let mut client = TcpStream::connect(address).unwrap();
             write!(client, "GET {target} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
