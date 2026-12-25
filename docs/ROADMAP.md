@@ -45,7 +45,7 @@
 - [x] Explicit variable, parameter and return type annotations
 - [x] Generic array and string-keyed map annotations
 - [x] Validate typed assignments, indexed updates, function arguments and returns
-- [ ] Type inference for unannotated custom function return values
+- [x] Type inference for unannotated custom function return values
 - [ ] Better source diagnostics with line and column context
 
 ## 0.7 — Modules and project organization
@@ -56,7 +56,10 @@
 - [ ] Import aliases, visibility rules and package modules
 - [ ] Multi-page web routing and layouts
 
-## 0.8 — Native performance
+## 0.8 — Function inference and native compiler foundations
+- [x] Iterative return-type inference across user-defined function calls
+- [x] Infer recursive function returns when a concrete base case is available
+- [x] Merge branch return types and account for possible fallthrough
 - [ ] Typed intermediate representation
 - [ ] LLVM native backend
 - [ ] Release optimization levels and profiling
