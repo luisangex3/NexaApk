@@ -20,7 +20,7 @@ impl Type {
             Type::String => "string".into(),
             Type::Bool => "boolean".into(),
             Type::Null => "null".into(),
-            Type::Array(inner) => format!("array<{ }>", inner.label()),
+            Type::Array(inner) => format!("array<{}>", inner.label()),
             Type::Map(inner) => format!("map<string, {}>", inner.label()),
             Type::Any => "any".into(),
         }
@@ -377,20 +377,20 @@ fn infer_call(
             }
         }
         "len" => {
-            if !matches!(argument_types[0], Type::String | Type::Array(_) | Type::Map(_) | Type::Any) {
+            if !matches!(&argument_types[0], Type::String | Type::Array(_) | Type::Map(_) | Type::Any) {
                 return Err(format!("len() cannot accept {}", argument_types[0].label()));
             }
             return Ok(Type::Number);
         }
         "append" => {
             let Type::Array(item_type) = &argument_types[0] else {
-                if matches!(argument_types[0], Type::Any) { return Ok(Type::Any); }
+                if matches!(&argument_types[0], Type::Any) { return Ok(Type::Any); }
                 return Err(format!("append() expects an array, found {}", argument_types[0].label()));
             };
             return Ok(Type::Array(Box::new(Type::join((**item_type).clone(), argument_types[1].clone()))));
         }
         "keys" => {
-            if !matches!(argument_types[0], Type::Map(_) | Type::Any) {
+            if !matches!(&argument_types[0], Type::Map(_) | Type::Any) {
                 return Err(format!("keys() expects a map, found {}", argument_types[0].label()));
             }
             return Ok(Type::Array(Box::new(Type::String)));
@@ -403,7 +403,7 @@ fn infer_call(
             return Err(format!("values() expects a map, found {}", argument_types[0].label()));
         }
         "contains" => {
-            if !matches!(argument_types[0], Type::Array(_) | Type::Map(_) | Type::String | Type::Any) {
+            if !matches!(&argument_types[0], Type::Array(_) | Type::Map(_) | Type::String | Type::Any) {
                 return Err(format!("contains() cannot search {}", argument_types[0].label()));
             }
             return Ok(Type::Bool);
