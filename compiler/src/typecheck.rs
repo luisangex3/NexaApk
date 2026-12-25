@@ -762,7 +762,9 @@ for value in [1, 2] {
 "#).is_ok());
         assert!(check_source("break").unwrap_err().contains("only be used inside a loop"));
         assert!(check_source("continuar").unwrap_err().contains("only be used inside a loop"));
-        assert!(check_source("fn invalid() {\\n    break\\n}").unwrap_err().contains("only be used inside a loop"));
+        assert!(check_source(r#"fn invalid() {
+    break
+}"#).unwrap_err().contains("only be used inside a loop"));
     }
     #[test]
     fn infers_math_helper_types_and_validates_numeric_arguments() {
