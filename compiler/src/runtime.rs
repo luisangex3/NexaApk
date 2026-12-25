@@ -284,6 +284,109 @@ fn collection_index(collection: &Value, index: &Value) -> Result<Option<Value>, 
     }
 }
 
+fn to_json_value(value: &Value) -> Result<serde_json::Value, String> {
+    use serde_json::{Map, Number, Value as JsonValue};
+
+    match value {
+        Value::Number(number) => Ok(JsonValue::Number(Number::from(*number))),
+        Value::Decimal(number) => Number::from_f64(*number)
+            .map(JsonValue::Number)
+            .ok_or_else(|| "cannot serialize a non-finite decimal to JSON".into()),
+        Value::String(text) => Ok(JsonValue::String(text.clone())),
+        Value::Bool(value) => Ok(JsonValue::Bool(*value)),
+        Value::Null => Ok(JsonValue::Null),
+        Value::Array(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("array exceeds the JSON safety limit of 1,000,000 items".into());
+            }
+            items.iter().map(to_json_value).collect::<Result<Vec<_>, _>>()
+                .map(JsonValue::Array)
+        }
+        Value::Map(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("object exceeds the JSON safety limit of 1,000,000 items".into());
+            }
+            let mut object = Map::new();
+            for (key, value) in items {
+                object.insert(key.clone(), to_json_value(value)?);
+            }
+            Ok(JsonValue::Object(object))
+        }
+    }
+}
+
+fn from_json_value(value: serde_json::Value) -> Result<Value, String> {
+    use serde_json::Value as JsonValue;
+
+    match value {
+        JsonValue::Null => Ok(Value::Null),
+        JsonValue::Bool(value) => Ok(Value::Bool(value)),
+        JsonValue::String(value) => Ok(Value::String(value)),
+        JsonValue::Number(value) => {
+            if let Some(integer) = value.as_i64() {
+                Ok(Value::Number(integer))
+            } else if let Some(decimal) = value.as_f64() {
+                decimal_result(decimal)
+            } else {
+                Err("JSON number is outside the supported numeric range".into())
+            }
+        }
+        JsonValue::Array(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("JSON array exceeds the safety limit of 1,000,000 items".into());
+            }
+            items.into_iter().map(from_json_value).collect::<Result<Vec<_>, _>>()
+                .map(Value::Array)
+        }
+        JsonValue::Object(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("JSON object exceeds the safety limit of 1,000,000 items".into());
+            }
+            items.into_iter()
+                .map(|(key, value)| Ok((key, from_json_value(value)?)))
+                .collect::<Result<BTreeMap<_, _>, String>>()
+                .map(Value::Map)
+        }
+    }
+}
+
+fn json_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+    let canonical = match name {
+        "json_parse" | "parse_json" | "analizar_json" => "parse",
+        "json_stringify" | "to_json" | "a_json" => "stringify",
+        "json_pretty" | "json_bonito" => "pretty",
+        _ => return Ok(None),
+    };
+
+    if args.len() != 1 {
+        return Err(format!("JSON helper '{name}' expects 1 argument(s), got {}", args.len()));
+    }
+
+    let result = match canonical {
+        "parse" => {
+            let source = match &args[0] {
+                Value::String(source) => source,
+                _ => return Err("json_parse() expects a string".into()),
+            };
+            let parsed = serde_json::from_str::<serde_json::Value>(source)
+                .map_err(|error| format!("json_parse() invalid JSON: {error}"))?;
+            from_json_value(parsed)?
+        }
+        "stringify" | "pretty" => {
+            let value = to_json_value(&args[0])?;
+            let encoded = if canonical == "pretty" {
+                serde_json::to_string_pretty(&value)
+            } else {
+                serde_json::to_string(&value)
+            }.map_err(|error| format!("JSON serialization failed: {error}"))?;
+            Value::String(encoded)
+        }
+        _ => unreachable!(),
+    };
+
+    Ok(Some(result))
+}
+
 fn string_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
     let canonical = match name {
         "upper" | "uppercase" | "mayusculas" => "upper",
@@ -687,6 +790,7 @@ impl Runtime {
         let mut values = Vec::with_capacity(args.len());
         for arg in args { values.push(self.evaluate(arg)?); }
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
+        if let Some(value) = json_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = collection_builtin(name, &values)? { return Ok(value); }
         if name == "page" {
             if values.len() != 2 {
@@ -918,6 +1022,32 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn json_helpers_parse_serialize_and_round_trip_nested_values() {
+        let source = r#"
+data = {"nombre": "Ángel", "active": true, "scores": [1, 2.5, null]}
+encoded = json_stringify(data)
+decoded = json_parse(encoded)
+print(decoded["nombre"])
+print(decoded["active"])
+print(decoded["scores"][0])
+print(decoded["scores"][1])
+print(json_stringify(json_parse("{\"ok\":true}")))
+print(a_json([1, "two", false]))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "Ángel", "true", "1", "2.5", r#"{"ok":true}"#, r#"[1,"two",false]"#
+        ]);
+    }
+
+    #[test]
+    fn json_pretty_formats_and_json_parse_reports_invalid_input() {
+        let pretty = execute(r#"print(json_pretty({"ok": true}))"#).unwrap();
+        assert_eq!(pretty, vec!["{\n  \"ok\": true\n}"]);
+        assert!(execute(r#"print(json_parse("{bad}"))"#).unwrap_err().starts_with("json_parse() invalid JSON:"));
+        assert_eq!(execute("print(json_parse(42))").unwrap_err(), "json_parse() expects a string");
     }
 
     #[test]
