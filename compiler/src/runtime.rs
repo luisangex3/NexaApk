@@ -1131,6 +1131,35 @@ for i in 2 {
     }
 
     #[test]
+    fn break_and_continue_work_in_nested_control_flow() {
+        let source = r#"
+count = 0
+for number in 6 {
+    if number == 1 {
+        continue
+    }
+    if number == 4 {
+        break
+    }
+    count = count + number
+}
+print(count)
+
+index = 0
+while index < 10 {
+    index = index + 1
+    if index < 3 {
+        continue
+    }
+    if index == 5 {
+        break
+    }
+    print(index)
+}
+"#;
+        assert_eq!(execute(source).unwrap(), vec!["5", "3", "4"]);
+    }
+    #[test]
     fn math_helpers_cover_common_numeric_operations() {
         let source = r#"
 print(abs(-10))
