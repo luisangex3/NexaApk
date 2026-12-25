@@ -68,6 +68,12 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.4 — Numeric standard library
+- [x] Absolute value, min/max and range clamping
+- [x] Floor, ceiling and nearest-integer rounding
+- [x] Square root and exponentiation with finite-result checks
+- [x] English and Spanish helper names
+- [x] Runtime and static type-checking regression tests
 ## 0.8.3 — JSON interoperability
 - [x] Parse JSON strings into CS maps, arrays and scalar values
 - [x] Serialize CS values into compact JSON
