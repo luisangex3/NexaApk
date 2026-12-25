@@ -143,7 +143,9 @@ pub fn build_project(project: &Project) -> Result<PathBuf, String> {
     if !entry_real.starts_with(&project.root) {
         return Err("project entry file resolves outside the project folder".into());
     }
-    let program = module_loader::load_within(&entry_real, &project.root)
+    let source_root = project.entry.parent()
+        .ok_or_else(|| "project entry has no source folder".to_owned())?;
+    let program = module_loader::load_within(&entry_real, source_root)
         .map_err(|error| format!("{}: {error}", project.entry.display()))?;
     let html = runtime::build_web(&program)
         .map_err(|error| format!("{}: {error}", project.entry.display()))?;
