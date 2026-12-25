@@ -1,21 +1,21 @@
 # CS language — 0.5
 
-CS source files use the \`.cs\` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
+CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
 ## Comments and statements
 
-Use \`# comment\` or \`// comment\`. Newlines or semicolons separate statements. Braces group blocks.
+Use `# comment` or `// comment`. Newlines or semicolons separate statements. Braces group blocks.
 
 ## Variables and constants
 
 Types are inferred dynamically in the current interpreter:
 
-\`\`\`cs
+```cs
 name = "Ada"
 count = 6
 const MAX_USERS = 100
 let active = true
-\`\`\`
+```
 
 Variables can be reassigned. Constants cannot be reassigned or modified through an indexed collection update.
 
@@ -25,17 +25,17 @@ Implemented scalar values: signed 64-bit integers, strings, booleans and null.
 
 Implemented operators:
 
-- Arithmetic: \`+\`, \`-\`, \`*\`, \`/\`, \`%\`
-- Comparison: \`==\`, \`!=\`, \`<\`, \`<=\`, \`>\`, \`>=\`
-- Logic: \`&&\`, \`||\`, \`!\`
+- Arithmetic: `+`, `-`, `*`, `/`, `%`
+- Comparison: `==`, `!=`, `<`, `<=`, `>`, `>=`
+- Logic: `&&`, `||`, `!`
 
-\`+\` adds two integers or joins two strings. Arithmetic is checked for overflow; division by zero is an error.
+`+` adds two integers or joins two strings. Arithmetic is checked for overflow; division by zero is an error.
 
 ## Arrays
 
 Arrays hold values of mixed types and can be nested:
 
-\`\`\`cs
+```cs
 scores = [10, 20, 30]
 profile_data = ["Ada", true, 36, [1, 2]]
 
@@ -45,7 +45,7 @@ print(len(scores))
 scores[1] = 25
 scores = append(scores, 40)
 print(scores)
-\`\`\`
+```
 
 Array indexes start at zero. Negative and out-of-range indexes produce errors. Direct indexed assignment updates the named variable and is rejected for constants.
 
@@ -53,7 +53,7 @@ Array indexes start at zero. Negative and out-of-range indexes produce errors. D
 
 Maps use unique string keys and support nested values:
 
-\`\`\`cs
+```cs
 user = {
     "name": "Ada",
     "active": true,
@@ -68,52 +68,52 @@ print(user["stats"]["wins"])
 
 user["active"] = false
 user = set(user, "country", "UK")
-\`\`\`
+```
 
 Map keys must be strings. Duplicate keys are rejected. Map keys are stored and displayed in deterministic alphabetical order.
 
 ## Collection helpers
 
-- \`len(value)\` — number of characters in a string, or number of items in an array/map.
-- \`append(array, value)\` — returns a new array with the value added.
-- \`get(collection, key)\` — reads a value; returns null when it is missing.
-- \`get(collection, key, fallback)\` — returns the fallback when the key/index is missing.
-- \`set(collection, key, value)\` — returns an updated copy of an array/map.
-- \`remove(collection, key)\` — returns a copy with the selected item removed.
-- \`keys(map)\` and \`values(map)\` — return arrays in deterministic key order.
-- \`contains(collection, value)\` — checks for an array item, map key or string substring.
-- \`join(array, separator)\` — joins an array containing only strings.
-- \`type(value)\` — returns \`number\`, \`string\`, \`boolean\`, \`null\`, \`array\` or \`map\`.
+- `len(value)` — number of characters in a string, or number of items in an array/map.
+- `append(array, value)` — returns a new array with the value added.
+- `get(collection, key)` — reads a value; returns null when it is missing.
+- `get(collection, key, fallback)` — returns the fallback when the key/index is missing.
+- `set(collection, key, value)` — returns an updated copy of an array/map.
+- `remove(collection, key)` — returns a copy with the selected item removed.
+- `keys(map)` and `values(map)` — return arrays in deterministic key order.
+- `contains(collection, value)` — checks for an array item, map key or string substring.
+- `join(array, separator)` — joins an array containing only strings.
+- `type(value)` — returns `number`, `string`, `boolean`, `null`, `array` or `map`.
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
 
 ## Functions
 
-\`\`\`cs
+```cs
 fn sum(a, b) {
     return a + b
 }
 
 print(sum(20, 22))
-\`\`\`
+```
 
 Functions can call other functions and themselves. Function parameters are local to each call.
 
 ## Conditions
 
-\`\`\`cs
+```cs
 if logged_in {
     print("Welcome")
 } else {
     print("Please sign in")
 }
-\`\`\`
+```
 
 Conditions must evaluate to true or false.
 
 ## Loops
 
-\`\`\`cs
+```cs
 count = 0
 while count < 3 {
     print(count)
@@ -123,28 +123,28 @@ while count < 3 {
 for i in 3 {
     print(i)
 }
-\`\`\`
+```
 
-The \`for i in N\` form iterates from zero up to, but not including, N. Iteration over collection values is planned but is not implemented yet. A safety ceiling prevents accidental unbounded loops in this prototype.
+The `for i in N` form iterates from zero up to, but not including, N. Iteration over collection values is planned but is not implemented yet. A safety ceiling prevents accidental unbounded loops in this prototype.
 
 ## HTML and projects
 
 The web helpers and project commands are documented in [CS Web](CS_WEB.md).
 
-\`\`\`sh
+```sh
 cs new my-site
 cs build my-site
 cs dev my-site
-\`\`\`
+```
 
 ## CLI
 
-\`\`\`sh
+```sh
 cs run examples/hello.cs
 cs check examples/hello.cs
 cs build-web examples/website.cs
 cs --version
-\`\`\`
+```
 
 ## Current limitations
 
