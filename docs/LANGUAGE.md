@@ -42,6 +42,10 @@ fn sum(values: array<number>) -> number {
 
 Supported type names are `number`, `string`, `boolean`, `null`, `any`, `array<T>` and `map<string, T>`. `int`, `integer`, `bool`, `str`, `list` and `object` are accepted aliases. The checker validates initializers, subsequent assignments, indexed collection updates, function arguments and return values. Unannotated parameters remain `any`, but unannotated function return types are inferred from known return expressions, calls to other functions and recursive functions with concrete base cases. Conflicting return paths or a path that may fall through widen to `any`. Pure recursive cycles without a concrete base type remain dynamic. User-defined generic types are not implemented yet.
 
+## Compiler pipeline (experimental)
+
+After parsing and static checking, CS now lowers the source AST into an initial compiler-facing intermediate representation (IR). The IR has explicit nodes for declarations, functions, calls, collections, returns and control-flow blocks. Literal and explicitly annotated types are carried into the IR; unresolved variable, index and function-call types remain `any` at this stage. The CLI still executes the checked AST with the interpreter. This IR is groundwork for future optimization and native code generation, not machine code or a complete SSA representation.
+
 ## Values and operators
 
 Implemented scalar values: signed 64-bit integers, strings, booleans and null.
