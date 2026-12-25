@@ -26,8 +26,11 @@
 - [ ] Production bundling, minification and cache fingerprints
 - [ ] Multi-page routing and page layouts
 
-## 0.5 — Production-quality language core
-- [ ] Arrays, maps and richer strings
+## 0.5 — Data collections and language core
+- [x] Array and map literals, including nested values
+- [x] Indexed reads and writes with bounds/type checks
+- [x] Collection helpers for length, append, lookup, update, removal and iteration data
+- [x] Deterministic map ordering and collection safety limits
 - [ ] Static types with type inference
 - [ ] Modules and imports
 - [ ] Better source diagnostics and formatter
