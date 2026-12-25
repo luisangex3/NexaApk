@@ -9,37 +9,45 @@
 - [x] CLI run/check and basic tests
 
 ## 0.3 — CS Web foundations
-- [x] HTML helper functions
-- [x] Safe text escaping and basic link-scheme checks
-- [x] Generate complete static HTML documents
-- [x] CLI build-web command
-- [ ] CSS assets and project folder support
-- [x] Components and reusable layouts (user functions + CSS classes)
-- [ ] Static files and image assets (copying/bundling files is still pending)
-- [ ] Preview/development server
+- [x] HTML helper functions and semantic elements
+- [x] Safe text escaping and URL checks
+- [x] Complete static HTML generation
+- [x] Reusable components and CSS classes
+- [x] Stylesheet, script and image references
 
-## 0.4 — Production-quality language core
+## 0.4 — CS Web project workflow
+- [x] Project scaffolding with `cs new`
+- [x] Project configuration with `cs.toml`
+- [x] Static public asset copying
+- [x] Project builds with `cs build`
+- [x] Local development server with `cs dev`
+- [x] Source/asset change detection and browser refresh
+- [x] Basic server path traversal protection and project tests
+- [ ] Production bundling, minification and cache fingerprints
+- [ ] Multi-page routing and page layouts
+
+## 0.5 — Production-quality language core
 - [ ] Arrays, maps and richer strings
 - [ ] Static types with type inference
 - [ ] Modules and imports
 - [ ] Better source diagnostics and formatter
 - [ ] Comprehensive parser/runtime tests
 
-## 0.5 — Native performance
+## 0.6 — Native performance
 - [ ] Typed intermediate representation
 - [ ] LLVM native backend
 - [ ] Release optimization levels and profiling
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
-## 0.6 — Web servers and APIs
-- [ ] HTTP client and server standard library
+## 0.7 — Web servers and APIs
+- [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
 - [ ] Routing, middleware, JSON and WebSockets
 - [ ] Database drivers and secure configuration
 - [ ] Deployment and observability tools
 
-## 0.7 — Bots and ecosystem
+## 0.8 — Bots and ecosystem
 - [ ] Bot SDKs and event-driven APIs
 - [ ] Package manager and package registry
 - [ ] Language server and editor integrations
