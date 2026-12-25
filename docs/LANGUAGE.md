@@ -199,6 +199,7 @@ cs dev my-site
 ```sh
 cs run examples/hello.cs
 cs check examples/hello.cs
+cs ir examples/hello.cs
 cs build-web examples/website.cs
 cs --version
 ```
