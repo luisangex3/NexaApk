@@ -554,7 +554,9 @@ fn infer_call(
         "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => (1, 1, Type::String),
         "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" => (1, 1, Type::Number),
         "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" => (2, 2, Type::Number),
-        "clamp" | "limitar" => (3, 3, Type::Number),
+                "clamp" | "limitar" => (3, 3, Type::Number),
+        "reverse" | "invertir" | "sort" | "ordenar" | "sum" | "suma" | "average" | "promedio" | "unique" | "unicos" => (1, 1, Type::Any),
+        "slice" | "subarreglo" => (2, 3, Type::Any),
         "range" => (1, 3, Type::Array(Box::new(Type::Number))),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
@@ -597,6 +599,37 @@ fn infer_call(
     }
 
     match name {
+        "reverse" | "invertir" | "slice" | "subarreglo" => {
+            match &argument_types[0] {
+                Type::Array(_) | Type::String | Type::Any | Type::Unknown => {}
+                other => return Err(format!("{name}() expects an array or string, found {}", other.label())),
+            }
+            for argument in argument_types.iter().skip(1) {
+                require_type(argument, &Type::Number, &format!("{name}() index"))?;
+            }
+            return Ok(argument_types[0].clone());
+        }
+        "sort" | "ordenar" | "unique" | "unicos" => {
+            match &argument_types[0] {
+                Type::Array(item) => {
+                    if matches!(name, "sort" | "ordenar") && !matches!(item.as_ref(), Type::Number | Type::String | Type::Any | Type::Unknown) {
+                        return Err("sort() expects an array of numbers or strings".into());
+                    }
+                    return Ok(argument_types[0].clone());
+                }
+                Type::Any | Type::Unknown => return Ok(Type::Any),
+                other => return Err(format!("{name}() expects an array, found {}", other.label())),
+            }
+        }
+        "sum" | "suma" | "average" | "promedio" => {
+            match &argument_types[0] {
+                Type::Array(item) if matches!(item.as_ref(), Type::Number | Type::Any | Type::Unknown) => {}
+                Type::Array(_) => return Err(format!("{name}() expects an array of numbers")),
+                Type::Any | Type::Unknown => {}
+                other => return Err(format!("{name}() expects an array, found {}", other.label())),
+            }
+            return Ok(Type::Number);
+        }
         "range" => {
             for argument in &argument_types {
                 require_type(argument, &Type::Number, "range() argument")?;
