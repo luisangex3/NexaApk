@@ -49,9 +49,20 @@ impl Type {
 
     fn accepts(&self, expected: &Type) -> bool {
         match (self, expected) {
+            (Type::Any, Type::Array(_) | Type::Map(_)) => false,
             (Type::Any, _) | (_, Type::Any) => true,
-            (Type::Array(found), Type::Array(expected)) => found.accepts(expected),
-            (Type::Map(found), Type::Map(expected)) => found.accepts(expected),
+            (Type::Array(found), Type::Array(expected)) => found.accepts_item(expected),
+            (Type::Map(found), Type::Map(expected)) => found.accepts_item(expected),
+            _ => self == expected,
+        }
+    }
+
+    fn accepts_item(&self, expected: &Type) -> bool {
+        match (self, expected) {
+            (_, Type::Any) => true,
+            (Type::Any, _) => false,
+            (Type::Array(found), Type::Array(expected)) => found.accepts_item(expected),
+            (Type::Map(found), Type::Map(expected)) => found.accepts_item(expected),
             _ => self == expected,
         }
     }
@@ -75,6 +86,11 @@ impl Environment {
         } else {
             self.variables.insert(name, value);
         }
+    }
+
+    fn set_shadow(&mut self, name: String, value: Type) {
+        self.declared.remove(&name);
+        self.variables.insert(name, value);
     }
 
     fn declare(&mut self, name: String, expected: Type, actual: Type) -> Result<(), String> {
@@ -239,7 +255,7 @@ fn check_statements(
                     )),
                 };
                 let mut loop_environment = environment.clone();
-                loop_environment.set(name.clone(), item_type);
+                loop_environment.set_shadow(name.clone(), item_type);
                 check_statements(body, &mut loop_environment, functions, inside_function, expected_return)?;
             }
         }
@@ -513,8 +529,16 @@ fn infer_call(
         }
         "set" => {
             return match (&argument_types[0], &argument_types[1]) {
-                (Type::Array(item), Type::Number) => Ok(Type::Array(Box::new(Type::join((**item).clone(), argument_types[2].clone())))),
-                (Type::Map(value), Type::String) => Ok(Type::Map(Box::new(Type::join((**value).clone(), argument_types[2].clone())))),
+                (Type::Array(item), Type::Number) => {
+                    require_type(&argument_types[2], item, "set() array item")?;
+                    Ok(Type::Array(item.clone()))
+                }
+                (Type::Map(value), Type::String) => {
+                    require_type(&argument_types[2], value, "set() map value")?;
+                    Ok(Type::Map(value.clone()))
+                }
+                (Type::Array(_), _) => Err("set() array index must be a number".into()),
+                (Type::Map(_), _) => Err("set() map key must be a string".into()),
                 (Type::Any, _) => Ok(Type::Any),
                 (other, _) => Err(format!("set() expects an array or map, found {}", other.label())),
             };
@@ -642,6 +666,20 @@ scores[0] = "bad""#).unwrap_err().contains("array item assignment"));
 profile["age"] = "old""#).unwrap_err().contains("map value assignment"));
         assert!(check_source(r#"let active: boolean = true
 active = 1"#).unwrap_err().contains("assignment to 'active'"));
+    }
+
+
+    #[test]
+    fn generic_collection_types_reject_unknown_or_incompatible_items() {
+        assert!(check_source(r#"let values: array<number> = [1]
+values = append(values, "bad")"#).unwrap_err().contains("assignment to 'values'"));
+        assert!(check_source(r#"let values: array<number> = [1]
+values = set(values, 0, "bad")"#).unwrap_err().contains("set() array item"));
+        assert!(check_source(r#"fn total(items: array<number>) -> number {
+    return len(items)
+}
+unknown = [{"x": 1}, {"x": "text"}]
+print(total(unknown[0]))"#).unwrap_err().contains("argument 'items'"));
     }
 
 }
