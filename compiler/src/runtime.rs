@@ -459,32 +459,60 @@ impl Runtime {
                     }
                 }
                 Statement::For { name, end, body } => {
-                    let end_value = match self.evaluate(end)? {
-                        Value::Number(value) => value,
-                        _ => return Err("for range must be an integer, for example: for i in 5 { ... }".into()),
-                    };
-                    if end_value < 0 { return Err("for range cannot be negative".into()); }
-                    if end_value > MAX_LOOP_ITERATIONS {
-                        return Err("for range exceeds the safety limit of 1,000,000 iterations".into());
-                    }
-                    self.environment.push();
-                    let result: Result<Option<Value>, String> = (|| {
-                        self.environment.define(name.clone(), Value::Number(0), false)?;
-                        for index in 0..end_value {
-                            self.environment.assign(name, Value::Number(index))?;
-                            if let Flow::Return(value) = self.execute_block(body)? {
-                                return Ok(Some(value));
+                    let flow = match self.evaluate(end)? {
+                        Value::Number(end_value) => {
+                            if end_value < 0 { return Err("for range cannot be negative".into()); }
+                            if end_value > MAX_LOOP_ITERATIONS {
+                                return Err("for range exceeds the safety limit of 1,000,000 iterations".into());
                             }
+                            self.execute_for_values(name, (0..end_value).map(Value::Number), body)?
                         }
-                        Ok(None)
-                    })();
-                    self.environment.pop();
-                    if let Some(value) = result? { return Ok(Flow::Return(value)); }
+                        Value::Array(items) => self.execute_for_values(name, items, body)?,
+                        Value::Map(items) => self.execute_for_values(
+                            name,
+                            items.into_keys().map(Value::String),
+                            body,
+                        )?,
+                        Value::String(value) => self.execute_for_values(
+                            name,
+                            value.chars().map(|character| Value::String(character.to_string())),
+                            body,
+                        )?,
+                        _ => return Err("for expects an integer, array, map, or string".into()),
+                    };
+                    if let Flow::Return(value) = flow { return Ok(Flow::Return(value)); }
                 }
                 Statement::Expression(expr) => { self.evaluate(expr)?; }
             }
         }
         Ok(Flow::Continue)
+    }
+
+    fn execute_for_values<I>(
+        &mut self,
+        name: &str,
+        values: I,
+        body: &[Statement],
+    ) -> Result<Flow, String>
+    where
+        I: IntoIterator<Item = Value>,
+    {
+        self.environment.push();
+        let result = (|| {
+            self.environment.define(name.to_owned(), Value::Null, false)?;
+            for (index, value) in values.into_iter().enumerate() {
+                if index >= MAX_LOOP_ITERATIONS as usize {
+                    return Err("loop stopped after the safety limit of 1,000,000 iterations".into());
+                }
+                self.environment.assign(name, value)?;
+                if let Flow::Return(value) = self.execute_block(body)? {
+                    return Ok(Flow::Return(value));
+                }
+            }
+            Ok(Flow::Continue)
+        })();
+        self.environment.pop();
+        result
     }
 
     fn execute_block(&mut self, statements: &[Statement]) -> Result<Flow, String> {
@@ -855,4 +883,41 @@ items[0] = 2"#).unwrap_err(),
         assert_eq!(execute("print(append(1, 2))").unwrap_err(), "append() expects an array as its first argument");
         assert_eq!(execute(r#"print(join([1, 2], ","))"#).unwrap_err(), "join() only accepts arrays of strings");
     }
+
+    #[test]
+    fn for_loops_iterate_arrays_maps_strings_and_numeric_ranges() {
+        let source = r#"
+items = ["red", "blue"]
+for item in items {
+    print(item)
+}
+
+profile = {"name": "Ada", "city": "London"}
+for key in profile {
+    print(key)
+}
+
+for character in "CS" {
+    print(character)
+}
+
+for number in 2 {
+    print(number)
+}
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "red", "blue", "city", "name", "C", "S", "0", "1"
+        ]);
+    }
+
+    #[test]
+    fn for_loop_rejects_unsupported_values() {
+        assert_eq!(
+            execute(r#"for item in true {
+    print(item)
+}"#).unwrap_err(),
+            "for expects an integer, array, map, or string"
+        );
+    }
+
 }
