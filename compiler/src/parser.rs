@@ -495,6 +495,30 @@ imprimir("Bienvenida")
     }
 
     #[test]
+    fn parses_break_and_continue_keywords_in_both_languages() {
+        let source = r#"
+while true {
+    if false {
+        break
+    }
+    continuar
+    romper
+}
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        match &program[0] {
+            Statement::While { body, .. } => {
+                match &body[0] {
+                    Statement::If { then_body, .. } => assert!(matches!(&then_body[0], Statement::Break)),
+                    _ => panic!("expected if statement"),
+                }
+                assert!(matches!(&body[1], Statement::Continue));
+                assert!(matches!(&body[2], Statement::Break));
+            }
+            _ => panic!("expected while statement"),
+        }
+    }
+    #[test]
     fn preserves_original_parenthesized_print_and_fn_keywords() {
         let source = r#"
 let name = "Ada"
