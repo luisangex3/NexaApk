@@ -32,26 +32,34 @@
 - [x] Collection helpers for length, append, lookup, update, removal, membership checks and joining
 - [x] For-in iteration over arrays, map keys and string characters
 - [x] Deterministic map ordering and collection safety limits
-- [ ] Static types with type inference
 - [ ] Modules and imports
 - [ ] Better source diagnostics and formatter
 - [ ] Comprehensive parser/runtime tests
 
-## 0.6 — Native performance
+## 0.6 — Type inference and static checks
+- [x] Infer scalar, array and map expression types
+- [x] Catch known invalid arithmetic, comparison, condition and index types
+- [x] Validate built-in and user-function argument counts
+- [x] Run type checks in `cs check`, `cs run` and web builds
+- [ ] Explicit parameter and return type annotations
+- [ ] Type inference for custom function return values
+- [ ] Better source diagnostics with line and column context
+
+## 0.7 — Native performance
 - [ ] Typed intermediate representation
 - [ ] LLVM native backend
 - [ ] Release optimization levels and profiling
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
-## 0.7 — Web servers and APIs
+## 0.8 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
 - [ ] Routing, middleware, JSON and WebSockets
 - [ ] Database drivers and secure configuration
 - [ ] Deployment and observability tools
 
-## 0.8 — Bots and ecosystem
+## 0.9 — Bots and ecosystem
 - [ ] Bot SDKs and event-driven APIs
 - [ ] Package manager and package registry
 - [ ] Language server and editor integrations
