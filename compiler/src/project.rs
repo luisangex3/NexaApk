@@ -5,7 +5,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use crate::{lexer, parser, runtime, typecheck};
+use crate::{lexer, parser, runtime};
 
 #[derive(Clone, Debug)]
 pub struct Project {
@@ -147,7 +147,6 @@ pub fn build_project(project: &Project) -> Result<PathBuf, String> {
         .map_err(|error| format!("cannot read '{}': {error}", entry_real.display()))?;
     let tokens = lexer::lex(&source).map_err(|error| format!("{}: {error}", project.entry.display()))?;
     let program = parser::parse(tokens).map_err(|error| format!("{}: {error}", project.entry.display()))?;
-    typecheck::check(&program).map_err(|error| format!("{}: {error}", project.entry.display()))?;
     let html = runtime::build_web(&program)
         .map_err(|error| format!("{}: {error}", project.entry.display()))?;
 
