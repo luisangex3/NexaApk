@@ -50,8 +50,8 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
             }
             let word: String = chars[begin..i].iter().collect();
             let kind = match word.as_str() {
-                "print" => TokenKind::Print,
-                "fn" => TokenKind::Fn,
+                "print" | "say" | "show" | "mostrar" | "imprimir" => TokenKind::Print,
+                "fn" | "function" | "func" | "funcion" => TokenKind::Fn,
                 "return" => TokenKind::Return,
                 "if" => TokenKind::If,
                 "else" => TokenKind::Else,
@@ -61,7 +61,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
                 "true" => TokenKind::True,
                 "false" => TokenKind::False,
                 "null" => TokenKind::Null,
-                "let" => TokenKind::Let,
+                "let" | "var" => TokenKind::Let,
                 "const" => TokenKind::Const,
                 "import" => TokenKind::Import,
                 _ => TokenKind::Identifier(word),
