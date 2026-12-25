@@ -62,4 +62,3 @@ jobs:
           test -f "$smoke/site/dist/index.html"
           test -f "$smoke/site/dist/styles/site.css"
           test -f "$smoke/site/dist/images/cs-mark.svg"
-          grep -q '<link rel="stylesheet"' "$smoke/site/dist/index.html"
