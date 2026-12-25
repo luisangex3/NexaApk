@@ -158,7 +158,7 @@ mod tests {
 
         fs::write(root.join("outside.cs"), "print(\"not allowed\")\n").unwrap();
         fs::write(root.join("src/main.cs"), "import \"../outside.cs\"\n").unwrap();
-        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("outside the allowed"));
+        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("must be relative"));
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
