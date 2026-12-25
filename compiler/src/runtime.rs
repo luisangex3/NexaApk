@@ -135,7 +135,7 @@ impl Environment {
     }
 }
 
-enum Flow { Continue, Return(Value) }
+enum Flow { Continue, Break, LoopContinue, Return(Value) }
 
 pub fn run(program: &Program) -> Result<Vec<String>, String> {
     let mut runtime = Runtime {
@@ -674,6 +674,8 @@ impl Runtime {
         }
         match self.execute_statements(program)? {
             Flow::Continue => Ok(()),
+            Flow::Break => Err("'break' can only be used inside a loop".into()),
+            Flow::LoopContinue => Err("'continue' can only be used inside a loop".into()),
             Flow::Return(_) => Err("'return' can only be used inside a function".into()),
         }
     }
@@ -701,14 +703,17 @@ impl Runtime {
                 Statement::Import(path) => return Err(format!("unresolved import '{path}'")),
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
+                Statement::Break => return Ok(Flow::Break),
+                Statement::Continue => return Ok(Flow::LoopContinue),
                 Statement::If { condition, then_body, else_body } => {
                     let body = match self.evaluate(condition)? {
                         Value::Bool(true) => then_body,
                         Value::Bool(false) => else_body,
                         _ => return Err("if condition must be true or false".into()),
                     };
-                    if let Flow::Return(value) = self.execute_block(body)? {
-                        return Ok(Flow::Return(value));
+                    match self.execute_block(body)? {
+                        Flow::Continue => {}
+                        flow => return Ok(flow),
                     }
                 }
                 Statement::While { condition, body } => {
@@ -723,8 +728,11 @@ impl Runtime {
                         if iterations > MAX_LOOP_ITERATIONS {
                             return Err("loop stopped after the safety limit of 1,000,000 iterations".into());
                         }
-                        if let Flow::Return(value) = self.execute_block(body)? {
-                            return Ok(Flow::Return(value));
+                        match self.execute_block(body)? {
+                            Flow::Continue => {}
+                            Flow::Break => break,
+                            Flow::LoopContinue => continue,
+                            Flow::Return(value) => return Ok(Flow::Return(value)),
                         }
                     }
                 }
@@ -750,7 +758,11 @@ impl Runtime {
                         )?,
                         _ => return Err("for expects an integer, array, map, or string".into()),
                     };
-                    if let Flow::Return(value) = flow { return Ok(Flow::Return(value)); }
+                    match flow {
+                        Flow::Continue => {}
+                        Flow::Return(value) => return Ok(Flow::Return(value)),
+                        Flow::Break | Flow::LoopContinue => unreachable!("for loop consumes loop control flow"),
+                    }
                 }
                 Statement::Expression(expr) => { self.evaluate(expr)?; }
             }
@@ -775,8 +787,11 @@ impl Runtime {
                     return Err("loop stopped after the safety limit of 1,000,000 iterations".into());
                 }
                 self.environment.assign(name, value)?;
-                if let Flow::Return(value) = self.execute_block(body)? {
-                    return Ok(Flow::Return(value));
+                match self.execute_block(body)? {
+                    Flow::Continue => {}
+                    Flow::Break => break,
+                    Flow::LoopContinue => continue,
+                    Flow::Return(value) => return Ok(Flow::Return(value)),
                 }
             }
             Ok(Flow::Continue)
@@ -911,6 +926,8 @@ impl Runtime {
             match self.execute_statements(&function.body)? {
                 Flow::Continue => Ok(Value::Null),
                 Flow::Return(value) => Ok(value),
+                Flow::Break => Err("'break' cannot escape a function".into()),
+                Flow::LoopContinue => Err("'continue' cannot escape a function".into()),
             }
         })();
         self.environment.pop();
