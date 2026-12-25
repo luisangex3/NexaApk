@@ -30,6 +30,22 @@ Implemented:
 
 **Important:** CS 0.8.0 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work.
 
+## A first program
+
+CS accepts both traditional keywords and friendlier Spanish/English alternatives:
+
+```cs
+var nombre = "Ada"
+
+funcion saludar(persona: string) {
+    mostrar "Hola, " + persona
+}
+
+saludar(nombre)
+```
+
+You can also write `say`, `show`, `print` or `imprimir`; output parentheses are optional. Existing code using `let`, `fn` and `print(...)` continues to work. Try it with `cs run examples/simple.cs`.
+
 ## Quick start
 
 Requires Rust stable.
