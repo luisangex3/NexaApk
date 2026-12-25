@@ -6,6 +6,30 @@ CS source files use the `.cs` extension. The language aims to keep everyday code
 
 Use `# comment` or `// comment`. Newlines or semicolons separate statements. Braces group blocks.
 
+## Friendly syntax (beginner mode)
+
+CS supports English and Spanish-friendly aliases, so you can choose the words that feel clearest:
+
+```cs
+var nombre = "Ada"
+
+funcion saludar(persona: string) {
+    mostrar "Hola, " + persona
+}
+
+saludar(nombre)
+```
+
+These words are interchangeable:
+
+| Traditional form | Friendly alternatives |
+|---|---|
+| `let` | `var` |
+| `fn` | `function`, `func`, `funcion` |
+| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |
+
+You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keyword is written `funcion` without an accent.
+
 ## Variables and constants
 
 CS infers known expression types and supports explicit type annotations. Values without enough static information remain `any`:
