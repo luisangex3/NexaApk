@@ -327,6 +327,12 @@ fn propagate_expr(
             expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
                 "len" => IrType::Number,
                 "range" => IrType::Array(Box::new(IrType::Number)),
+                "args" | "argumentos" | "list_dir" | "listar_carpeta" => IrType::Array(Box::new(IrType::String)),
+                "argc" | "cantidad_argumentos" => IrType::Number,
+                "read_text" | "leer_texto" => IrType::String,
+                "write_text" | "escribir_texto" | "append_text" | "anexar_texto" |
+                "file_exists" | "existe_archivo" | "create_dir" | "crear_carpeta" |
+                "delete_file" | "eliminar_archivo" => IrType::Boolean,
                 "type" | "join" | "page" | "text" | "h1" | "h2" | "h3" | "p" |
                 "span" | "strong" | "em" | "code" | "li" | "button" | "small" |
                 "label" | "style" | "stylesheet" | "script" | "a" | "img" => IrType::String,
@@ -377,6 +383,25 @@ mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
     use crate::{lexer, parser};
 
+    #[test]
+    fn infers_file_and_argument_builtin_types_in_ir() {
+        let source = r#"
+content = read_text("data.txt")
+entries = list_dir()
+saved = write_text("out.txt", content)
+count = argc()
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        let types = ir.statements.iter().filter_map(|statement| match statement {
+            IrStatement::Assign { name, ty, .. } => Some((name.as_str(), ty.clone())),
+            _ => None,
+        }).collect::<std::collections::HashMap<_, _>>();
+        assert_eq!(types.get("content"), Some(&IrType::String));
+        assert_eq!(types.get("entries"), Some(&IrType::Array(Box::new(IrType::String))));
+        assert_eq!(types.get("saved"), Some(&IrType::Boolean));
+        assert_eq!(types.get("count"), Some(&IrType::Number));
+    }
     #[test]
     fn infers_range_calls_as_numeric_arrays_in_ir() {
         let program = parser::parse(lexer::lex("values = range(5)").unwrap()).unwrap();
