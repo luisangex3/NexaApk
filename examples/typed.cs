@@ -1,6 +1,6 @@
-# Explicit types and typed function signatures in CS 0.7.
+# Explicit types and typed function signatures in CS 0.8.
 
-const site_name: string = "CS 0.7"
+const site_name: string = "CS 0.8"
 let age: number = 20
 let active: boolean = true
 let scores: array<number> = [10, 20, 30]
