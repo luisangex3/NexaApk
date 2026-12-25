@@ -29,7 +29,7 @@
 ## 0.5 — Data collections and language core
 - [x] Array and map literals, including nested values
 - [x] Indexed reads and writes with bounds/type checks
-- [x] Collection helpers for length, append, lookup, update, removal and iteration data
+- [x] Collection helpers for length, append, lookup, update, removal, membership checks and joining
 - [x] Deterministic map ordering and collection safety limits
 - [ ] Static types with type inference
 - [ ] Modules and imports
