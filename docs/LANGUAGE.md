@@ -1,4 +1,4 @@
-# CS language — 0.8.3
+# CS language — 0.8.4
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -146,6 +146,19 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
 
+## Math helpers
+
+Common numeric operations are built into CS:
+
+- `abs(value)` / `absoluto(value)` — absolute value.
+- `min(a, b)` / `minimo(a, b)` and `max(a, b)` / `maximo(a, b)` — smaller or larger of two numbers.
+- `floor(value)` / `piso(value)` and `ceil(value)` / `techo(value)` — round down or up to an integer.
+- `round(value)` / `redondear(value)` — round to the nearest integer.
+- `sqrt(value)` / `raiz(value)` — square root; negative inputs are rejected.
+- `pow(base, exponent)` / `potencia(...)` — raise a number to a power.
+- `clamp(value, minimum, maximum)` / `limitar(...)` — constrain a value to a range.
+
+These helpers validate numeric arguments. Operations that produce a non-finite result or exceed the supported integer range report an error.
 ## JSON helpers
 
 CS can parse and produce JSON values for APIs, configuration files and data exchange:
