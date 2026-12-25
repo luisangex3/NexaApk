@@ -5,7 +5,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use crate::{lexer, parser, runtime};
+use crate::{module_loader, runtime};
 
 #[derive(Clone, Debug)]
 pub struct Project {
@@ -143,10 +143,8 @@ pub fn build_project(project: &Project) -> Result<PathBuf, String> {
     if !entry_real.starts_with(&project.root) {
         return Err("project entry file resolves outside the project folder".into());
     }
-    let source = fs::read_to_string(&entry_real)
-        .map_err(|error| format!("cannot read '{}': {error}", entry_real.display()))?;
-    let tokens = lexer::lex(&source).map_err(|error| format!("{}: {error}", project.entry.display()))?;
-    let program = parser::parse(tokens).map_err(|error| format!("{}: {error}", project.entry.display()))?;
+    let program = module_loader::load_within(&entry_real, &project.root)
+        .map_err(|error| format!("{}: {error}", project.entry.display()))?;
     let html = runtime::build_web(&program)
         .map_err(|error| format!("{}: {error}", project.entry.display()))?;
 
@@ -182,6 +180,15 @@ pub fn build_project(project: &Project) -> Result<PathBuf, String> {
 
 pub fn fingerprint(project: &Project) -> Result<String, String> {
     let mut files = vec![project.root.join("cs.toml"), project.entry.clone()];
+    if let Some(source_folder) = project.entry.parent() {
+        if source_folder.exists() {
+            let mut source_files = Vec::new();
+            collect_files(source_folder, &mut source_files)?;
+            files.extend(source_files.into_iter().filter(|path| {
+                path.extension().and_then(|value| value.to_str()) == Some("cs")
+            }));
+        }
+    }
     if project.public.exists() {
         collect_files(&project.public, &mut files)?;
     }
