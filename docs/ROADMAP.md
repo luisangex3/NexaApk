@@ -68,6 +68,13 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.7 — Workspace file IO and CLI arguments
+- [x] Read, write and append UTF-8 text files inside a workspace
+- [x] Create directories, list entries and delete regular files
+- [x] Reject absolute paths, parent traversal and symbolic links
+- [x] Limit text files to 5 MiB and directory listings to 10,000 entries
+- [x] Expose command-line arguments through `args`, `argc` and `arg`
+- [x] Static type signatures, runtime tests and runnable examples
 ## 0.8.6 — Numeric ranges
 - [x] `range(stop)` from zero to stop (exclusive)
 - [x] `range(start, stop)` for custom bounds
