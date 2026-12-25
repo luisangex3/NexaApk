@@ -200,6 +200,7 @@ impl Parser {
     }
 
     fn primary(&mut self) -> Result<Expr, String> {
+        self.skip_newlines();
         let token = self.advance().clone();
         match token.kind {
             TokenKind::Number(value) => Ok(Expr::Number(value)),
