@@ -182,12 +182,31 @@ fn lower_expr(expression: &Expr) -> Result<IrExpr, String> {
 /// variable reads, collection indexing and calls with declared return types.
 fn propagate_types(statements: &mut [IrStatement]) {
     use std::collections::HashMap;
+
+    // Resolve function bodies before top-level expressions that may call them.
+    // This makes inferred function contracts available regardless of where
+    // the call appears in the source file.
     let mut functions: HashMap<String, IrType> = HashMap::new();
     for statement in statements.iter() {
         if let IrStatement::Function(function) = statement {
             functions.insert(function.name.clone(), function.return_type.clone());
         }
     }
+    for statement in statements.iter_mut() {
+        if let IrStatement::Function(function) = statement {
+            let mut local = HashMap::new();
+            for (name, ty) in &function.parameters {
+                local.insert(name.clone(), ty.clone());
+            }
+            propagate_block(&mut function.body, &mut local, &functions);
+            if function.return_type == IrType::Any {
+                function.return_type = infer_return_type(&function.body);
+            }
+            functions.insert(function.name.clone(), function.return_type.clone());
+        }
+    }
+
+    // Run the normal pass with all known function return contracts.
     propagate_block(statements, &mut HashMap::new(), &functions);
 }
 
