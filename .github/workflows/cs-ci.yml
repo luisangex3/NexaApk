@@ -34,3 +34,6 @@ jobs:
           test "$(cargo run --quiet -- run ../examples/hello.cs | tail -n 1)" = "42"
           cargo run --quiet -- build-web ../examples/website.cs ../dist/index.html
           grep -q "<h1>Hello from CS!</h1>" ../dist/index.html
+          cargo run --quiet -- build-web ../examples/components.cs ../dist/components.html
+          grep -q '<article class="feature-card">' ../dist/components.html
+          grep -q 'loading="lazy"' ../dist/components.html
