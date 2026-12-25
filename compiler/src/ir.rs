@@ -78,9 +78,11 @@ pub enum IrExprKind {
 /// Lowers the parser AST into an explicit typed IR. This is deliberately a
 /// semantic-preserving first stage; it does not emit machine code yet.
 pub fn lower(program: &Program) -> Result<IrProgram, String> {
-    Ok(IrProgram {
+    let mut ir = IrProgram {
         statements: lower_statements(program)?,
-    })
+    };
+    propagate_types(&mut ir.statements);
+    Ok(ir)
 }
 
 fn lower_statements(statements: &[Statement]) -> Result<Vec<IrStatement>, String> {
@@ -175,6 +177,165 @@ fn lower_expr(expression: &Expr) -> Result<IrExpr, String> {
     Ok(IrExpr { kind, ty })
 }
 
+
+/// A lightweight IR data-flow pass. It propagates types through assignments,
+/// variable reads, collection indexing and calls with declared return types.
+fn propagate_types(statements: &mut [IrStatement]) {
+    use std::collections::HashMap;
+    let mut functions: HashMap<String, IrType> = HashMap::new();
+    for statement in statements.iter() {
+        if let IrStatement::Function(function) = statement {
+            functions.insert(function.name.clone(), function.return_type.clone());
+        }
+    }
+    propagate_block(statements, &mut HashMap::new(), &functions);
+}
+
+fn propagate_block(
+    statements: &mut [IrStatement],
+    variables: &mut std::collections::HashMap<String, IrType>,
+    functions: &std::collections::HashMap<String, IrType>,
+) {
+    for statement in statements {
+        match statement {
+            IrStatement::Assign { name, ty, value, .. } => {
+                propagate_expr(value, variables, functions);
+                if *ty == IrType::Any { *ty = value.ty.clone(); }
+                variables.insert(name.clone(), ty.clone());
+            }
+            IrStatement::IndexAssign { name, index, value } => {
+                propagate_expr(index, variables, functions);
+                propagate_expr(value, variables, functions);
+                if let Some(IrType::Array(item) | IrType::Map(item)) = variables.get(name) {
+                    let _ = item;
+                }
+            }
+            IrStatement::Print(value) | IrStatement::Return(value) |
+            IrStatement::Expression(value) => propagate_expr(value, variables, functions),
+            IrStatement::Function(function) => {
+                let mut local = std::collections::HashMap::new();
+                for (name, ty) in &function.parameters { local.insert(name.clone(), ty.clone()); }
+                propagate_block(&mut function.body, &mut local, functions);
+                if function.return_type == IrType::Any {
+                    function.return_type = infer_return_type(&function.body);
+                }
+            }
+            IrStatement::If { condition, then_body, else_body } => {
+                propagate_expr(condition, variables, functions);
+                let before = variables.clone();
+                let mut left = before.clone();
+                let mut right = before.clone();
+                propagate_block(then_body, &mut left, functions);
+                propagate_block(else_body, &mut right, functions);
+                for (name, old) in before {
+                    let a = left.get(&name).unwrap_or(&old);
+                    let b = right.get(&name).unwrap_or(&old);
+                    variables.insert(name, join_ir_types(a.clone(), b.clone()));
+                }
+            }
+            IrStatement::While { condition, body } => {
+                propagate_expr(condition, variables, functions);
+                let mut local = variables.clone();
+                propagate_block(body, &mut local, functions);
+                for (name, ty) in local {
+                    if let Some(previous) = variables.get(&name).cloned() {
+                        variables.insert(name, join_ir_types(previous, ty));
+                    }
+                }
+            }
+            IrStatement::For { name, iterable, body } => {
+                propagate_expr(iterable, variables, functions);
+                let item = match &iterable.ty {
+                    IrType::Array(inner) => (**inner).clone(),
+                    _ => IrType::Any,
+                };
+                let mut local = variables.clone();
+                local.insert(name.clone(), item);
+                propagate_block(body, &mut local, functions);
+            }
+            IrStatement::Import(_) => {}
+        }
+    }
+}
+
+fn propagate_expr(
+    expression: &mut IrExpr,
+    variables: &std::collections::HashMap<String, IrType>,
+    functions: &std::collections::HashMap<String, IrType>,
+) {
+    match &mut expression.kind {
+        IrExprKind::Variable(name) => {
+            expression.ty = variables.get(name).cloned().unwrap_or(IrType::Any);
+        }
+        IrExprKind::Array(items) => {
+            for item in items.iter_mut() { propagate_expr(item, variables, functions); }
+            let first = items.first().map(|item| item.ty.clone()).unwrap_or(IrType::Any);
+            let inner = items.iter().fold(first, |ty, item| join_ir_types(ty, item.ty.clone()));
+            expression.ty = IrType::Array(Box::new(inner));
+        }
+        IrExprKind::Map(entries) => {
+            for (key, value) in entries.iter_mut() {
+                propagate_expr(key, variables, functions);
+                propagate_expr(value, variables, functions);
+            }
+            let first = entries.first().map(|(_, value)| value.ty.clone()).unwrap_or(IrType::Any);
+            let inner = entries.iter().fold(first, |ty, (_, value)| join_ir_types(ty, value.ty.clone()));
+            expression.ty = IrType::Map(Box::new(inner));
+        }
+        IrExprKind::Index(collection, index) => {
+            propagate_expr(collection, variables, functions);
+            propagate_expr(index, variables, functions);
+            expression.ty = match &collection.ty {
+                IrType::Array(inner) | IrType::Map(inner) => (**inner).clone(),
+                _ => IrType::Any,
+            };
+        }
+        IrExprKind::Unary(_, value) => propagate_expr(value, variables, functions),
+        IrExprKind::Binary(left, _, right) => {
+            propagate_expr(left, variables, functions);
+            propagate_expr(right, variables, functions);
+        }
+        IrExprKind::Call(name, arguments) => {
+            for argument in arguments { propagate_expr(argument, variables, functions); }
+            expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
+                "len" => IrType::Number,
+                "type" | "join" | "page" | "text" | "h1" | "h2" | "h3" | "p" |
+                "span" | "strong" | "em" | "code" | "li" | "button" | "small" |
+                "label" | "style" | "stylesheet" | "script" | "a" | "img" => IrType::String,
+                "contains" => IrType::Boolean,
+                _ => IrType::Any,
+            });
+        }
+        IrExprKind::Number(_) | IrExprKind::String(_) | IrExprKind::Boolean(_) | IrExprKind::Null => {}
+    }
+}
+
+fn infer_return_type(body: &[IrStatement]) -> IrType {
+    for statement in body {
+        match statement {
+            IrStatement::Return(value) => return value.ty.clone(),
+            IrStatement::If { then_body, else_body, .. } => {
+                let left = infer_return_type(then_body);
+                let right = infer_return_type(else_body);
+                if left != IrType::Any || right != IrType::Any {
+                    return join_ir_types(left, right);
+                }
+            }
+            _ => {}
+        }
+    }
+    IrType::Any
+}
+
+fn join_ir_types(left: IrType, right: IrType) -> IrType {
+    if left == right { return left; }
+    match (left, right) {
+        (IrType::Array(a), IrType::Array(b)) => IrType::Array(Box::new(join_ir_types(*a, *b))),
+        (IrType::Map(a), IrType::Map(b)) => IrType::Map(Box::new(join_ir_types(*a, *b))),
+        _ => IrType::Any,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
@@ -228,4 +389,27 @@ if true {
         }
         assert!(matches!(&ir.statements[1], IrStatement::If { .. }));
     }
+
+    #[test]
+    fn propagates_types_through_variables_calls_and_collection_indexes() {
+        let source = r#"
+let count: number = 4
+next = count + 2
+fn triple(value: number) -> number {
+    return value * 3
+}
+result = triple(next)
+items = [result, count]
+picked = items[0]
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        for index in [0usize, 1, 3, 4, 5] {
+            match &ir.statements[index] {
+                IrStatement::Assign { ty, .. } => assert_eq!(*ty, IrType::Number, "statement {index}"),
+                _ => panic!("expected assignment"),
+            }
+        }
+    }
+
 }
