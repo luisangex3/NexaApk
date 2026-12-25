@@ -1,8 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::parser::{BinaryOp, Expr, Function, Program, Statement, UnaryOp};
 
 const MAX_LOOP_ITERATIONS: i64 = 1_000_000;
+const MAX_COLLECTION_ITEMS: usize = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Value {
@@ -10,6 +11,8 @@ enum Value {
     String(String),
     Bool(bool),
     Null,
+    Array(Vec<Value>),
+    Map(BTreeMap<String, Value>),
 }
 
 impl std::fmt::Display for Value {
@@ -19,6 +22,25 @@ impl std::fmt::Display for Value {
             Value::String(value) => write!(f, "{value}"),
             Value::Bool(value) => write!(f, "{value}"),
             Value::Null => write!(f, "null"),
+            Value::Array(values) => {
+                write!(f, "[")?;
+                for (index, value) in values.iter().enumerate() {
+                    if index > 0 { write!(f, ", ")?; }
+                    match value {
+                        Value::String(text) => write!(f, "{:?}", text)?,
+                        _ => write!(f, "{value}")?,
+                    }
+                }
+                write!(f, "]")
+            }
+            Value::Map(values) => {
+                write!(f, "{{")?;
+                for (index, (key, value)) in values.iter().enumerate() {
+                    if index > 0 { write!(f, ", ")?; }
+                    write!(f, "{:?}: {}", key, value)?;
+                }
+                write!(f, "}}")
+            }
         }
     }
 }
@@ -57,6 +79,31 @@ impl Environment {
             }
         }
         self.define(name.to_owned(), value, false)
+    }
+
+    fn assign_index(&mut self, name: &str, index: Value, value: Value) -> Result<(), String> {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(binding) = scope.get_mut(name) {
+                if binding.constant { return Err(format!("cannot change constant '{name}'")); }
+                return match (&mut binding.value, index) {
+                    (Value::Array(items), Value::Number(index)) => {
+                        let index = usize::try_from(index)
+                            .map_err(|_| "array index cannot be negative".to_owned())?;
+                        let slot = items.get_mut(index).ok_or_else(|| "array index out of bounds".to_owned())?;
+                        *slot = value;
+                        Ok(())
+                    }
+                    (Value::Map(items), Value::String(key)) => {
+                        items.insert(key, value);
+                        Ok(())
+                    }
+                    (Value::Array(_), _) => Err("array index must be an integer".into()),
+                    (Value::Map(_), _) => Err("map index must be a string".into()),
+                    _ => Err("indexed assignment requires an array or map".into()),
+                };
+            }
+        }
+        Err(format!("undefined variable '{name}'"))
     }
 
     fn get(&self, name: &str) -> Result<Value, String> {
@@ -200,6 +247,143 @@ fn builtin(name: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
     Ok(Some(Value::String(result)))
 }
 
+fn collection_index(collection: &Value, index: &Value) -> Result<Option<Value>, String> {
+    match (collection, index) {
+        (Value::Array(items), Value::Number(index)) => {
+            let index = usize::try_from(*index)
+                .map_err(|_| "array index cannot be negative".to_owned())?;
+            Ok(items.get(index).cloned())
+        }
+        (Value::Array(_), _) => Err("array index must be an integer".into()),
+        (Value::Map(items), Value::String(key)) => Ok(items.get(key).cloned()),
+        (Value::Map(_), _) => Err("map index must be a string".into()),
+        _ => Err("indexing requires an array with an integer or a map with a string".into()),
+    }
+}
+
+fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+    let Some(expected) = (match name {
+        "len" | "keys" | "values" | "type" => Some((1, 1)),
+        "append" | "contains" | "remove" | "join" => Some((2, 2)),
+        "get" => Some((2, 3)),
+        "set" => Some((3, 3)),
+        _ => None,
+    }) else { return Ok(None); };
+    if args.len() < expected.0 || args.len() > expected.1 {
+        let arity = if expected.0 == expected.1 {
+            expected.0.to_string()
+        } else {
+            format!("{} or {}", expected.0, expected.1)
+        };
+        return Err(format!("built-in '{name}' expects {arity} argument(s), got {}", args.len()));
+    }
+
+    let value = match name {
+        "len" => {
+            let length = match &args[0] {
+                Value::String(value) => value.chars().count(),
+                Value::Array(value) => value.len(),
+                Value::Map(value) => value.len(),
+                _ => return Err("len() accepts a string, array, or map".into()),
+            };
+            Value::Number(i64::try_from(length).map_err(|_| "collection is too large".to_owned())?)
+        }
+        "append" => {
+            let mut items = match &args[0] {
+                Value::Array(items) => items.clone(),
+                _ => return Err("append() expects an array as its first argument".into()),
+            };
+            if items.len() >= MAX_COLLECTION_ITEMS {
+                return Err("array reached the safety limit of 1,000,000 items".into());
+            }
+            items.push(args[1].clone());
+            Value::Array(items)
+        }
+        "keys" => match &args[0] {
+            Value::Map(items) => Value::Array(items.keys().cloned().map(Value::String).collect()),
+            _ => return Err("keys() expects a map".into()),
+        },
+        "values" => match &args[0] {
+            Value::Map(items) => Value::Array(items.values().cloned().collect()),
+            _ => return Err("values() expects a map".into()),
+        },
+        "contains" => match (&args[0], &args[1]) {
+            (Value::Array(items), value) => Value::Bool(items.contains(value)),
+            (Value::Map(items), Value::String(key)) => Value::Bool(items.contains_key(key)),
+            (Value::String(text), Value::String(part)) => Value::Bool(text.contains(part)),
+            (Value::Map(_), _) => return Err("contains() requires a string map key".into()),
+            _ => return Err("contains() expects an array, map, or string".into()),
+        },
+        "get" => {
+            let fallback = args.get(2).cloned().unwrap_or(Value::Null);
+            collection_index(&args[0], &args[1])?.unwrap_or(fallback)
+        }
+        "set" => match (&args[0], &args[1]) {
+            (Value::Array(items), Value::Number(index)) => {
+                let index = usize::try_from(*index)
+                    .map_err(|_| "array index cannot be negative".to_owned())?;
+                let mut updated = items.clone();
+                let slot = updated.get_mut(index).ok_or_else(|| "array index out of bounds".to_owned())?;
+                *slot = args[2].clone();
+                Value::Array(updated)
+            }
+            (Value::Array(_), _) => return Err("array index must be an integer".into()),
+            (Value::Map(items), Value::String(key)) => {
+                let mut updated = items.clone();
+                updated.insert(key.clone(), args[2].clone());
+                Value::Map(updated)
+            }
+            (Value::Map(_), _) => return Err("map index must be a string".into()),
+            _ => return Err("set() expects an array or map as its first argument".into()),
+        },
+        "remove" => match (&args[0], &args[1]) {
+            (Value::Array(items), Value::Number(index)) => {
+                let index = usize::try_from(*index)
+                    .map_err(|_| "array index cannot be negative".to_owned())?;
+                let mut updated = items.clone();
+                if index >= updated.len() { return Err("array index out of bounds".into()); }
+                updated.remove(index);
+                Value::Array(updated)
+            }
+            (Value::Array(_), _) => return Err("array index must be an integer".into()),
+            (Value::Map(items), Value::String(key)) => {
+                let mut updated = items.clone();
+                if updated.remove(key).is_none() {
+                    return Err(format!("map key '{key}' does not exist"));
+                }
+                Value::Map(updated)
+            }
+            (Value::Map(_), _) => return Err("map key must be a string".into()),
+            _ => return Err("remove() expects an array or map as its first argument".into()),
+        },
+        "join" => {
+            let items = match &args[0] {
+                Value::Array(items) => items,
+                _ => return Err("join() expects an array as its first argument".into()),
+            };
+            let separator = match &args[1] {
+                Value::String(value) => value,
+                _ => return Err("join() separator must be a string".into()),
+            };
+            let strings = items.iter().map(|item| match item {
+                Value::String(value) => Ok(value.as_str()),
+                _ => Err("join() only accepts arrays of strings".to_owned()),
+            }).collect::<Result<Vec<_>, _>>()?;
+            Value::String(strings.join(separator))
+        }
+        "type" => Value::String(match &args[0] {
+            Value::Number(_) => "number",
+            Value::String(_) => "string",
+            Value::Bool(_) => "boolean",
+            Value::Null => "null",
+            Value::Array(_) => "array",
+            Value::Map(_) => "map",
+        }.to_owned()),
+        _ => unreachable!(),
+    };
+    Ok(Some(value))
+}
+
 struct Runtime {
     environment: Environment,
     functions: HashMap<String, Function>,
@@ -231,6 +415,11 @@ impl Runtime {
                     } else {
                         self.environment.assign(name, evaluated)?;
                     }
+                }
+                Statement::IndexAssign { name, index, value } => {
+                    let index = self.evaluate(index)?;
+                    let evaluated = self.evaluate(value)?;
+                    self.environment.assign_index(name, index, evaluated)?;
                 }
                 Statement::Print(value) => {
                     let output = self.evaluate(value)?.to_string();
@@ -308,6 +497,40 @@ impl Runtime {
             Expr::Bool(value) => Ok(Value::Bool(*value)),
             Expr::Null => Ok(Value::Null),
             Expr::Variable(name) => self.environment.get(name),
+            Expr::Array(items) => {
+                let values = items.iter().map(|item| self.evaluate(item))
+                    .collect::<Result<Vec<_>, _>>()?;
+                if values.len() > MAX_COLLECTION_ITEMS {
+                    return Err("array exceeds the safety limit of 1,000,000 items".into());
+                }
+                Ok(Value::Array(values))
+            }
+            Expr::Map(entries) => {
+                let mut values = BTreeMap::new();
+                for (key_expr, value_expr) in entries {
+                    let key = match self.evaluate(key_expr)? {
+                        Value::String(key) => key,
+                        _ => return Err("map keys must be strings".into()),
+                    };
+                    if values.contains_key(&key) {
+                        return Err(format!("duplicate map key '{key}'"));
+                    }
+                    values.insert(key, self.evaluate(value_expr)?);
+                }
+                Ok(Value::Map(values))
+            }
+            Expr::Index(collection, index) => {
+                let collection = self.evaluate(collection)?;
+                let index = self.evaluate(index)?;
+                match collection_index(&collection, &index)? {
+                    Some(value) => Ok(value),
+                    None => match (&collection, &index) {
+                        (Value::Array(_), _) => Err("array index out of bounds".into()),
+                        (Value::Map(_), Value::String(key)) => Err(format!("map key '{key}' does not exist")),
+                        _ => Err("index does not exist".into()),
+                    },
+                }
+            }
             Expr::Call(name, args) => self.call(name, args),
             Expr::Unary(operator, value) => {
                 let value = self.evaluate(value)?;
@@ -350,6 +573,7 @@ impl Runtime {
     fn call(&mut self, name: &str, args: &[Expr]) -> Result<Value, String> {
         let mut values = Vec::with_capacity(args.len());
         for arg in args { values.push(self.evaluate(arg)?); }
+        if let Some(value) = collection_builtin(name, &values)? { return Ok(value); }
         if name == "page" {
             if values.len() != 2 {
                 return Err(format!("HTML helper 'page' expects 2 argument(s), got {}", values.len()));
@@ -546,5 +770,93 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn arrays_maps_and_nested_indexing_work() {
+        let source = r#"
+items = [10, 20, 30]
+user = {"name": "Ada", "meta": {"active": true}}
+print(items[1])
+print(user["name"])
+print(user["meta"]["active"])
+print(len(items))
+print(len(user))
+"#;
+        assert_eq!(execute(source).unwrap(), vec!["20", "Ada", "true", "3", "2"]);
+    }
+
+    #[test]
+    fn arrays_and_maps_can_be_updated_and_queried() {
+        let source = r#"
+items = [1, 2]
+items[0] = 7
+items = append(items, 3)
+profile = {"name": "Ada"}
+profile["age"] = 37
+profile = set(profile, "city", "London")
+print(items)
+print(profile)
+print(get(profile, "missing", "guest"))
+print(contains(profile, "name"))
+print(join(keys(profile), ","))
+print(remove(items, 1))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "[7, 2, 3]",
+            r#"{"age": 37, "city": "London", "name": "Ada"}"#,
+            "guest",
+            "true",
+            "age,city,name",
+            "[7, 3]",
+        ]);
+    }
+
+    #[test]
+    fn collection_indexes_validate_bounds_and_types() {
+        assert_eq!(
+            execute("items = [1]\\nprint(items[2])").unwrap_err(),
+            "array index out of bounds"
+        );
+        assert_eq!(
+            execute("profile = {\\"name\\": \\"Ada\\"}\\nprint(profile[0])").unwrap_err(),
+            "map index must be a string"
+        );
+        assert_eq!(
+            execute("items = [1]\\nitems[-1] = 2").unwrap_err(),
+            "array index cannot be negative"
+        );
+    }
+
+    #[test]
+    fn maps_require_unique_string_keys() {
+        assert_eq!(
+            execute("profile = {1: \\"bad\\"}").unwrap_err(),
+            "map keys must be strings"
+        );
+        assert_eq!(
+            execute("profile = {\\"name\\": \\"Ada\\", \\"name\\": \\"Grace\\"}").unwrap_err(),
+            "duplicate map key 'name'"
+        );
+    }
+
+    #[test]
+    fn constants_cannot_be_changed_through_collection_indexes() {
+        assert_eq!(
+            execute("const items = [1]\\nitems[0] = 2").unwrap_err(),
+            "cannot change constant 'items'"
+        );
+    }
+
+    #[test]
+    fn collection_builtins_check_argument_types() {
+        assert_eq!(
+            execute("print(append(1, 2))").unwrap_err(),
+            "append() expects an array as its first argument"
+        );
+        assert_eq!(
+            execute("print(join([1, 2], \\",\\"))").unwrap_err(),
+            "join() only accepts arrays of strings"
+        );
     }
 }
