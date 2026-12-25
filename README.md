@@ -6,16 +6,17 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.3
+## Current status — 0.3.1
 
-The repository contains a Rust-based interpreter prototype and a first static HTML generator.
+The repository contains a Rust-based interpreter prototype and a static HTML generator with reusable web components.
 
 Implemented:
 - Variables, constants, integers, strings, booleans and null
 - Arithmetic, comparisons and boolean operators
 - Functions, recursion, conditions and loops
 - `cs run`, `cs check` and `cs --version`
-- Static HTML helpers: `h1`, `p`, `div`, `main`, `a`, `style` and more
+- Static HTML helpers: semantic sections, reusable CSS classes, `img`, `a`, `style` and more
+- User-defined functions can build reusable components and layouts
 - `cs build-web` generates a complete HTML file
 - Automated tests for core behavior, HTML escaping and unsafe link schemes
 
@@ -30,6 +31,7 @@ cd compiler
 cargo test
 cargo run -- run ../examples/hello.cs
 cargo run -- build-web ../examples/website.cs
+cargo run -- build-web ../examples/components.cs
 ```
 
 ## Example
