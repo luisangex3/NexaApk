@@ -47,12 +47,12 @@ impl Type {
         }
     }
 
-    fn accepts(&self, actual: &Type) -> bool {
-        match (self, actual) {
+    fn accepts(&self, expected: &Type) -> bool {
+        match (self, expected) {
             (Type::Any, _) | (_, Type::Any) => true,
-            (Type::Array(expected), Type::Array(found)) => expected.accepts(found),
-            (Type::Map(expected), Type::Map(found)) => expected.accepts(found),
-            _ => self == actual,
+            (Type::Array(found), Type::Array(expected)) => found.accepts(expected),
+            (Type::Map(found), Type::Map(expected)) => found.accepts(expected),
+            _ => self == expected,
         }
     }
 }
@@ -407,7 +407,19 @@ fn infer_call(
                     arguments.len()
                 ));
             }
-            return Ok(Type::Any);
+            for (index, parameter) in function.params.iter().enumerate() {
+                if let Some(annotation) = &parameter.annotation {
+                    let expected = Type::from_name(annotation);
+                    require_type(
+                        &argument_types[index],
+                        &expected,
+                        &format!("argument '{}' of function '{name}'", parameter.name),
+                    )?;
+                }
+            }
+            return Ok(function.return_type.as_ref()
+                .map(Type::from_name)
+                .unwrap_or(Type::Any));
         }
     };
 
