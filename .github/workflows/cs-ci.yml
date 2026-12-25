@@ -23,3 +23,8 @@ jobs:
       - name: Run compiler tests
         working-directory: compiler
         run: cargo test
+      - name: Verify runnable CS examples
+        working-directory: compiler
+        run: |
+          test "$(cargo run --quiet -- run ../examples/factorial.cs)" = "120"
+          test "$(cargo run --quiet -- run ../examples/hello.cs | tail -n 1)" = "42"
