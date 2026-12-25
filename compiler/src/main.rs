@@ -69,14 +69,12 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
     typecheck::check(&program).map_err(|error| format!("{path}: {error}"))?;
     // Build the compiler-facing IR after semantic validation. Execution still
     // uses the interpreter until a native backend is implemented.
-    let _ir = ir::lower(&program).map_err(|error| format!("{path}: IR lowering: {error}"))?;
+    let intermediate = ir::lower(&program)
+        .map_err(|error| format!("{path}: IR lowering error: {error}"))?;
 
     match command {
         "check" => println!("CS: {path} is valid (types inferred)"),
-        "ir" => {
-            let intermediate = ir::lower(&program).map_err(|error| format!("{path}: IR lowering error: {error}"))?;
-            println!("{intermediate:#?}");
-        },
+        "ir" => println!("{intermediate:#?}"),
         "run" => {
             let lines = runtime::run(&program).map_err(|error| format!("{path}: runtime error: {error}"))?;
             for line in lines { println!("{line}"); }
