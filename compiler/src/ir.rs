@@ -219,7 +219,9 @@ fn propagate_block(
         match statement {
             IrStatement::Assign { name, ty, value, .. } => {
                 propagate_expr(value, variables, functions);
-                if *ty == IrType::Any { *ty = value.ty.clone(); }
+                if ir_type_contains_any(ty) {
+                    *ty = value.ty.clone();
+                }
                 variables.insert(name.clone(), ty.clone());
             }
             IrStatement::IndexAssign { name, index, value } => {
@@ -344,6 +346,14 @@ fn infer_return_type(body: &[IrStatement]) -> IrType {
         }
     }
     IrType::Any
+}
+
+fn ir_type_contains_any(ty: &IrType) -> bool {
+    match ty {
+        IrType::Any => true,
+        IrType::Array(inner) | IrType::Map(inner) => ir_type_contains_any(inner),
+        _ => false,
+    }
 }
 
 fn join_ir_types(left: IrType, right: IrType) -> IrType {
