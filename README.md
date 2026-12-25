@@ -72,10 +72,11 @@ In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `i
 - `cs build [folder]` — compile the configured entry file and copy static assets.
 - `cs dev [folder]` — build and serve the project at `127.0.0.1:<port>`; source and asset changes trigger rebuilds and browser refresh.
 - `cs run <file.cs>` and `cs check <file.cs>` — run or validate a source file.
+- `cs ir <file.cs>` — validate and print the compiler's initial intermediate representation.
 - `cs build-web <file.cs> [output.html]` — generate a standalone HTML document.
 
 See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Performance roadmap
 
-The current runtime is intentionally small and dependency-free. Native compilation, typed intermediate representation, memory-safety rules and reproducible performance benchmarks are planned separately; CS is not yet being marketed as faster than Rust, C or Go.
+The current runtime is intentionally small and dependency-free. The first IR lowering pass is available through `cs ir`; complete semantic type propagation, native compilation, memory-safety rules and reproducible performance benchmarks are planned separately; CS is not yet being marketed as faster than Rust, C or Go.
