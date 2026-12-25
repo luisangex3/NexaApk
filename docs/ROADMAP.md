@@ -68,6 +68,13 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.6 — Numeric ranges
+- [x] `range(stop)` from zero to stop (exclusive)
+- [x] `range(start, stop)` for custom bounds
+- [x] `range(start, stop, step)` for ascending and descending sequences
+- [x] Zero-step, integer type, overflow and collection-size validation
+- [x] Static type inference and IR propagation for range arrays
+- [x] Runtime, type-checker and IR regression tests
 ## 0.8.5 — Structured loop control
 - [x] `break` and `romper` exit the nearest loop
 - [x] `continue` and `continuar` skip to the next iteration
