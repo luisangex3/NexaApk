@@ -1,4 +1,4 @@
-# CS language — 0.8.6
+# CS language — 0.8.7
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -146,6 +146,12 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 - `range(stop)` — produce integers from zero up to (but not including) `stop`.
 - `range(start, stop)` — produce integers from `start` up to (but not including) `stop`.
 - `range(start, stop, step)` — use a positive or negative integer step for ascending or descending ranges.
+- `reverse(value)` / `invertir(value)` — return an array or Unicode string in reverse order.
+- `slice(value, start, end)` / `subarreglo(...)` — return a selected section; `end` is exclusive and may be omitted.
+- `sort(array)` / `ordenar(array)` — return a sorted copy of a number array or string array.
+- `sum(array)` / `suma(array)` — add numeric items, preserving integer results when possible.
+- `average(array)` / `promedio(array)` — calculate the arithmetic mean of a non-empty numeric array.
+- `unique(array)` / `unicos(array)` — remove duplicates while preserving the first occurrence and original order.
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
 
@@ -230,7 +236,7 @@ for i in 3 {
 
 The `for i in N` form iterates from zero up to, but not including, N. The same `for name in value` syntax iterates array items in order, map keys in alphabetical order, or Unicode characters in a string. Each loop variable is local to the loop. A safety ceiling prevents accidental unbounded loops in this prototype.
 
-Use `break` (`romper`) to exit the nearest loop, or `continue` (`continuar`) to skip to its next iteration. Both work inside `while` and `for`, including nested `if` blocks and nested loops. The checker rejects either keyword outside a loop. Use `for value in range(start, stop, step)` when you need a custom interval. `range` accepts one, two or three integer arguments, excludes the stop value and rejects a zero step.
+Use `break` (`romper`) to exit the nearest loop, or `continue` (`continuar`) to skip to its next iteration. Both work inside `while` and `for`, including nested `if` blocks and nested loops. The checker rejects either keyword outside a loop. Use `for value in range(start, stop, step)` when you need a custom interval. `range` accepts one, two or three integer arguments, excludes the stop value and rejects a zero step. Slice indexes are integers; negative indexes count from the end and the end index is exclusive. String reversal and slicing work on Unicode code points. Sorting accepts arrays containing only numbers or only strings; reductions require numeric arrays.
 
 ## Modules and imports
 
