@@ -838,10 +838,12 @@ fn file_builtin(
                 return Err("file content exceeds the 5 MiB CS file-operation limit".into());
             }
             match fs::symlink_metadata(&path) {
-                Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
-                    return Err("write_text() and append_text() require a regular file path".into());
+                Ok(metadata) => {
+                    if metadata.file_type().is_symlink() || !metadata.is_file() {
+                        return Err("write_text() and append_text() require a regular file path".into());
+                    }
                 }
-                Ok(_) | Err(ref error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => return Err(format!("cannot inspect target file: {error}")),
             }
             let current_size = fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
@@ -1433,7 +1435,7 @@ print(file_exists("data/logs/app.txt"))
 
     #[test]
     fn file_helpers_reject_traversal_absolute_paths_and_symlinks() {
-        use std::{fs, path::Path, time::{SystemTime, UNIX_EPOCH}};
+        use std::{fs, time::{SystemTime, UNIX_EPOCH}};
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let root = std::env::temp_dir().join(format!("cs-file-safe-{}-{nonce}", std::process::id()));
         let outside = root.with_extension("outside");
@@ -1453,7 +1455,6 @@ print(file_exists("data/logs/app.txt"))
         }
         fs::remove_file(outside).unwrap();
         fs::remove_dir_all(root).unwrap();
-        let _ = Path::new(".");
     }
 
     #[test]
