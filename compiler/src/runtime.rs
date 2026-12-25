@@ -78,6 +78,68 @@ pub fn run(program: &Program) -> Result<Vec<String>, String> {
     Ok(runtime.output)
 }
 
+pub fn build_web(program: &Program) -> Result<String, String> {
+    let output = run(program)?;
+    if output.len() != 1 {
+        return Err(format!("web build expects exactly one print(page(...)), got {} outputs", output.len()));
+    }
+    let document = output.into_iter().next().unwrap_or_default();
+    if !document.trim_start().to_ascii_lowercase().starts_with("<!doctype html>") {
+        return Err("web build output must be a complete page created with page(title, content)".into());
+    }
+    Ok(document)
+}
+
+fn escape_html(input: &str) -> String {
+    input.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        .replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+fn html_element(tag: &str, content: &str, escape_content: bool) -> String {
+    let body = if escape_content { escape_html(content) } else { content.to_owned() };
+    format!("<{tag}>{body}</{tag}>")
+}
+
+fn builtin(name: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
+    let expected = match name {
+        "text" | "h1" | "h2" | "h3" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" | "style" => Some(1),
+        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" => Some(1),
+        "a" => Some(2),
+        "br" => Some(0),
+        _ => None,
+    };
+    let Some(expected) = expected else { return Ok(None); };
+    if args.len() != expected {
+        return Err(format!("HTML helper '{name}' expects {expected} argument(s), got {}", args.len()));
+    }
+    let strings = args.into_iter().map(|value| match value {
+        Value::String(value) => Ok(value),
+        _ => Err(format!("HTML helper '{name}' accepts string arguments only")),
+    }).collect::<Result<Vec<_>, _>>()?;
+    let result = match name {
+        "text" => escape_html(&strings[0]),
+        "h1" | "h2" | "h3" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" =>
+            html_element(name, &strings[0], true),
+        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" =>
+            html_element(name, &strings[0], false),
+        "a" => {
+            let href = strings[1].trim();
+            let lower = href.to_ascii_lowercase();
+            if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+                return Err("unsafe URL scheme in link; use http(s), mailto, or a relative URL".into());
+            }
+            format!("<a href=\"{}\">{}</a>", escape_html(href), escape_html(&strings[0]))
+        }
+        "br" => "<br>".to_owned(),
+        "style" => {
+            let css = strings[0].replace("</style", "<\\/style");
+            format!("<style>\n{css}\n</style>")
+        }
+        _ => unreachable!(),
+    };
+    Ok(Some(Value::String(result)))
+}
+
 struct Runtime {
     environment: Environment,
     functions: HashMap<String, Function>,
@@ -226,14 +288,30 @@ impl Runtime {
     }
 
     fn call(&mut self, name: &str, args: &[Expr]) -> Result<Value, String> {
+        let mut values = Vec::with_capacity(args.len());
+        for arg in args { values.push(self.evaluate(arg)?); }
+        if name == "page" {
+            if values.len() != 2 {
+                return Err(format!("HTML helper 'page' expects 2 argument(s), got {}", values.len()));
+            }
+            let title = match &values[0] {
+                Value::String(value) => escape_html(value),
+                _ => return Err("HTML helper 'page' accepts string arguments only".into()),
+            };
+            let body = match &values[1] {
+                Value::String(value) => value.clone(),
+                _ => return Err("HTML helper 'page' accepts string arguments only".into()),
+            };
+            return Ok(Value::String(format!(
+                "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n</head>\n<body>\n{body}\n</body>\n</html>"
+            )));
+        }
+        if let Some(value) = builtin(name, values.clone())? { return Ok(value); }
         let function = self.functions.get(name).cloned()
             .ok_or_else(|| format!("undefined function '{name}'"))?;
         if args.len() != function.params.len() {
             return Err(format!("function '{name}' expects {} argument(s), got {}", function.params.len(), args.len()));
         }
-        let mut values = Vec::with_capacity(args.len());
-        for arg in args { values.push(self.evaluate(arg)?); }
-
         self.environment.push();
         let result = (|| {
             for (param, value) in function.params.iter().zip(values.into_iter()) {
@@ -308,6 +386,27 @@ mod tests {
         let tokens = lexer::lex(source)?;
         let program = parser::parse(tokens)?;
         run(&program)
+    }
+
+    #[test]
+    fn html_helpers_escape_text_and_build_a_document() {
+        let source = r#"
+body = div(h1("Hello CS") + p("5 < 7 & 8 > 2") + button("Start"))
+print(page("CS site", body))
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let html = super::build_web(&program).unwrap();
+        assert!(html.starts_with("<!doctype html>"));
+        assert!(html.contains("<h1>Hello CS</h1>"));
+        assert!(html.contains("5 &lt; 7 &amp; 8 &gt; 2"));
+        assert!(html.contains("<button>Start</button>"));
+        assert!(html.contains("<title>CS site</title>"));
+    }
+
+    #[test]
+    fn links_reject_javascript_urls() {
+        let result = execute(r#"print(a("click", "javascript:alert(1)"))"#);
+        assert_eq!(result.unwrap_err(), "unsafe URL scheme in link; use http(s), mailto, or a relative URL");
     }
 
     #[test]
