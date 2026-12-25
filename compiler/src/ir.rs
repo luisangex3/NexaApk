@@ -226,6 +226,6 @@ if true {
             },
             _ => panic!("expected assignment IR"),
         }
-        assert!(matches!(ir.statements[1], IrStatement::If { .. }));
+        assert!(matches!(&ir.statements[1], IrStatement::If { .. }));
     }
 }
