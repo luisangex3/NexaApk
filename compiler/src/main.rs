@@ -5,6 +5,7 @@ mod project;
 mod dev_server;
 mod typecheck;
 mod ir;
+mod ir;
 mod module_loader;
 
 use std::{env, fs, process};
@@ -12,7 +13,7 @@ use std::{env, fs, process};
 fn usage() {
     eprintln!(
         "CS language toolchain 0.8.0\n\n\
-         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
+         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs ir <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
     );
 }
 
@@ -45,7 +46,7 @@ fn run_cli() -> Result<(), String> {
             let path = args.get(2).map(String::as_str).unwrap_or(".");
             dev_server::serve(path)
         }
-        "run" | "check" | "build-web" => run_file_command(&args, command),
+        "run" | "check" | "ir" | "build-web" => run_file_command(&args, command),
         _ => { usage(); Err(format!("unknown command '{command}'")) }
     }
 }
@@ -73,6 +74,10 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
 
     match command {
         "check" => println!("CS: {path} is valid (types inferred)"),
+        "ir" => {
+            let intermediate = ir::lower(&program).map_err(|error| format!("{path}: IR lowering error: {error}"))?;
+            println!("{intermediate:#?}");
+        },
         "run" => {
             let lines = runtime::run(&program).map_err(|error| format!("{path}: runtime error: {error}"))?;
             for line in lines { println!("{line}"); }
