@@ -537,6 +537,11 @@ fn infer_call(
         "a" | "img" => (2, 2, Type::String),
         "classed" => (3, 3, Type::String),
         "br" => (0, 0, Type::String),
+                "upper" | "uppercase" | "mayusculas" | "lower" | "lowercase" | "minusculas" |
+        "trim" | "recortar" => (1, 1, Type::String),
+        "split" | "separar_texto" => (2, 2, Type::Array(Box::new(Type::String))),
+        "replace" | "reemplazar" => (3, 3, Type::String),
+        "starts_with" | "empieza_con" | "ends_with" | "termina_con" => (2, 2, Type::Bool),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
@@ -578,6 +583,13 @@ fn infer_call(
     }
 
     match name {
+        "upper" | "uppercase" | "mayusculas" | "lower" | "lowercase" | "minusculas" |
+        "trim" | "recortar" | "split" | "separar_texto" | "replace" | "reemplazar" |
+        "starts_with" | "empieza_con" | "ends_with" | "termina_con" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::String, &format!("'{name}' argument"))?;
+            }
+        }
         "page" => {
             require_type(&argument_types[0], &Type::String, "page title")?;
             require_type(&argument_types[1], &Type::String, "page content")?;
@@ -711,6 +723,19 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn infers_string_helper_types_and_validates_arguments() {
+        assert!(check_source(r#"
+let title: string = upper(trim("  CS  "))
+let parts: array<string> = split("one,two", ",")
+let replaced: string = replace("hello world", "world", "CS")
+let valid: boolean = starts_with(title, "CS")
+let also_valid: boolean = ends_with(title, "CS")
+"#).is_ok());
+        assert!(check_source("print(upper(42))").unwrap_err().contains("upper"));
+        assert!(check_source(r#"print(split("a,b", 2))"#).unwrap_err().contains("split"));
+        assert!(check_source(r#"let parts: array<number> = split("a,b", ",")"#).unwrap_err().contains("declaration of 'parts'"));
+    }
     #[test]
     fn accepts_decimal_literals_and_mixed_numeric_expressions() {
         assert!(check_source(r#"
