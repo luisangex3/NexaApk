@@ -68,6 +68,13 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.7 — Collection standard library
+- [x] Reverse arrays and Unicode strings
+- [x] Slice arrays and strings with negative/exclusive bounds
+- [x] Sort homogeneous number or string arrays
+- [x] Sum and average numeric arrays with overflow checks
+- [x] Stable-order duplicate removal with nested-value support
+- [x] Runtime, static type-checking and IR regression tests
 ## 0.8.6 — Numeric ranges
 - [x] `range(stop)` from zero to stop (exclusive)
 - [x] `range(start, stop)` for custom bounds
