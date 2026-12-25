@@ -70,6 +70,12 @@ Supported type names are `number`, `string`, `boolean`, `null`, `any`, `array<T>
 
 After parsing and static checking, CS now lowers the source AST into an initial compiler-facing intermediate representation (IR). The IR has explicit nodes for declarations, functions, calls, collections, returns and control-flow blocks. Literal and explicitly annotated types are carried into the IR; unresolved variable, index and function-call types remain `any` at this stage. The CLI still executes the checked AST with the interpreter. This IR is groundwork for future optimization and native code generation, not machine code or a complete SSA representation.
 
+## Helpful error messages
+
+When CS finds a common mistake, it keeps the original error and adds a short `Help:` hint with a suggested correction. For example, using an undefined variable explains that it must be declared first; a type mismatch explains that the values in the operation must be compatible; and an unclosed text string reminds you to add the closing quote.
+
+Syntax errors include their line and column when the parser can identify them. Some semantic type errors do not yet include a source line because the current syntax tree does not retain source spans; adding precise locations for every diagnostic is planned.
+
 ## Values and operators
 
 Implemented scalar values: signed 64-bit integers, strings, booleans and null.
