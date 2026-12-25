@@ -6,15 +6,15 @@ use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.2.0\n\n\
-         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs --version"
+        "CS language toolchain 0.3.0\n\n\
+         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs --version"
     );
 }
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
-        println!("cs 0.2.0 (interpreter prototype)");
+        println!("cs 0.3.0 (web generator prototype)");
         return;
     }
     if args.len() != 3 {
@@ -58,6 +58,26 @@ fn main() {
             Ok(lines) => for line in lines { println!("{line}"); },
             Err(error) => {
                 eprintln!("{path}: runtime error: {error}");
+                process::exit(1);
+            }
+        },
+        "build-web" => match runtime::build_web(&program) {
+            Ok(html) => {
+                let output = args.get(3).cloned().unwrap_or_else(|| "dist/index.html".to_owned());
+                if let Some(parent) = std::path::Path::new(&output).parent().filter(|p| !p.as_os_str().is_empty()) {
+                    if let Err(error) = fs::create_dir_all(parent) {
+                        eprintln!("CS error: cannot create output directory: {error}");
+                        process::exit(1);
+                    }
+                }
+                if let Err(error) = fs::write(&output, html) {
+                    eprintln!("CS error: cannot write '{output}': {error}");
+                    process::exit(1);
+                }
+                println!("CS Web: generated {output}");
+            }
+            Err(error) => {
+                eprintln!("{path}: web build error: {error}");
                 process::exit(1);
             }
         },
