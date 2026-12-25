@@ -68,6 +68,15 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.2 — Text standard library
+- [x] Unicode-aware uppercase and lowercase conversion
+- [x] Whitespace trimming
+- [x] String splitting with bounded array results
+- [x] String replacement with validated search values
+- [x] Prefix and suffix checks
+- [x] English and Spanish helper names
+- [x] Runtime and static type-checking tests
+
 ## 0.8.1 — Decimal numeric support
 - [x] Decimal literals with finite-value validation
 - [x] Mixed integer and decimal arithmetic
