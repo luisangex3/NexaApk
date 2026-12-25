@@ -1,24 +1,50 @@
 use crate::lexer::{Token, TokenKind};
 
 #[derive(Debug, Clone)]
+pub enum UnaryOp { Negate, Not }
+
+#[derive(Debug, Clone)]
+pub enum BinaryOp {
+    Add, Subtract, Multiply, Divide, Remainder,
+    Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual,
+    And, Or,
+}
+
+#[derive(Debug, Clone)]
 pub enum Expr {
     Number(i64),
     String(String),
+    Bool(bool),
+    Null,
     Variable(String),
-    Add(Box<Expr>, Box<Expr>),
+    Unary(UnaryOp, Box<Expr>),
+    Binary(Box<Expr>, BinaryOp, Box<Expr>),
+    Call(String, Vec<Expr>),
+}
+
+#[derive(Debug, Clone)]
+pub struct Function {
+    pub name: String,
+    pub params: Vec<String>,
+    pub body: Vec<Statement>,
 }
 
 #[derive(Debug, Clone)]
 pub enum Statement {
-    Assign(String, Expr),
+    Assign { name: String, value: Expr, constant: bool },
     Print(Expr),
+    Function(Function),
+    Return(Expr),
+    If { condition: Expr, then_body: Vec<Statement>, else_body: Vec<Statement> },
+    While { condition: Expr, body: Vec<Statement> },
+    For { name: String, end: Expr, body: Vec<Statement> },
+    Expression(Expr),
 }
 
 pub type Program = Vec<Statement>;
 
 pub fn parse(tokens: Vec<Token>) -> Result<Program, String> {
-    let mut parser = Parser { tokens, current: 0 };
-    parser.program()
+    Parser { tokens, current: 0 }.program()
 }
 
 struct Parser {
@@ -30,9 +56,9 @@ impl Parser {
     fn program(&mut self) -> Result<Program, String> {
         let mut statements = Vec::new();
         self.skip_newlines();
-        while !matches!(self.peek(), TokenKind::Eof) {
+        while !self.is_at_end() {
             statements.push(self.statement()?);
-            if !matches!(self.peek(), TokenKind::Newline | TokenKind::Eof) {
+            if !self.check(&TokenKind::Newline) && !self.check(&TokenKind::RightBrace) && !self.is_at_end() {
                 return self.error("expected a new line after statement");
             }
             self.skip_newlines();
@@ -41,62 +67,206 @@ impl Parser {
     }
 
     fn statement(&mut self) -> Result<Statement, String> {
-        if matches!(self.peek(), TokenKind::Print) {
-            self.advance();
-            self.consume(TokenKind::LeftParen, "expected '(' after print")?;
+        if self.matches(&TokenKind::Print) {
+            self.consume(&TokenKind::LeftParen, "expected '(' after print")?;
             let value = self.expression()?;
-            self.consume(TokenKind::RightParen, "expected ')' after print value")?;
+            self.consume(&TokenKind::RightParen, "expected ')' after print value")?;
             return Ok(Statement::Print(value));
         }
-        if let TokenKind::Identifier(name) = self.peek().clone() {
-            self.advance();
-            self.consume(TokenKind::Equal, "expected '=' after variable name")?;
-            let value = self.expression()?;
-            return Ok(Statement::Assign(name, value));
+        if self.matches(&TokenKind::Fn) { return self.function(); }
+        if self.matches(&TokenKind::Return) {
+            let value = if self.check(&TokenKind::Newline) || self.check(&TokenKind::RightBrace) || self.is_at_end() {
+                Expr::Null
+            } else {
+                self.expression()?
+            };
+            return Ok(Statement::Return(value));
         }
-        self.error("expected an assignment or print(...)")
+        if self.matches(&TokenKind::If) { return self.if_statement(); }
+        if self.matches(&TokenKind::While) { return self.while_statement(); }
+        if self.matches(&TokenKind::For) { return self.for_statement(); }
+        if self.matches(&TokenKind::Let) {
+            let name = self.identifier("expected a variable name after let")?;
+            self.consume(&TokenKind::Equal, "expected '=' after variable name")?;
+            return Ok(Statement::Assign { name, value: self.expression()?, constant: false });
+        }
+        if self.matches(&TokenKind::Const) {
+            let name = self.identifier("expected a variable name after const")?;
+            self.consume(&TokenKind::Equal, "expected '=' after constant name")?;
+            return Ok(Statement::Assign { name, value: self.expression()?, constant: true });
+        }
+
+        if let TokenKind::Identifier(name) = self.peek().kind.clone() {
+            if self.check_next(&TokenKind::Equal) {
+                self.advance();
+                self.advance();
+                return Ok(Statement::Assign { name, value: self.expression()?, constant: false });
+            }
+        }
+        Ok(Statement::Expression(self.expression()?))
     }
 
-    fn expression(&mut self) -> Result<Expr, String> {
-        let mut expr = self.primary()?;
-        while matches!(self.peek(), TokenKind::Plus) {
-            self.advance();
-            let right = self.primary()?;
-            expr = Expr::Add(Box::new(expr), Box::new(right));
+    fn function(&mut self) -> Result<Statement, String> {
+        let name = self.identifier("expected a function name after fn")?;
+        self.consume(&TokenKind::LeftParen, "expected '(' after function name")?;
+        let mut params = Vec::new();
+        if !self.check(&TokenKind::RightParen) {
+            loop {
+                let param = self.identifier("expected a parameter name")?;
+                if params.contains(&param) { return self.error("duplicate parameter name"); }
+                params.push(param);
+                if !self.matches(&TokenKind::Comma) { break; }
+            }
         }
-        Ok(expr)
+        self.consume(&TokenKind::RightParen, "expected ')' after parameters")?;
+        let body = self.block()?;
+        Ok(Statement::Function(Function { name, params, body }))
+    }
+
+    fn if_statement(&mut self) -> Result<Statement, String> {
+        let condition = self.expression()?;
+        let then_body = self.block()?;
+        self.skip_newlines();
+        let else_body = if self.matches(&TokenKind::Else) { self.block()? } else { Vec::new() };
+        Ok(Statement::If { condition, then_body, else_body })
+    }
+
+    fn while_statement(&mut self) -> Result<Statement, String> {
+        let condition = self.expression()?;
+        let body = self.block()?;
+        Ok(Statement::While { condition, body })
+    }
+
+    fn for_statement(&mut self) -> Result<Statement, String> {
+        let name = self.identifier("expected a loop variable after for")?;
+        self.consume(&TokenKind::In, "expected 'in' after loop variable")?;
+        let end = self.expression()?;
+        let body = self.block()?;
+        Ok(Statement::For { name, end, body })
+    }
+
+    fn block(&mut self) -> Result<Vec<Statement>, String> {
+        self.consume(&TokenKind::LeftBrace, "expected '{' to begin block")?;
+        let mut statements = Vec::new();
+        self.skip_newlines();
+        while !self.check(&TokenKind::RightBrace) && !self.is_at_end() {
+            statements.push(self.statement()?);
+            if !self.check(&TokenKind::Newline) && !self.check(&TokenKind::RightBrace) {
+                return self.error("expected a new line between block statements");
+            }
+            self.skip_newlines();
+        }
+        self.consume(&TokenKind::RightBrace, "expected '}' to close block")?;
+        Ok(statements)
+    }
+
+    fn expression(&mut self) -> Result<Expr, String> { self.binary(1) }
+
+    fn binary(&mut self, min_precedence: u8) -> Result<Expr, String> {
+        let mut left = self.unary()?;
+        loop {
+            let (op, precedence) = match &self.peek().kind {
+                TokenKind::OrOr => (BinaryOp::Or, 1),
+                TokenKind::AndAnd => (BinaryOp::And, 2),
+                TokenKind::EqualEqual => (BinaryOp::Equal, 3),
+                TokenKind::BangEqual => (BinaryOp::NotEqual, 3),
+                TokenKind::Less => (BinaryOp::Less, 4),
+                TokenKind::LessEqual => (BinaryOp::LessEqual, 4),
+                TokenKind::Greater => (BinaryOp::Greater, 4),
+                TokenKind::GreaterEqual => (BinaryOp::GreaterEqual, 4),
+                TokenKind::Plus => (BinaryOp::Add, 5),
+                TokenKind::Minus => (BinaryOp::Subtract, 5),
+                TokenKind::Star => (BinaryOp::Multiply, 6),
+                TokenKind::Slash => (BinaryOp::Divide, 6),
+                TokenKind::Percent => (BinaryOp::Remainder, 6),
+                _ => break,
+            };
+            if precedence < min_precedence { break; }
+            self.advance();
+            let right = self.binary(precedence + 1)?;
+            left = Expr::Binary(Box::new(left), op, Box::new(right));
+        }
+        Ok(left)
+    }
+
+    fn unary(&mut self) -> Result<Expr, String> {
+        if self.matches(&TokenKind::Bang) {
+            return Ok(Expr::Unary(UnaryOp::Not, Box::new(self.unary()?)));
+        }
+        if self.matches(&TokenKind::Minus) {
+            return Ok(Expr::Unary(UnaryOp::Negate, Box::new(self.unary()?)));
+        }
+        self.primary()
     }
 
     fn primary(&mut self) -> Result<Expr, String> {
-        match self.advance().kind.clone() {
+        let token = self.advance().clone();
+        match token.kind {
             TokenKind::Number(value) => Ok(Expr::Number(value)),
             TokenKind::String(value) => Ok(Expr::String(value)),
-            TokenKind::Identifier(name) => Ok(Expr::Variable(name)),
-            _ => self.error("expected a number, string or variable"),
+            TokenKind::True => Ok(Expr::Bool(true)),
+            TokenKind::False => Ok(Expr::Bool(false)),
+            TokenKind::Null => Ok(Expr::Null),
+            TokenKind::Identifier(name) => {
+                if self.matches(&TokenKind::LeftParen) {
+                    let mut args = Vec::new();
+                    if !self.check(&TokenKind::RightParen) {
+                        loop {
+                            args.push(self.expression()?);
+                            if !self.matches(&TokenKind::Comma) { break; }
+                        }
+                    }
+                    self.consume(&TokenKind::RightParen, "expected ')' after function arguments")?;
+                    Ok(Expr::Call(name, args))
+                } else {
+                    Ok(Expr::Variable(name))
+                }
+            }
+            TokenKind::LeftParen => {
+                let expr = self.expression()?;
+                self.consume(&TokenKind::RightParen, "expected ')' after expression")?;
+                Ok(expr)
+            }
+            _ => Err(format!("line {}, column {}: expected an expression", token.line, token.column)),
         }
     }
 
-    fn consume(&mut self, expected: TokenKind, message: &str) -> Result<(), String> {
-        if std::mem::discriminant(self.peek()) == std::mem::discriminant(&expected) {
-            self.advance();
-            Ok(())
-        } else { self.error(message) }
+    fn identifier(&mut self, message: &str) -> Result<String, String> {
+        match self.advance().kind.clone() {
+            TokenKind::Identifier(name) => Ok(name),
+            _ => self.error(message),
+        }
     }
 
-    fn skip_newlines(&mut self) {
-        while matches!(self.peek(), TokenKind::Newline) { self.advance(); }
+    fn consume(&mut self, expected: &TokenKind, message: &str) -> Result<(), String> {
+        if self.matches(expected) { Ok(()) } else { self.error(message) }
     }
 
-    fn peek(&self) -> &TokenKind { &self.tokens[self.current].kind }
+    fn matches(&mut self, expected: &TokenKind) -> bool {
+        if self.check(expected) { self.advance(); true } else { false }
+    }
+
+    fn check(&self, expected: &TokenKind) -> bool {
+        std::mem::discriminant(&self.peek().kind) == std::mem::discriminant(expected)
+    }
+
+    fn check_next(&self, expected: &TokenKind) -> bool {
+        let index = (self.current + 1).min(self.tokens.len() - 1);
+        std::mem::discriminant(&self.tokens[index].kind) == std::mem::discriminant(expected)
+    }
+
+    fn skip_newlines(&mut self) { while self.matches(&TokenKind::Newline) {} }
+    fn is_at_end(&self) -> bool { matches!(&self.peek().kind, TokenKind::Eof) }
+    fn peek(&self) -> &Token { &self.tokens[self.current] }
 
     fn advance(&mut self) -> &Token {
         let index = self.current;
-        if !matches!(self.tokens[index].kind, TokenKind::Eof) { self.current += 1; }
+        if !self.is_at_end() { self.current += 1; }
         &self.tokens[index]
     }
 
     fn error<T>(&self, message: &str) -> Result<T, String> {
-        let token = &self.tokens[self.current];
+        let token = self.peek();
         Err(format!("line {}, column {}: {message}", token.line, token.column))
     }
 }

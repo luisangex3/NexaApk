@@ -1,0 +1,25 @@
+name: CS language checks
+
+on:
+  push:
+    branches: [cs-language]
+    paths:
+      - "compiler/**"
+      - "examples/**"
+      - ".github/workflows/cs-ci.yml"
+  pull_request:
+    branches: [cs-language]
+    paths:
+      - "compiler/**"
+      - "examples/**"
+      - ".github/workflows/cs-ci.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run compiler tests
+        working-directory: compiler
+        run: cargo test

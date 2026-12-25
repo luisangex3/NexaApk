@@ -2,72 +2,61 @@
 
 **Simple to write. Powerful by design.**
 
-CS is an experimental, general-purpose programming language focused on a concise syntax and a practical path to high-performance native software.
+CS is an experimental, general-purpose programming language focused on a concise syntax and a practical path to high-performance software.
 
-The first development targets are:
-- Web applications and websites
-- Systems and command-line tools
-- Bots and automation
-- Network services and backend servers
+The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-Games and mobile application tooling are planned for later phases.
+## Current status — 0.2
 
-## Status
+The repository contains a Rust-based interpreter prototype with:
+- Variables and constants
+- Integers, strings, booleans and null
+- Arithmetic, comparison and boolean operators
+- Functions, parameters and return values
+- if/else, while and range-based for loops
+- \`cs run\`, \`cs check\` and \`cs --version\`
+- Basic automated tests
 
-CS is in its early **0.1 foundation** stage. The current implementation is a Rust-based language toolchain prototype with a lexer, parser, evaluator and command-line interface. It is not yet a native optimizing compiler. Native code generation, static type checking, memory-safety guarantees and production web/server libraries are future milestones.
+**Important:** CS 0.2 is an interpreter, not yet a native optimizing compiler. LLVM code generation, static type checking, memory-safety guarantees, web/server libraries and bot SDKs are planned and are not claimed to work yet.
 
 ## Quick start
 
-Requires Rust (stable).
+Requires Rust stable.
 
-```sh
+\`\`\`sh
 cd compiler
 cargo run -- run ../examples/hello.cs
-```
+cargo run -- run ../examples/functions.cs
+cargo test
+\`\`\`
 
-Check syntax without executing:
+## Example
 
-```sh
-cargo run -- check ../examples/hello.cs
-```
+\`\`\`cs
+fn greet(name) {
+    return "Hello, " + name
+}
 
-## First CS program
+user = "world"
+print(greet(user))
 
-```cs
-message = "Hello from CS!"
-print(message)
-
-total = 20 + 22
-print(total)
-```
+for i in 3 {
+    print(i)
+}
+\`\`\`
 
 ## Repository layout
 
-- `compiler/` — Rust implementation of the CS command-line tool and language frontend.
-- `docs/` — language design and roadmap.
-- `examples/` — small programs written in CS.
+- \`compiler/\` — Rust implementation of the CS language frontend and interpreter.
+- \`examples/\` — runnable programs written in CS.
+- \`docs/\` — language specification and roadmap.
 
 ## Design principles
 
-1. **Readable syntax:** common tasks should require little ceremony.
-2. **Performance as an engineering goal:** optimize using benchmarks, not claims.
-3. **Predictability:** explicit errors and deterministic behavior.
-4. **Useful standard library:** web, networking, files, processes and concurrency.
-5. **Incremental maturity:** interpreter first, then typed IR and native code generation.
+1. Concise syntax for everyday work.
+2. Performance driven by measurement and optimization.
+3. Safe defaults and clear diagnostics.
+4. A useful standard library for web, networking, files and concurrency.
+5. No fake performance claims: benchmark every optimization.
 
-## Roadmap
-
-- [x] Initial lexer and parser
-- [x] Basic values, variables and print
-- [x] Command-line `run` and `check`
-- [ ] Functions, conditionals, loops and modules
-- [ ] Static type system
-- [ ] LLVM native backend and release builds
-- [ ] Package manager and standard library
-- [ ] HTTP server and web framework
-- [ ] Bot integrations and async networking
-- [ ] Production-grade documentation and editor support
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+See [docs/LANGUAGE.md](docs/LANGUAGE.md) and [docs/ROADMAP.md](docs/ROADMAP.md).

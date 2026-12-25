@@ -1,36 +1,39 @@
 # CS roadmap
 
-## Phase 0 — Language foundation
-- Lexer, parser, basic runtime and CLI
-- Clear syntax errors and tests
-- Stable initial language specification
+## 0.2 — Simple language core
+- [x] Lexer and parser
+- [x] Variables and constants
+- [x] Integers, strings, booleans and null
+- [x] Functions and return values
+- [x] Conditions and loops
+- [x] CLI run/check and basic tests
 
-## Phase 1 — Core language
-- Functions and return values
-- Booleans, null, arrays and maps
-- if/else, loops and pattern matching
-- Modules and imports
-- Static types with inference and helpful diagnostics
+## 0.3 — Production-quality language core
+- [ ] Arrays, maps and richer strings
+- [ ] Static types with type inference
+- [ ] Modules and imports
+- [ ] Better source diagnostics and formatter
+- [ ] Comprehensive parser/runtime tests
 
-## Phase 2 — Performance
-- Typed intermediate representation
-- LLVM backend and native executable builds
-- Optimization levels and profiling
-- Ownership/borrowing or another explicit memory-safety model
-- Benchmarks against equivalent C, Rust and Go programs
+## 0.4 — Native performance
+- [ ] Typed intermediate representation
+- [ ] LLVM native backend
+- [ ] Release optimization levels and profiling
+- [ ] Memory ownership/safety model
+- [ ] Reproducible benchmarks against C, Rust and Go
 
-## Phase 3 — Web and servers
-- HTTP client/server standard library
-- Async I/O and structured concurrency
-- Routing, middleware, JSON and WebSocket support
-- Database drivers and secure configuration
-- Production deployment tooling
+## 0.5 — Web and servers
+- [ ] HTTP client and server standard library
+- [ ] Async I/O and structured concurrency
+- [ ] Routing, middleware, JSON and WebSockets
+- [ ] Database drivers and secure configuration
+- [ ] Deployment and observability tools
 
-## Phase 4 — Bots and ecosystem
-- Bot SDKs and event-driven APIs
-- Package manager and registry
-- Formatter, language server and editor integrations
-- Documentation generator and testing framework
+## 0.6 — Bots and ecosystem
+- [ ] Bot SDKs and event-driven APIs
+- [ ] Package manager and package registry
+- [ ] Language server and editor integrations
+- [ ] Test runner and documentation generator
 
 ## Later
-- Game development, graphics, mobile application SDKs and more targets.
+Game development, graphics, Android application tooling and additional targets.

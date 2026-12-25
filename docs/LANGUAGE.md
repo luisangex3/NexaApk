@@ -1,31 +1,83 @@
-# CS language — initial specification
+# CS language — 0.2 specification
 
-This document describes the deliberately small 0.1 language subset. The syntax is expected to evolve before 1.0.
+CS source files use the \`.cs\` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
-## Source files
+## Comments and statements
 
-CS source files use the `.cs` extension. A hash (`#`) starts a comment through the end of the line. Newlines and semicolons separate statements.
+Use \`# comment\` or \`// comment\`. Newlines or semicolons separate statements. Braces group blocks.
 
-## Values
+## Variables and constants
 
-The first prototype supports:
-- Signed 64-bit integer literals, such as `42`
-- UTF-8 string literals in double quotes
-- Variables created by assignment
+Types are inferred in the initial prototype:
 
-## Statements
-
-```cs
-user = "Ada"
+\`\`\`cs
+name = "Ada"
 count = 6
-print(user)
-print(count + 1)
-```
+const MAX_USERS = 100
+let active = true
+\`\`\`
 
-## Expressions
+Variables can be reassigned. Constants cannot.
 
-Version 0.1 supports values, variable references and the `+` operator. Addition accepts two integers or concatenates two strings. Mixing types is a runtime error.
+## Values and operators
+
+Implemented values: signed 64-bit integers, strings, booleans and null.
+
+Implemented operators:
+- Arithmetic: \`+\`, \`-\`, \`*\`, \`/\`, \`%\`
+- Comparison: \`==\`, \`!=\`, \`<\`, \`<=\`, \`>\`, \`>=\`
+- Logic: \`&&\`, \`||\`, \`!\`
+
+\`+\` adds two integers or joins two strings. Arithmetic is checked for overflow; division by zero is an error.
+
+## Functions
+
+\`\`\`cs
+fn sum(a, b) {
+    return a + b
+}
+
+print(sum(20, 22))
+\`\`\`
+
+Functions can call other functions and themselves. Function parameters are local to each call.
+
+## Conditions
+
+\`\`\`cs
+if logged_in {
+    print("Welcome")
+} else {
+    print("Please sign in")
+}
+\`\`\`
+
+Conditions must evaluate to true or false.
+
+## Loops
+
+\`\`\`cs
+count = 0
+while count < 3 {
+    print(count)
+    count = count + 1
+}
+
+for i in 3 {
+    print(i)
+}
+\`\`\`
+
+The \`for i in N\` form iterates from zero up to, but not including, N. A safety ceiling prevents accidental unbounded loops in this prototype.
+
+## CLI
+
+\`\`\`sh
+cs run examples/hello.cs
+cs check examples/hello.cs
+cs --version
+\`\`\`
 
 ## Current limitations
 
-No functions, imports, types, collections, conditionals, loops, async tasks, networking or native code generation are implemented yet. They are planned and must not be assumed to work until implemented and tested.
+The 0.2 implementation is an interpreter prototype, not yet a native optimizing compiler. It does not yet implement modules, arrays, static type checking, async I/O, networking, web frameworks, database drivers or bot SDKs. These are roadmap items, not available language features yet.
