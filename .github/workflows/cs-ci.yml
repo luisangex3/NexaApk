@@ -32,6 +32,8 @@ jobs:
         run: |
           test "$(cargo run --quiet -- run ../examples/factorial.cs)" = "120"
           test "$(cargo run --quiet -- run ../examples/simple.cs)" = "$(printf 'Hola, Ada\nBienvenida a CS!')"
+          test "$(cargo run --quiet -- run ../examples/espanol.cs)" = "$(printf '0\n1\n0\n1\n42')"
+          cargo run --quiet -- check ../examples/espanol.cs
           test "$(cargo run --quiet -- run ../examples/hello.cs | tail -n 1)" = "42"
           cargo run --quiet -- build-web ../examples/website.cs ../dist/index.html
           grep -q "<h1>Hello from CS!</h1>" ../dist/index.html
