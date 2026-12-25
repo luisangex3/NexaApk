@@ -265,11 +265,11 @@ main { max-width: 860px; margin: 0 auto; padding: 40px 20px; }
 img { max-width: 100%; height: auto; }
 footer { margin-top: 40px; color: #777; }
 "#;
-    let image = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" role="img" aria-label="CS">
+    let image = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" role="img" aria-label="CS">
 <rect width="160" height="80" rx="16" fill="#30264d"/>
 <text x="80" y="54" font-family="system-ui,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="white">CS</text>
 </svg>
-"#;
+"##;
     fs::write(root.join("cs.toml"), config).map_err(|error| format!("cannot write cs.toml: {error}"))?;
     fs::write(root.join("src/main.cs"), source).map_err(|error| format!("cannot write main.cs: {error}"))?;
     fs::write(root.join("public/styles/site.css"), css).map_err(|error| format!("cannot write site.css: {error}"))?;
