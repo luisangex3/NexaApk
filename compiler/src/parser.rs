@@ -210,10 +210,13 @@ impl Parser {
             TokenKind::Identifier(name) => {
                 if self.matches(&TokenKind::LeftParen) {
                     let mut args = Vec::new();
+                    self.skip_newlines();
                     if !self.check(&TokenKind::RightParen) {
                         loop {
                             args.push(self.expression()?);
+                            self.skip_newlines();
                             if !self.matches(&TokenKind::Comma) { break; }
+                            self.skip_newlines();
                         }
                     }
                     self.consume(&TokenKind::RightParen, "expected ')' after function arguments")?;
@@ -223,7 +226,9 @@ impl Parser {
                 }
             }
             TokenKind::LeftParen => {
+                self.skip_newlines();
                 let expr = self.expression()?;
+                self.skip_newlines();
                 self.consume(&TokenKind::RightParen, "expected ')' after expression")?;
                 Ok(expr)
             }
