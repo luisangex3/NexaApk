@@ -63,6 +63,7 @@ pub struct IrExpr {
 #[derive(Debug, Clone)]
 pub enum IrExprKind {
     Number(i64),
+    Decimal(f64),
     String(String),
     Boolean(bool),
     Null,
@@ -134,6 +135,7 @@ fn lower_function(function: &Function) -> Result<IrFunction, String> {
 fn lower_expr(expression: &Expr) -> Result<IrExpr, String> {
     let (kind, ty) = match expression {
         Expr::Number(value) => (IrExprKind::Number(*value), IrType::Number),
+        Expr::Decimal(value) => (IrExprKind::Decimal(*value), IrType::Number),
         Expr::String(value) => (IrExprKind::String(value.clone()), IrType::String),
         Expr::Bool(value) => (IrExprKind::Boolean(*value), IrType::Boolean),
         Expr::Null => (IrExprKind::Null, IrType::Null),
