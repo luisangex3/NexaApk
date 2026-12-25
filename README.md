@@ -26,7 +26,7 @@ Implemented:
 - `cs new` creates a ready-to-edit website project
 - `cs build` generates `dist/index.html` and copies `public/` assets
 - `cs dev` serves the project on localhost and refreshes the browser when source/assets change
-- Beginner-oriented error hints for common syntax, type, name, argument and runtime mistakes
+- Beginner-oriented error hints for common syntax, type, name, argument and runtime mistakes\n- File/line/column diagnostics with source excerpts and caret markers for located lexer/parser errors
 - Automated tests for language behavior, HTML generation, project building and path validation
 
 **Important:** CS 0.8.0 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work.
