@@ -42,15 +42,12 @@ jobs:
           grep -q 'CS Studio' ../dist/collections.html
           test "$(cargo run --quiet -- check ../examples/collections.cs)" = "CS: ../examples/collections.cs is valid (types inferred)"
           smoke="$(mktemp -d)"
-          cat > "$smoke/type-error.cs" <<'CS'
-print(1 + "two")
-CS
+          trap 'rm -rf "$smoke"' EXIT
+          printf 'print(1 + "two")\n' > "$smoke/type-error.cs"
           if cargo run --quiet -- check "$smoke/type-error.cs" >/dev/null 2>&1; then
             echo "Expected the static type checker to reject number + string"
             exit 1
           fi
-          smoke="$(mktemp -d)"
-          trap 'rm -rf "$smoke"' EXIT
           cargo run --quiet -- new "$smoke/site"
           cargo run --quiet -- build "$smoke/site"
           test -f "$smoke/site/dist/index.html"
