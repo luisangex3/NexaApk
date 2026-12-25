@@ -1185,7 +1185,7 @@ print(total)
     fn range_rejects_zero_steps_non_integer_arguments_and_overflow() {
         assert_eq!(execute("print(range(1, 5, 0))").unwrap_err(), "range() step cannot be zero");
         assert_eq!(execute("print(range(1.5))").unwrap_err(), "range() arguments must be integers");
-        assert_eq!(execute("print(range(9223372036854775807, 9223372036854775807, 2))").unwrap(), vec!["[]"]);
+        assert_eq!(execute("print(range(9223372036854775806, 9223372036854775807, 2))").unwrap_err(), "range() integer overflow");
     }
     #[test]
     fn break_and_continue_work_in_nested_control_flow() {
