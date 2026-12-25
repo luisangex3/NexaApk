@@ -712,6 +712,18 @@ mod tests {
     }
 
     #[test]
+    fn accepts_decimal_literals_and_mixed_numeric_expressions() {
+        assert!(check_source(r#"
+let price: number = 19.99
+let total: number = price + 2
+let half: number = total / 2
+if half > 10.0 {
+    print("valid")
+}
+"#).is_ok());
+    }
+
+    #[test]
     fn infers_scalar_array_and_map_types() {
         assert!(check_source(r#"
 name = "CS"
