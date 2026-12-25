@@ -102,4 +102,4 @@ Imports are loaded once before execution. Cyclic imports, absolute paths and pat
 
 ## Current limitations
 
-CS Web is a static-site toolchain. It does not yet provide server-side routes, APIs, forms, data binding, CSS preprocessing, asset fingerprinting or production minification. CS 0.7 supports relative source imports for organizing page components and helper functions. The local development server is single-threaded and is not intended for production traffic.
+CS Web is a static-site toolchain. It does not yet provide server-side routes, APIs, forms, data binding, CSS preprocessing, asset fingerprinting or production minification. CS 0.8 supports relative source imports for organizing page components and helper functions. The local development server is single-threaded and is not intended for production traffic.
