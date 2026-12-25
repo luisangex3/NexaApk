@@ -17,6 +17,9 @@ pub enum Expr {
     Bool(bool),
     Null,
     Variable(String),
+    Array(Vec<Expr>),
+    Map(Vec<(Expr, Expr)>),
+    Index(Box<Expr>, Box<Expr>),
     Unary(UnaryOp, Box<Expr>),
     Binary(Box<Expr>, BinaryOp, Box<Expr>),
     Call(String, Vec<Expr>),
@@ -32,6 +35,7 @@ pub struct Function {
 #[derive(Debug, Clone)]
 pub enum Statement {
     Assign { name: String, value: Expr, constant: bool },
+    IndexAssign { name: String, index: Expr, value: Expr },
     Print(Expr),
     Function(Function),
     Return(Expr),
@@ -101,6 +105,20 @@ impl Parser {
                 self.advance();
                 self.advance();
                 return Ok(Statement::Assign { name, value: self.expression()?, constant: false });
+            }
+            if self.check_next(&TokenKind::LeftBracket) {
+                let target = self.expression()?;
+                if self.matches(&TokenKind::Equal) {
+                    let (name, index) = match target {
+                        Expr::Index(collection, index) => match *collection {
+                            Expr::Variable(name) => (name, *index),
+                            _ => return self.error("indexed assignment requires a named array or map"),
+                        },
+                        _ => return self.error("invalid indexed assignment target"),
+                    };
+                    return Ok(Statement::IndexAssign { name, index, value: self.expression()? });
+                }
+                return Ok(Statement::Expression(target));
             }
         }
         Ok(Statement::Expression(self.expression()?))
@@ -199,15 +217,50 @@ impl Parser {
         self.primary()
     }
 
+    fn array_literal(&mut self) -> Result<Expr, String> {
+        let mut values = Vec::new();
+        self.skip_newlines();
+        if !self.check(&TokenKind::RightBracket) {
+            loop {
+                values.push(self.expression()?);
+                self.skip_newlines();
+                if !self.matches(&TokenKind::Comma) { break; }
+                self.skip_newlines();
+                if self.check(&TokenKind::RightBracket) { break; }
+            }
+        }
+        self.consume(&TokenKind::RightBracket, "expected ']' after array elements")?;
+        Ok(Expr::Array(values))
+    }
+
+    fn map_literal(&mut self) -> Result<Expr, String> {
+        let mut entries = Vec::new();
+        self.skip_newlines();
+        if !self.check(&TokenKind::RightBrace) {
+            loop {
+                let key = self.expression()?;
+                self.consume(&TokenKind::Colon, "expected ':' between map key and value")?;
+                let value = self.expression()?;
+                entries.push((key, value));
+                self.skip_newlines();
+                if !self.matches(&TokenKind::Comma) { break; }
+                self.skip_newlines();
+                if self.check(&TokenKind::RightBrace) { break; }
+            }
+        }
+        self.consume(&TokenKind::RightBrace, "expected '}' after map entries")?;
+        Ok(Expr::Map(entries))
+    }
+
     fn primary(&mut self) -> Result<Expr, String> {
         self.skip_newlines();
         let token = self.advance().clone();
-        match token.kind {
-            TokenKind::Number(value) => Ok(Expr::Number(value)),
-            TokenKind::String(value) => Ok(Expr::String(value)),
-            TokenKind::True => Ok(Expr::Bool(true)),
-            TokenKind::False => Ok(Expr::Bool(false)),
-            TokenKind::Null => Ok(Expr::Null),
+        let mut expr = match token.kind {
+            TokenKind::Number(value) => Expr::Number(value),
+            TokenKind::String(value) => Expr::String(value),
+            TokenKind::True => Expr::Bool(true),
+            TokenKind::False => Expr::Bool(false),
+            TokenKind::Null => Expr::Null,
             TokenKind::Identifier(name) => {
                 if self.matches(&TokenKind::LeftParen) {
                     let mut args = Vec::new();
@@ -221,20 +274,29 @@ impl Parser {
                         }
                     }
                     self.consume(&TokenKind::RightParen, "expected ')' after function arguments")?;
-                    Ok(Expr::Call(name, args))
+                    Expr::Call(name, args)
                 } else {
-                    Ok(Expr::Variable(name))
+                    Expr::Variable(name)
                 }
             }
             TokenKind::LeftParen => {
                 self.skip_newlines();
-                let expr = self.expression()?;
+                let value = self.expression()?;
                 self.skip_newlines();
                 self.consume(&TokenKind::RightParen, "expected ')' after expression")?;
-                Ok(expr)
+                value
             }
-            _ => Err(format!("line {}, column {}: expected an expression", token.line, token.column)),
+            TokenKind::LeftBracket => self.array_literal()?,
+            TokenKind::LeftBrace => self.map_literal()?,
+            _ => return Err(format!("line {}, column {}: expected an expression", token.line, token.column)),
+        };
+
+        while self.matches(&TokenKind::LeftBracket) {
+            let index = self.expression()?;
+            self.consume(&TokenKind::RightBracket, "expected ']' after index")?;
+            expr = Expr::Index(Box::new(expr), Box::new(index));
         }
+        Ok(expr)
     }
 
     fn identifier(&mut self, message: &str) -> Result<String, String> {
