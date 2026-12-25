@@ -6,13 +6,15 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.6.0
+## Current status — 0.7.0
 
-The repository contains a Rust-based interpreter prototype with first-class arrays/maps, inferred type checking and a static website toolchain with project scaffolding, asset copying and a local development server.
+The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking and a static website toolchain with project scaffolding, asset copying and a local development server.
 
 Implemented:
 - Variables, constants, integers, strings, booleans and null
 - Static type inference and pre-execution validation for known expression types
+- Explicit variable, array, map, parameter and return type annotations
+- Relative `.cs` imports with cycle detection and project-folder isolation
 - Array and map literals, nested collections, indexed reads/writes and `for ... in` iteration
 - Collection helpers: `len`, `append`, `get`, `set`, `remove`, `keys`, `values`, `contains`, `join` and `type`
 - Arithmetic, comparisons, functions, recursion, conditions and loops
@@ -24,7 +26,7 @@ Implemented:
 - `cs dev` serves the project on localhost and refreshes the browser when source/assets change
 - Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.6.0 is still a dynamically typed interpreter. The checker infers known types and rejects detectable mismatches, while function parameters remain dynamic until explicit parameter types are added. CS is not yet a native optimizing compiler or a full-stack web framework. LLVM code generation, HTTP APIs, async I/O, databases and bot SDKs remain future work.
+**Important:** CS 0.7.0 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated values and custom function returns without annotations remain dynamic (`any`). Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation, HTTP APIs, async I/O, databases and bot SDKs remain future work.
 
 ## Quick start
 
