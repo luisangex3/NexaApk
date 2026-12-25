@@ -6,21 +6,22 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.3.1
+## Current status — 0.4.0
 
-The repository contains a Rust-based interpreter prototype and a static HTML generator with reusable web components.
+The repository contains a Rust-based interpreter prototype and a static website toolchain with project scaffolding, asset copying and a local development server.
 
 Implemented:
 - Variables, constants, integers, strings, booleans and null
-- Arithmetic, comparisons and boolean operators
-- Functions, recursion, conditions and loops
+- Arithmetic, comparisons, functions, recursion, conditions and loops
 - `cs run`, `cs check` and `cs --version`
-- Static HTML helpers: semantic sections, reusable CSS classes, `img`, `a`, `style` and more
-- User-defined functions can build reusable components and layouts
-- `cs build-web` generates a complete HTML file
-- Automated tests for core behavior, HTML escaping and unsafe link schemes
+- Static HTML helpers, semantic elements and reusable components
+- Safe helpers for links, images, stylesheets and scripts
+- `cs new` creates a ready-to-edit website project
+- `cs build` generates `dist/index.html` and copies `public/` assets
+- `cs dev` serves the project on localhost and refreshes the browser when source/assets change
+- Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.3 is still an interpreter with a static-site generator, not yet a native optimizing compiler or a full-stack web framework. LLVM code generation, static type checking, routing, HTTP servers, async I/O, databases and bot SDKs are future work.
+**Important:** CS 0.4.0 is still an interpreter with a static-site workflow, not yet a native optimizing compiler or a full-stack web framework. Static type checking, LLVM code generation, HTTP APIs, async I/O, databases and bot SDKs remain future work.
 
 ## Quick start
 
@@ -29,26 +30,45 @@ Requires Rust stable.
 ```sh
 cd compiler
 cargo test
-cargo run -- run ../examples/hello.cs
-cargo run -- build-web ../examples/website.cs
-cargo run -- build-web ../examples/components.cs
+cargo run -- new ../my-site
+cargo run -- build ../my-site
+cargo run -- dev ../my-site
 ```
 
-## Example
+Then open `http://127.0.0.1:3000` in your browser. Press Ctrl+C to stop the development server.
 
-```cs
-title = "My first site"
-content = main(
-    h1("Hello!") +
-    p("Built with CS.")
-)
-print(page(title, content))
+## Project structure
+
+```text
+my-site/
+├── cs.toml
+├── src/
+│   └── main.cs
+├── public/
+│   ├── styles/
+│   │   └── site.css
+│   └── images/
+│       └── cs-mark.svg
+└── dist/                 # generated output
+    ├── index.html
+    ├── styles/
+    └── images/
 ```
 
-Build the page:
+The generated `cs.toml` contains the project entry file, output folder, public asset folder and development server port. Static files placed in `public/` are copied to the matching path inside `dist/`.
 
-```sh
-cs build-web examples/website.cs
-```
+In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `img("/images/photo.webp", "Description")` to reference published assets.
+
+## Commands
+
+- `cs new <folder>` — create a project template.
+- `cs build [folder]` — compile the configured entry file and copy static assets.
+- `cs dev [folder]` — build and serve the project at `127.0.0.1:<port>`; source and asset changes trigger rebuilds and browser refresh.
+- `cs run <file.cs>` and `cs check <file.cs>` — run or validate a source file.
+- `cs build-web <file.cs> [output.html]` — generate a standalone HTML document.
 
 See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Performance roadmap
+
+The current runtime is intentionally small and dependency-free. Native compilation, typed intermediate representation, memory-safety rules and reproducible performance benchmarks are planned separately; CS is not yet being marketed as faster than Rust, C or Go.
