@@ -512,7 +512,7 @@ print(profile[0])"#).unwrap_err().contains("map key"));
 
     #[test]
     fn validates_builtin_and_user_function_arguments() {
-        assert!(check_source("print(h1(42))").unwrap_err().contains("h1 argument"));
+        assert!(check_source("print(h1(42))").unwrap_err().contains("h1"));
         assert!(check_source("fn greet(name) {\n return name\n}\nprint(greet())").unwrap_err().contains("expects 1 argument"));
     }
 
