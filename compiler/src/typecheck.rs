@@ -118,15 +118,26 @@ fn check_statements(
                 let index_type = infer(index, environment, functions)?;
                 let value_type = infer(value, environment, functions)?;
                 match collection_type {
-                    Type::Array(_) => require_type(&index_type, &Type::Number, "array index")?,
-                    Type::Map(_) => require_type(&index_type, &Type::String, "map key")?,
+                    Type::Array(item_type) => {
+                        require_type(&index_type, &Type::Number, "array index")?;
+                        environment.set(
+                            name.clone(),
+                            Type::Array(Box::new(Type::join(*item_type, value_type))),
+                        );
+                    }
+                    Type::Map(item_type) => {
+                        require_type(&index_type, &Type::String, "map key")?;
+                        environment.set(
+                            name.clone(),
+                            Type::Map(Box::new(Type::join(*item_type, value_type))),
+                        );
+                    }
                     Type::Any => {}
                     other => return Err(format!(
                         "cannot assign by index: expected array or map, found {}",
                         other.label()
                     )),
                 }
-                let _ = value_type;
             }
             Statement::Print(value) | Statement::Expression(value) => {
                 infer(value, environment, functions)?;
@@ -399,12 +410,16 @@ fn infer_call(
             if let Type::Map(value) = &argument_types[0] {
                 return Ok(Type::Array(value.clone()));
             }
-            if matches!(argument_types[0], Type::Any) { return Ok(Type::Array(Box::new(Type::Any))); }
+            if matches!(&argument_types[0], Type::Any) { return Ok(Type::Array(Box::new(Type::Any))); }
             return Err(format!("values() expects a map, found {}", argument_types[0].label()));
         }
         "contains" => {
-            if !matches!(&argument_types[0], Type::Array(_) | Type::Map(_) | Type::String | Type::Any) {
-                return Err(format!("contains() cannot search {}", argument_types[0].label()));
+            match &argument_types[0] {
+                Type::Array(_) | Type::Any => {}
+                Type::Map(_) | Type::String => {
+                    require_type(&argument_types[1], &Type::String, "contains() search value")?;
+                }
+                other => return Err(format!("contains() cannot search {}", other.label())),
             }
             return Ok(Type::Bool);
         }
@@ -488,9 +503,11 @@ print(profile["name"])
 
     #[test]
     fn checks_collection_index_types_and_loop_sources() {
-        assert!(check_source(r#"items = [1, 2]\nprint(items["zero"])"#).unwrap_err().contains("array index"));
+        assert!(check_source(r#"items = [1, 2]
+print(items["zero"])"#).unwrap_err().contains("array index"));
         assert!(check_source("for value in true {\n print(value)\n}").unwrap_err().contains("for expects"));
-        assert!(check_source(r#"profile = {"name": "Ada"}\nprint(profile[0])"#).unwrap_err().contains("map key"));
+        assert!(check_source(r#"profile = {"name": "Ada"}
+print(profile[0])"#).unwrap_err().contains("map key"));
     }
 
     #[test]
