@@ -1,3 +1,4 @@
+mod diagnostics;
 mod lexer;
 mod parser;
 mod runtime;
@@ -96,7 +97,7 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
 
 fn main() {
     if let Err(error) = run_cli() {
-        eprintln!("CS error: {error}");
+        eprintln!("{}", diagnostics::render(&error));
         process::exit(1);
     }
 }
