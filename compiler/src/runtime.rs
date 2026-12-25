@@ -131,6 +131,7 @@ fn builtin(name: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
         "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" | "small" | "label" | "style" => Some(1),
         "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" | "nav" | "article" | "aside" | "figure" | "figcaption" | "blockquote" | "pre" => Some(1),
         "a" | "img" => Some(2),
+        "stylesheet" | "script" => Some(1),
         "classed" => Some(3),
         "br" => Some(0),
         _ => None,
@@ -163,6 +164,20 @@ fn builtin(name: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
             }
             format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" decoding=\"async\">",
                 escape_html(src), escape_html(&strings[1]))
+        }
+        "stylesheet" => {
+            let href = strings[0].trim();
+            if !is_safe_url(href) {
+                return Err("unsafe URL scheme in stylesheet; use http(s) or a relative URL".into());
+            }
+            format!("<link rel=\"stylesheet\" href=\"{}\">", escape_html(href))
+        }
+        "script" => {
+            let src = strings[0].trim();
+            if !is_safe_url(src) {
+                return Err("unsafe URL scheme in script; use http(s) or a relative URL".into());
+            }
+            format!("<script src=\"{}\" defer></script>", escape_html(src))
         }
         "classed" => {
             let tag = strings[0].trim().to_ascii_lowercase();
@@ -452,6 +467,19 @@ print(page("CS site", body))
     fn links_reject_javascript_urls() {
         let result = execute(r#"print(a("click", "javascript:alert(1)"))"#);
         assert_eq!(result.unwrap_err(), "unsafe URL scheme in link; use http(s), mailto, or a relative URL");
+    }
+
+    #[test]
+    fn stylesheet_and_script_helpers_emit_safe_asset_tags() {
+        let result = execute(r#"print(stylesheet("/styles/site.css") + script("/scripts/site.js"))"#).unwrap();
+        assert!(result[0].contains("<link rel=\"stylesheet\" href=\"/styles/site.css\">"));
+        assert!(result[0].contains("<script src=\"/scripts/site.js\" defer></script>"));
+    }
+
+    #[test]
+    fn script_helper_rejects_executable_urls() {
+        let result = execute(r#"print(script("javascript:alert(1)"))"#);
+        assert_eq!(result.unwrap_err(), "unsafe URL scheme in script; use http(s) or a relative URL");
     }
 
     #[test]
