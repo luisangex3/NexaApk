@@ -1,97 +1,94 @@
 mod lexer;
 mod parser;
 mod runtime;
+mod project;
+mod dev_server;
 
 use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.3.1\\n\\n\\
-         Usage:\\n  cs run <file.cs>\\n  cs check <file.cs>\\n  cs build-web <file.cs> [output.html]\\n  cs --version"
+        "CS language toolchain 0.4.0\n\n\
+         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
     );
 }
 
-fn main() {
+fn run_cli() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
-        println!("cs 0.3.1 (web generator prototype)");
-        return;
-    }
-    if args.len() < 3 || args.len() > 4 {
-        usage();
-        process::exit(2);
+        println!("cs 0.4.0 (project workflow + local development server)");
+        return Ok(());
     }
 
-    let command = &args[1];
-    let path = &args[2];
+    let command = args.get(1).map(String::as_str).unwrap_or("");
+    match command {
+        "new" => {
+            if args.len() != 3 { usage(); return Err("expected: cs new <project-folder>".into()); }
+            project::init_project(&args[2])?;
+            println!("CS Web: created project {}", args[2]);
+            println!("Next: cd {} && cs build && cs dev", args[2]);
+            Ok(())
+        }
+        "build" => {
+            if args.len() > 3 { usage(); return Err("expected: cs build [project-folder]".into()); }
+            let path = args.get(2).map(String::as_str).unwrap_or(".");
+            let project = project::load_project(path)?;
+            let index = project::build_project(&project)?;
+            println!("CS Web: built {}", index.display());
+            Ok(())
+        }
+        "dev" => {
+            if args.len() > 3 { usage(); return Err("expected: cs dev [project-folder]".into()); }
+            let path = args.get(2).map(String::as_str).unwrap_or(".");
+            dev_server::serve(path)
+        }
+        "run" | "check" | "build-web" => run_file_command(&args, command),
+        _ => { usage(); Err(format!("unknown command '{command}'")) }
+    }
+}
+
+fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
+    if args.len() < 3 || args.len() > 4 {
+        return Err(format!("expected: cs {command} <file.cs>"));
+    }
     if command == "build-web" && args.len() == 4 && !args[3].ends_with(".html") {
-        eprintln!("CS error: web output files must use the .html extension");
-        process::exit(2);
+        return Err("web output files must use the .html extension".into());
     }
     if command != "build-web" && args.len() != 3 {
-        usage();
-        process::exit(2);
+        return Err(format!("expected: cs {command} <file.cs>"));
     }
+    let path = &args[2];
     if !path.ends_with(".cs") {
-        eprintln!("CS error: source files must use the .cs extension");
-        process::exit(2);
+        return Err("source files must use the .cs extension".into());
     }
+    let source = fs::read_to_string(path)
+        .map_err(|error| format!("cannot read '{path}': {error}"))?;
+    let tokens = lexer::lex(&source).map_err(|error| format!("{path}: {error}"))?;
+    let program = parser::parse(tokens).map_err(|error| format!("{path}: {error}"))?;
 
-    let source = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) => {
-            eprintln!("CS error: cannot read '{path}': {error}");
-            process::exit(1);
-        }
-    };
-
-    let tokens = match lexer::lex(&source) {
-        Ok(tokens) => tokens,
-        Err(error) => {
-            eprintln!("{path}: {error}");
-            process::exit(1);
-        }
-    };
-    let program = match parser::parse(tokens) {
-        Ok(program) => program,
-        Err(error) => {
-            eprintln!("{path}: {error}");
-            process::exit(1);
-        }
-    };
-
-    match command.as_str() {
+    match command {
         "check" => println!("CS: {path} is valid"),
-        "run" => match runtime::run(&program) {
-            Ok(lines) => for line in lines { println!("{line}"); },
-            Err(error) => {
-                eprintln!("{path}: runtime error: {error}");
-                process::exit(1);
-            }
-        },
-        "build-web" => match runtime::build_web(&program) {
-            Ok(html) => {
-                let output = args.get(3).cloned().unwrap_or_else(|| "dist/index.html".to_owned());
-                if let Some(parent) = std::path::Path::new(&output).parent().filter(|p| !p.as_os_str().is_empty()) {
-                    if let Err(error) = fs::create_dir_all(parent) {
-                        eprintln!("CS error: cannot create output directory: {error}");
-                        process::exit(1);
-                    }
-                }
-                if let Err(error) = fs::write(&output, html) {
-                    eprintln!("CS error: cannot write '{output}': {error}");
-                    process::exit(1);
-                }
-                println!("CS Web: generated {output}");
-            }
-            Err(error) => {
-                eprintln!("{path}: web build error: {error}");
-                process::exit(1);
-            }
-        },
-        _ => {
-            usage();
-            process::exit(2);
+        "run" => {
+            let lines = runtime::run(&program).map_err(|error| format!("{path}: runtime error: {error}"))?;
+            for line in lines { println!("{line}"); }
         }
+        "build-web" => {
+            let html = runtime::build_web(&program).map_err(|error| format!("{path}: web build error: {error}"))?;
+            let output = args.get(3).cloned().unwrap_or_else(|| "dist/index.html".to_owned());
+            if let Some(parent) = std::path::Path::new(&output).parent().filter(|p| !p.as_os_str().is_empty()) {
+                fs::create_dir_all(parent).map_err(|error| format!("cannot create output directory: {error}"))?;
+            }
+            fs::write(&output, html).map_err(|error| format!("cannot write '{output}': {error}"))?;
+            println!("CS Web: generated {output}");
+        }
+        _ => unreachable!(),
+    }
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = run_cli() {
+        eprintln!("CS error: {error}");
+        process::exit(1);
     }
 }
