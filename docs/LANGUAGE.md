@@ -112,13 +112,18 @@ Collection helpers validate argument types and report readable runtime errors. A
 
 ## Functions
 
+You can annotate parameters and let CS infer the return type:
+
 ```cs
-fn sum(a, b) {
+fn sum(a: number, b: number) {
     return a + b
 }
 
-print(sum(20, 22))
+let total: number = sum(20, 22)
+print(total)
 ```
+
+CS infers the return type from all known return paths, follows calls to other functions and can resolve recursive functions with a concrete base case. If return paths disagree or execution can reach the end without returning, the result widens to `any`. Unannotated parameters remain dynamic (`any`), so annotate inputs when you want precise inference.
 
 Functions can call other functions and themselves. Function parameters are local to each call.
 
