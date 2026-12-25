@@ -51,6 +51,10 @@ jobs:
           test "$(cargo run --quiet -- run ../examples/math.cs)" = "$(printf '10\n2.5\n4\n2\n3\n3\n3\n8\n10')"
           test "$(cargo run --quiet -- run ../examples/loops.cs)" = "5"
           test "$(cargo run --quiet -- run ../examples/ranges.cs)" = "$(printf '[0, 1, 2, 3, 4]\n[2, 4, 6]\n[5, 3, 1]\n12')"
+          test "$(cargo run --quiet -- run ../examples/arguments.cs alpha beta)" = "$(printf '["alpha", "beta"]\n2\nalpha\nbeta')"
+          test "$(cargo run --quiet -- run ../examples/file_io.cs)" = "$(printf 'Hello CS\ntrue\ntrue\nfalse')"
+          cargo run --quiet -- check ../examples/arguments.cs
+          cargo run --quiet -- check ../examples/file_io.cs
           cargo run --quiet -- check ../examples/ranges.cs
           cargo run --quiet -- check ../examples/loops.cs
           cargo run --quiet -- check ../examples/math.cs

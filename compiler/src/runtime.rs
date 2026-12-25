@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::{collections::{BTreeMap, HashMap}, fs, path::{Component, Path, PathBuf}, io::Write};
 
 use crate::parser::{BinaryOp, Expr, Function, Program, Statement, UnaryOp};
 
@@ -138,10 +138,23 @@ impl Environment {
 enum Flow { Continue, Break, LoopContinue, Return(Value) }
 
 pub fn run(program: &Program) -> Result<Vec<String>, String> {
+    let workspace = std::env::current_dir()
+        .map_err(|error| format!("cannot resolve current directory: {error}"))?;
+    run_in_workspace(program, &workspace, &[])
+}
+
+pub fn run_in_workspace(program: &Program, workspace: &Path, arguments: &[String]) -> Result<Vec<String>, String> {
+    let workspace = fs::canonicalize(workspace)
+        .map_err(|error| format!("cannot resolve CS workspace: {error}"))?;
+    if !workspace.is_dir() {
+        return Err("CS workspace must be a directory".into());
+    }
     let mut runtime = Runtime {
         environment: Environment::new(),
         functions: HashMap::new(),
         output: Vec::new(),
+        workspace,
+        arguments: arguments.to_vec(),
     };
     runtime.execute(program)?;
     Ok(runtime.output)
@@ -691,10 +704,236 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
     Ok(Some(value))
 }
 
+const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_DIRECTORY_ENTRIES: usize = 10_000;
+
+fn workspace_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
+    let input = Path::new(relative);
+    if relative.trim().is_empty()
+        || input.is_absolute()
+        || input.components().any(|part| !matches!(part, Component::Normal(_)))
+    {
+        return Err("file paths must be safe relative paths inside the CS workspace".into());
+    }
+
+    let canonical_root = fs::canonicalize(root)
+        .map_err(|error| format!("cannot resolve CS workspace: {error}"))?;
+    let candidate = canonical_root.join(input);
+    let parent = candidate.parent()
+        .ok_or_else(|| "file path has no parent directory".to_owned())?;
+    let canonical_parent = fs::canonicalize(parent)
+        .map_err(|error| format!("cannot resolve file parent directory: {error}"))?;
+    if !canonical_parent.starts_with(&canonical_root) {
+        return Err("file access outside the CS workspace is not allowed".into());
+    }
+
+    let file_name = candidate.file_name()
+        .ok_or_else(|| "file path must name a file".to_owned())?;
+    let resolved = canonical_parent.join(file_name);
+    match fs::symlink_metadata(&resolved) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() {
+                return Err("symbolic links are not supported by CS file operations".into());
+            }
+            let canonical = fs::canonicalize(&resolved)
+                .map_err(|error| format!("cannot resolve file path: {error}"))?;
+            if !canonical.starts_with(&canonical_root) {
+                return Err("file access outside the CS workspace is not allowed".into());
+            }
+            Ok(canonical)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(resolved),
+        Err(error) => Err(format!("cannot inspect file path: {error}")),
+    }
+}
+
+fn create_workspace_directory(root: &Path, relative: &str) -> Result<(), String> {
+    let input = Path::new(relative);
+    if relative.trim().is_empty()
+        || input.is_absolute()
+        || input.components().any(|part| !matches!(part, Component::Normal(_)))
+    {
+        return Err("directory paths must be safe relative paths inside the CS workspace".into());
+    }
+
+    let canonical_root = fs::canonicalize(root)
+        .map_err(|error| format!("cannot resolve CS workspace: {error}"))?;
+    let mut current = canonical_root.clone();
+    for component in input.components() {
+        let Component::Normal(name) = component else { unreachable!() };
+        current.push(name);
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) => {
+                if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                    return Err("directory path contains a symbolic link or non-directory".into());
+                }
+                let canonical = fs::canonicalize(&current)
+                    .map_err(|error| format!("cannot resolve directory: {error}"))?;
+                if !canonical.starts_with(&canonical_root) {
+                    return Err("directory access outside the CS workspace is not allowed".into());
+                }
+                current = canonical;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir(&current)
+                    .map_err(|error| format!("cannot create directory: {error}"))?;
+            }
+            Err(error) => return Err(format!("cannot inspect directory: {error}")),
+        }
+    }
+    Ok(())
+}
+
+fn file_builtin(
+    workspace: &Path,
+    name: &str,
+    args: &[Value],
+) -> Result<Option<Value>, String> {
+    let canonical = match name {
+        "read_text" | "leer_texto" => "read",
+        "write_text" | "escribir_texto" => "write",
+        "append_text" | "anexar_texto" => "append",
+        "file_exists" | "existe_archivo" => "exists",
+        "create_dir" | "crear_carpeta" => "mkdir",
+        "list_dir" | "listar_carpeta" => "list",
+        "delete_file" | "eliminar_archivo" => "delete",
+        _ => return Ok(None),
+    };
+
+    let valid_arity = match canonical {
+        "read" | "exists" | "mkdir" | "delete" => args.len() == 1,
+        "write" | "append" => args.len() == 2,
+        "list" => args.len() <= 1,
+        _ => false,
+    };
+    if !valid_arity {
+        let expected = match canonical {
+            "read" | "exists" | "mkdir" | "delete" => "1",
+            "write" | "append" => "2",
+            "list" => "0 or 1",
+            _ => unreachable!(),
+        };
+        return Err(format!("file helper '{name}' expects {expected} argument(s), got {}", args.len()));
+    }
+
+    let path_arg = |index: usize| -> Result<&str, String> {
+        match args.get(index) {
+            Some(Value::String(value)) => Ok(value),
+            _ => Err(format!("file helper '{name}' expects string paths")),
+        }
+    };
+    let content_arg = |index: usize| -> Result<&str, String> {
+        match args.get(index) {
+            Some(Value::String(value)) => Ok(value),
+            _ => Err(format!("file helper '{name}' expects string content")),
+        }
+    };
+
+    let result = match canonical {
+        "read" => {
+            let path = workspace_path(workspace, path_arg(0)?)?;
+            let metadata = fs::metadata(&path)
+                .map_err(|error| format!("cannot read file: {error}"))?;
+            if !metadata.is_file() {
+                return Err("read_text() expects a regular file".into());
+            }
+            if metadata.len() > MAX_FILE_BYTES {
+                return Err("file exceeds the 5 MiB CS file-operation limit".into());
+            }
+            let text = fs::read_to_string(&path)
+                .map_err(|error| format!("cannot read UTF-8 text file: {error}"))?;
+            Value::String(text)
+        }
+        "write" | "append" => {
+            let path = workspace_path(workspace, path_arg(0)?)?;
+            let content = content_arg(1)?;
+            if content.len() as u64 > MAX_FILE_BYTES {
+                return Err("file content exceeds the 5 MiB CS file-operation limit".into());
+            }
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) => {
+                    if metadata.file_type().is_symlink() || !metadata.is_file() {
+                        return Err("write_text() and append_text() require a regular file path".into());
+                    }
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("cannot inspect target file: {error}")),
+            }
+            let current_size = fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+            if canonical == "append" && current_size.saturating_add(content.len() as u64) > MAX_FILE_BYTES {
+                return Err("file would exceed the 5 MiB CS file-operation limit".into());
+            }
+            let mut options = fs::OpenOptions::new();
+            options.create(true).write(true);
+            if canonical == "append" {
+                options.append(true);
+            } else {
+                options.truncate(true);
+            }
+            let mut file = options.open(&path)
+                .map_err(|error| format!("cannot write file: {error}"))?;
+            file.write_all(content.as_bytes())
+                .map_err(|error| format!("cannot write file: {error}"))?;
+            Value::Bool(true)
+        }
+        "exists" => {
+            let path = workspace_path(workspace, path_arg(0)?)?;
+            Value::Bool(path.is_file())
+        }
+        "mkdir" => {
+            create_workspace_directory(workspace, path_arg(0)?)?;
+            Value::Bool(true)
+        }
+        "list" => {
+            let path = if args.is_empty() {
+                fs::canonicalize(workspace).map_err(|error| format!("cannot resolve workspace: {error}"))?
+            } else if path_arg(0)? == "." {
+                fs::canonicalize(workspace).map_err(|error| format!("cannot resolve workspace: {error}"))?
+            } else {
+                workspace_path(workspace, path_arg(0)?)?
+            };
+            let metadata = fs::symlink_metadata(&path)
+                .map_err(|error| format!("cannot list directory: {error}"))?;
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err("list_dir() expects a regular directory".into());
+            }
+            let mut names = fs::read_dir(path)
+                .map_err(|error| format!("cannot list directory: {error}"))?
+                .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| format!("cannot read directory entry: {error}"))?;
+            if names.len() > MAX_DIRECTORY_ENTRIES {
+                return Err("directory contains more than 10,000 entries".into());
+            }
+            names.sort();
+            Value::Array(names.into_iter().map(Value::String).collect())
+        }
+        "delete" => {
+            let path = workspace_path(workspace, path_arg(0)?)?;
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                    return Err("delete_file() can only remove regular files".into());
+                }
+                Ok(_) => {
+                    fs::remove_file(path).map_err(|error| format!("cannot delete file: {error}"))?;
+                    Value::Bool(true)
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Value::Bool(false),
+                Err(error) => return Err(format!("cannot inspect file: {error}")),
+            }
+        }
+        _ => unreachable!(),
+    };
+
+    Ok(Some(result))
+}
+
 struct Runtime {
     environment: Environment,
     functions: HashMap<String, Function>,
     output: Vec<String>,
+    workspace: PathBuf,
+    arguments: Vec<String>,
 }
 
 impl Runtime {
@@ -929,7 +1168,27 @@ impl Runtime {
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = math_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = json_builtin(name, &values)? { return Ok(value); }
+        if let Some(value) = file_builtin(&self.workspace, name, &values)? { return Ok(value); }
         if let Some(value) = collection_builtin(name, &values)? { return Ok(value); }
+        match name {
+            "args" | "argumentos" if values.is_empty() => {
+                return Ok(Value::Array(self.arguments.iter().cloned().map(Value::String).collect()));
+            }
+            "argc" | "cantidad_argumentos" if values.is_empty() => {
+                return Ok(Value::Number(self.arguments.len() as i64));
+            }
+            "arg" | "argumento" if values.len() == 1 => {
+                let index = match &values[0] {
+                    Value::Number(value) if *value >= 0 => *value as usize,
+                    _ => return Err("arg() index must be a non-negative integer".into()),
+                };
+                return Ok(self.arguments.get(index).cloned().map(Value::String).unwrap_or(Value::Null));
+            }
+            "args" | "argumentos" | "argc" | "cantidad_argumentos" | "arg" | "argumento" => {
+                return Err(format!("invalid argument count or type for '{name}'"));
+            }
+            _ => {}
+        }
         if name == "page" {
             if values.len() != 2 {
                 return Err(format!("HTML helper 'page' expects 2 argument(s), got {}", values.len()));
@@ -1055,7 +1314,7 @@ impl Runtime {
 
 #[cfg(test)]
 mod tests {
-    use super::run;
+    use super::{run, run_in_workspace};
     use crate::{lexer, parser};
 
     fn execute(source: &str) -> Result<Vec<String>, String> {
@@ -1162,6 +1421,71 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn file_helpers_read_write_append_list_and_delete_inside_workspace() {
+        use std::{fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("cs-file-api-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let program = parser::parse(lexer::lex(r#"
+create_dir("data/logs")
+write_text("data/message.txt", "Hola")
+append_text("data/message.txt", " CS")
+write_text("data/logs/app.txt", "ready")
+print(read_text("data/message.txt"))
+print(file_exists("data/message.txt"))
+print(list_dir("data"))
+print(delete_file("data/logs/app.txt"))
+print(file_exists("data/logs/app.txt"))
+"#).unwrap()).unwrap();
+        let output = run_in_workspace(&program, &root, &[]).unwrap();
+        assert_eq!(output, vec![
+            "Hola CS", "true", "[\"logs\", \"message.txt\"]", "true", "false"
+        ]);
+        assert_eq!(fs::read_to_string(root.join("data/message.txt")).unwrap(), "Hola CS");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn file_helpers_reject_traversal_absolute_paths_and_symlinks() {
+        use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("cs-file-safe-{}-{nonce}", std::process::id()));
+        let outside = root.with_extension("outside");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(&outside, "secret").unwrap();
+        let source = "print(read_text(\"../outside\"))";
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(run_in_workspace(&program, &root, &[]).unwrap_err().contains("safe relative paths"));
+        let source = format!("print(read_text({:?}))", outside.to_string_lossy());
+        let program = parser::parse(lexer::lex(&source).unwrap()).unwrap();
+        assert!(run_in_workspace(&program, &root, &[]).unwrap_err().contains("safe relative paths"));
+        #[cfg(unix)] {
+            use std::os::unix::fs::symlink;
+            symlink(&outside, root.join("linked.txt")).unwrap();
+            let program = parser::parse(lexer::lex("print(read_text(\"linked.txt\"))").unwrap()).unwrap();
+            assert!(run_in_workspace(&program, &root, &[]).unwrap_err().contains("symbolic links"));
+        }
+        fs::remove_file(outside).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn runtime_exposes_command_line_arguments() {
+        let program = parser::parse(lexer::lex(r#"
+print(args())
+print(argc())
+print(arg(0))
+print(arg(9))
+"#).unwrap()).unwrap();
+        let output = run_in_workspace(
+            &program,
+            &std::env::current_dir().unwrap(),
+            &["hello".to_owned(), "42".to_owned()],
+        ).unwrap();
+        assert_eq!(output, vec!["[\"hello\", \"42\"]", "2", "hello", "null"]);
     }
 
     #[test]

@@ -13,15 +13,15 @@ use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.8.6\n\n\
-         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs ir <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
+        "CS language toolchain 0.8.7\n\n\
+         Usage:\n  cs run <file.cs> [args...]\n  cs check <file.cs>\n  cs ir <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
     );
 }
 
 fn run_cli() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
-        println!("cs 0.8.6 (ranges + loop control + standard libraries)");
+        println!("cs 0.8.7 (sandboxed file IO + CLI arguments + ranges)");
         return Ok(());
     }
 
@@ -53,13 +53,17 @@ fn run_cli() -> Result<(), String> {
 }
 
 fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
-    if args.len() < 3 || args.len() > 4 {
+    if args.len() < 3 {
         return Err(format!("expected: cs {command} <file.cs>"));
     }
-    if command == "build-web" && args.len() == 4 && !args[3].ends_with(".html") {
-        return Err("web output files must use the .html extension".into());
-    }
-    if command != "build-web" && args.len() != 3 {
+    if command == "run" {
+        // Remaining arguments are passed to args(), argc() and arg(index).
+    } else if command == "build-web" {
+        if args.len() > 4 { return Err("expected: cs build-web <file.cs> [output.html]".into()); }
+        if args.len() == 4 && !args[3].ends_with(".html") {
+            return Err("web output files must use the .html extension".into());
+        }
+    } else if args.len() != 3 {
         return Err(format!("expected: cs {command} <file.cs>"));
     }
     let path = &args[2];
@@ -80,7 +84,10 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
         "check" => println!("CS: {path} is valid (types inferred)"),
         "ir" => println!("{intermediate:#?}"),
         "run" => {
-            let lines = runtime::run(&program).map_err(|error| format!("{path}: runtime error: {error}"))?;
+            let workspace = env::current_dir()
+                .map_err(|error| format!("cannot resolve current workspace: {error}"))?;
+            let lines = runtime::run_in_workspace(&program, &workspace, &args[3..])
+                .map_err(|error| format!("{path}: runtime error: {error}"))?;
             for line in lines { println!("{line}"); }
         }
         "build-web" => {
