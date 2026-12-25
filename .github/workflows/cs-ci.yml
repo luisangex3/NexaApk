@@ -41,9 +41,9 @@ jobs:
           grep -q '<article class="product-card">' ../dist/collections.html
           grep -q 'CS Studio' ../dist/collections.html
           test "$(cargo run --quiet -- check ../examples/collections.cs)" = "CS: ../examples/collections.cs is valid (types inferred)"
-          test "$(cargo run --quiet -- run ../examples/typed.cs)" = "$(printf 'CS 0.7\n60\nHello, Angel')"
+          test "$(cargo run --quiet -- run ../examples/typed.cs)" = "$(printf 'CS 0.8\n60\nHello, Angel')"
           test "$(cargo run --quiet -- run ../examples/modules/main.cs)" = "42"
-          test "$(cargo run --quiet -- run ../examples/inferred.cs)" = "42$(printf '\\n')CS says: Hello$(printf '\\n')15"
+          test "$(cargo run --quiet -- run ../examples/inferred.cs)" = "$(printf '42\nCS says: Hello\n15')"
           test "$(cargo run --quiet -- check ../examples/inferred.cs)" = "CS: ../examples/inferred.cs is valid (types inferred)"
           test "$(cargo run --quiet -- check ../examples/typed.cs)" = "CS: ../examples/typed.cs is valid (types inferred)"
           smoke="$(mktemp -d)"
