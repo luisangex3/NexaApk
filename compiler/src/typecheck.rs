@@ -220,6 +220,7 @@ pub fn check(program: &Program) -> Result<(), String> {
         &inferred_returns,
         false,
         None,
+        0,
         &mut returns,
     )?;
     Ok(())
@@ -274,6 +275,7 @@ fn check_function(
         inferred_returns,
         true,
         expected_return,
+        0,
         returns,
     )
 }
@@ -285,6 +287,7 @@ fn check_statements(
     inferred_returns: &HashMap<String, Type>,
     inside_function: bool,
     expected_return: Option<&Type>,
+    loop_depth: usize,
     returns: &mut Vec<Type>,
 ) -> Result<(), String> {
     for statement in statements {
@@ -321,6 +324,11 @@ fn check_statements(
             Statement::Print(value) | Statement::Expression(value) => {
                 infer(value, environment, functions, inferred_returns)?;
             }
+            Statement::Break | Statement::Continue => {
+                if loop_depth == 0 {
+                    return Err("break and continue can only be used inside a loop".into());
+                }
+            }
             Statement::Return(value) => {
                 if !inside_function {
                     return Err("'return' can only be used inside a function".into());
@@ -338,8 +346,8 @@ fn check_statements(
                 let before = environment.clone();
                 let mut then_environment = before.clone();
                 let mut else_environment = before.clone();
-                check_statements(then_body, &mut then_environment, functions, inferred_returns, inside_function, expected_return, returns)?;
-                check_statements(else_body, &mut else_environment, functions, inferred_returns, inside_function, expected_return, returns)?;
+                check_statements(then_body, &mut then_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                check_statements(else_body, &mut else_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
                 environment.merge_existing(&before, &then_environment, &else_environment);
             }
             Statement::While { condition, body } => {
@@ -348,7 +356,7 @@ fn check_statements(
 
                 let before = environment.clone();
                 let mut after = before.clone();
-                check_statements(body, &mut after, functions, inferred_returns, inside_function, expected_return, returns)?;
+                check_statements(body, &mut after, functions, inferred_returns, inside_function, expected_return, loop_depth + 1, returns)?;
                 environment.merge_loop(&before, &after);
             }
             Statement::For { name, end, body } => {
@@ -366,7 +374,7 @@ fn check_statements(
                 };
                 let mut loop_environment = environment.clone();
                 loop_environment.set_shadow(name.clone(), item_type);
-                check_statements(body, &mut loop_environment, functions, inferred_returns, inside_function, expected_return, returns)?;
+                check_statements(body, &mut loop_environment, functions, inferred_returns, inside_function, expected_return, loop_depth + 1, returns)?;
             }
         }
     }
@@ -542,6 +550,11 @@ fn infer_call(
         "split" | "separar_texto" => (2, 2, Type::Array(Box::new(Type::String))),
         "replace" | "reemplazar" => (3, 3, Type::String),
         "starts_with" | "empieza_con" | "ends_with" | "termina_con" => (2, 2, Type::Bool),
+        "json_parse" | "parse_json" | "analizar_json" => (1, 1, Type::Any),
+        "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => (1, 1, Type::String),
+        "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" => (1, 1, Type::Number),
+        "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" => (2, 2, Type::Number),
+        "clamp" | "limitar" => (3, 3, Type::Number),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
@@ -583,6 +596,20 @@ fn infer_call(
     }
 
     match name {
+        "json_parse" | "parse_json" | "analizar_json" => {
+            require_type(&argument_types[0], &Type::String, "json_parse() input")?;
+            return Ok(Type::Any);
+        }
+        "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => {
+            return Ok(Type::String);
+        }
+        "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" |
+        "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" | "clamp" | "limitar" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::Number, &format!("math helper argument for '{name}'"))?;
+            }
+            return Ok(Type::Number);
+        }
         "upper" | "uppercase" | "mayusculas" | "lower" | "lowercase" | "minusculas" |
         "trim" | "recortar" | "split" | "separar_texto" | "replace" | "reemplazar" |
         "starts_with" | "empieza_con" | "ends_with" | "termina_con" => {
@@ -723,6 +750,42 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn validates_break_and_continue_only_inside_loops() {
+        assert!(check_source(r#"
+for value in [1, 2] {
+    if value == 1 {
+        continue
+    }
+    break
+}
+"#).is_ok());
+        assert!(check_source("break").unwrap_err().contains("only be used inside a loop"));
+        assert!(check_source("continuar").unwrap_err().contains("only be used inside a loop"));
+        assert!(check_source(r#"fn invalid() {
+    break
+}"#).unwrap_err().contains("only be used inside a loop"));
+    }
+    #[test]
+    fn infers_math_helper_types_and_validates_numeric_arguments() {
+        assert!(check_source(r#"
+let rounded: number = round(2.7)
+let root: number = sqrt(9)
+let bounded: number = clamp(15, 0, 10)
+let bigger: number = max(rounded, root)
+"#).is_ok());
+        assert!(check_source("print(sqrt(\"nine\"))").unwrap_err().contains("sqrt"));
+        assert!(check_source("print(clamp(1, 0))").unwrap_err().contains("expects 3"));
+    }
+    #[test]
+    fn infers_json_helper_types_and_validates_input() {
+        assert!(check_source(r#"
+let raw: string = json_stringify({"name": "CS"})
+let data: any = json_parse(raw)
+let pretty: string = json_pretty(data)
+"#).is_ok());
+        assert!(check_source("print(json_parse(42))").unwrap_err().contains("json_parse() input"));
+    }
     #[test]
     fn infers_string_helper_types_and_validates_arguments() {
         assert!(check_source(r#"

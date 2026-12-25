@@ -1,0 +1,10 @@
+# CS includes common mathematical helpers for everyday numeric work.
+mostrar abs(-10)
+mostrar min(4, 2.5)
+mostrar max(4, 2.5)
+mostrar floor(2.9)
+mostrar ceil(2.1)
+mostrar round(2.6)
+mostrar sqrt(9)
+mostrar pow(2, 3)
+mostrar clamp(15, 0, 10)

@@ -135,7 +135,7 @@ impl Environment {
     }
 }
 
-enum Flow { Continue, Return(Value) }
+enum Flow { Continue, Break, LoopContinue, Return(Value) }
 
 pub fn run(program: &Program) -> Result<Vec<String>, String> {
     let mut runtime = Runtime {
@@ -282,6 +282,200 @@ fn collection_index(collection: &Value, index: &Value) -> Result<Option<Value>, 
         (Value::Map(_), _) => Err("map index must be a string".into()),
         _ => Err("indexing requires an array with an integer or a map with a string".into()),
     }
+}
+
+fn to_json_value(value: &Value) -> Result<serde_json::Value, String> {
+    use serde_json::{Map, Number, Value as JsonValue};
+
+    match value {
+        Value::Number(number) => Ok(JsonValue::Number(Number::from(*number))),
+        Value::Decimal(number) => Number::from_f64(*number)
+            .map(JsonValue::Number)
+            .ok_or_else(|| "cannot serialize a non-finite decimal to JSON".into()),
+        Value::String(text) => Ok(JsonValue::String(text.clone())),
+        Value::Bool(value) => Ok(JsonValue::Bool(*value)),
+        Value::Null => Ok(JsonValue::Null),
+        Value::Array(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("array exceeds the JSON safety limit of 1,000,000 items".into());
+            }
+            items.iter().map(to_json_value).collect::<Result<Vec<_>, _>>()
+                .map(JsonValue::Array)
+        }
+        Value::Map(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("object exceeds the JSON safety limit of 1,000,000 items".into());
+            }
+            let mut object = Map::new();
+            for (key, value) in items {
+                object.insert(key.clone(), to_json_value(value)?);
+            }
+            Ok(JsonValue::Object(object))
+        }
+    }
+}
+
+fn from_json_value(value: serde_json::Value) -> Result<Value, String> {
+    use serde_json::Value as JsonValue;
+
+    match value {
+        JsonValue::Null => Ok(Value::Null),
+        JsonValue::Bool(value) => Ok(Value::Bool(value)),
+        JsonValue::String(value) => Ok(Value::String(value)),
+        JsonValue::Number(value) => {
+            if let Some(integer) = value.as_i64() {
+                Ok(Value::Number(integer))
+            } else if let Some(decimal) = value.as_f64() {
+                decimal_result(decimal)
+            } else {
+                Err("JSON number is outside the supported numeric range".into())
+            }
+        }
+        JsonValue::Array(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("JSON array exceeds the safety limit of 1,000,000 items".into());
+            }
+            items.into_iter().map(from_json_value).collect::<Result<Vec<_>, _>>()
+                .map(Value::Array)
+        }
+        JsonValue::Object(items) => {
+            if items.len() > MAX_COLLECTION_ITEMS {
+                return Err("JSON object exceeds the safety limit of 1,000,000 items".into());
+            }
+            items.into_iter()
+                .map(|(key, value)| Ok((key, from_json_value(value)?)))
+                .collect::<Result<BTreeMap<_, _>, String>>()
+                .map(Value::Map)
+        }
+    }
+}
+
+fn math_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+    let canonical = match name {
+        "abs" | "absoluto" => "abs",
+        "min" | "minimo" => "min",
+        "max" | "maximo" => "max",
+        "floor" | "piso" => "floor",
+        "ceil" | "techo" => "ceil",
+        "round" | "redondear" => "round",
+        "sqrt" | "raiz" => "sqrt",
+        "pow" | "potencia" => "pow",
+        "clamp" | "limitar" => "clamp",
+        _ => return Ok(None),
+    };
+
+    let expected = match canonical {
+        "abs" | "floor" | "ceil" | "round" | "sqrt" => 1,
+        "min" | "max" | "pow" => 2,
+        "clamp" => 3,
+        _ => unreachable!(),
+    };
+    if args.len() != expected {
+        return Err(format!(
+            "math helper '{name}' expects {expected} argument(s), got {}",
+            args.len()
+        ));
+    }
+
+    let number = |index: usize| -> Result<f64, String> {
+        numeric_value(&args[index])
+            .ok_or_else(|| format!("math helper '{name}' accepts numbers only"))
+    };
+
+    let result = match canonical {
+        "abs" => match &args[0] {
+            Value::Number(value) => Value::Number(
+                value.checked_abs().ok_or_else(|| "integer overflow in abs()".to_owned())?
+            ),
+            Value::Decimal(value) => decimal_result(value.abs())?,
+            _ => return Err(format!("math helper '{name}' accepts numbers only")),
+        },
+        "min" | "max" => {
+            let left = number(0)?;
+            let right = number(1)?;
+            let choose_left = if canonical == "min" { left <= right } else { left >= right };
+            args[if choose_left { 0 } else { 1 }].clone()
+        }
+        "floor" | "ceil" | "round" => match &args[0] {
+            Value::Number(value) => Value::Number(*value),
+            _ => {
+                let value = number(0)?;
+                let rounded = match canonical {
+                    "floor" => value.floor(),
+                    "ceil" => value.ceil(),
+                    "round" => value.round(),
+                    _ => unreachable!(),
+                };
+                if !rounded.is_finite() || rounded < i64::MIN as f64 || rounded >= i64::MAX as f64 {
+                    return Err(format!("math helper '{name}' result is outside the integer range"));
+                }
+                Value::Number(rounded as i64)
+            }
+        },
+        "sqrt" => {
+            let value = number(0)?;
+            if value < 0.0 {
+                return Err("sqrt() cannot accept a negative number".into());
+            }
+            decimal_result(value.sqrt())?
+        }
+        "pow" => {
+            let base = number(0)?;
+            let exponent = number(1)?;
+            decimal_result(base.powf(exponent))?
+        }
+        "clamp" => {
+            let value = number(0)?;
+            let minimum = number(1)?;
+            let maximum = number(2)?;
+            if minimum > maximum {
+                return Err("clamp() minimum cannot be greater than maximum".into());
+            }
+            if value < minimum { args[1].clone() }
+            else if value > maximum { args[2].clone() }
+            else { args[0].clone() }
+        }
+        _ => unreachable!(),
+    };
+
+    Ok(Some(result))
+}
+
+fn json_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+    let canonical = match name {
+        "json_parse" | "parse_json" | "analizar_json" => "parse",
+        "json_stringify" | "to_json" | "a_json" => "stringify",
+        "json_pretty" | "json_bonito" => "pretty",
+        _ => return Ok(None),
+    };
+
+    if args.len() != 1 {
+        return Err(format!("JSON helper '{name}' expects 1 argument(s), got {}", args.len()));
+    }
+
+    let result = match canonical {
+        "parse" => {
+            let source = match &args[0] {
+                Value::String(source) => source,
+                _ => return Err("json_parse() expects a string".into()),
+            };
+            let parsed = serde_json::from_str::<serde_json::Value>(source)
+                .map_err(|error| format!("json_parse() invalid JSON: {error}"))?;
+            from_json_value(parsed)?
+        }
+        "stringify" | "pretty" => {
+            let value = to_json_value(&args[0])?;
+            let encoded = if canonical == "pretty" {
+                serde_json::to_string_pretty(&value)
+            } else {
+                serde_json::to_string(&value)
+            }.map_err(|error| format!("JSON serialization failed: {error}"))?;
+            Value::String(encoded)
+        }
+        _ => unreachable!(),
+    };
+
+    Ok(Some(result))
 }
 
 fn string_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
@@ -483,6 +677,8 @@ impl Runtime {
         }
         match self.execute_statements(program)? {
             Flow::Continue => Ok(()),
+            Flow::Break => Err("'break' can only be used inside a loop".into()),
+            Flow::LoopContinue => Err("'continue' can only be used inside a loop".into()),
             Flow::Return(_) => Err("'return' can only be used inside a function".into()),
         }
     }
@@ -510,14 +706,17 @@ impl Runtime {
                 Statement::Import(path) => return Err(format!("unresolved import '{path}'")),
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
+                Statement::Break => return Ok(Flow::Break),
+                Statement::Continue => return Ok(Flow::LoopContinue),
                 Statement::If { condition, then_body, else_body } => {
                     let body = match self.evaluate(condition)? {
                         Value::Bool(true) => then_body,
                         Value::Bool(false) => else_body,
                         _ => return Err("if condition must be true or false".into()),
                     };
-                    if let Flow::Return(value) = self.execute_block(body)? {
-                        return Ok(Flow::Return(value));
+                    match self.execute_block(body)? {
+                        Flow::Continue => {}
+                        flow => return Ok(flow),
                     }
                 }
                 Statement::While { condition, body } => {
@@ -532,8 +731,11 @@ impl Runtime {
                         if iterations > MAX_LOOP_ITERATIONS {
                             return Err("loop stopped after the safety limit of 1,000,000 iterations".into());
                         }
-                        if let Flow::Return(value) = self.execute_block(body)? {
-                            return Ok(Flow::Return(value));
+                        match self.execute_block(body)? {
+                            Flow::Continue => {}
+                            Flow::Break => break,
+                            Flow::LoopContinue => continue,
+                            Flow::Return(value) => return Ok(Flow::Return(value)),
                         }
                     }
                 }
@@ -559,7 +761,11 @@ impl Runtime {
                         )?,
                         _ => return Err("for expects an integer, array, map, or string".into()),
                     };
-                    if let Flow::Return(value) = flow { return Ok(Flow::Return(value)); }
+                    match flow {
+                        Flow::Continue => {}
+                        Flow::Return(value) => return Ok(Flow::Return(value)),
+                        Flow::Break | Flow::LoopContinue => unreachable!("for loop consumes loop control flow"),
+                    }
                 }
                 Statement::Expression(expr) => { self.evaluate(expr)?; }
             }
@@ -584,8 +790,11 @@ impl Runtime {
                     return Err("loop stopped after the safety limit of 1,000,000 iterations".into());
                 }
                 self.environment.assign(name, value)?;
-                if let Flow::Return(value) = self.execute_block(body)? {
-                    return Ok(Flow::Return(value));
+                match self.execute_block(body)? {
+                    Flow::Continue => {}
+                    Flow::Break => break,
+                    Flow::LoopContinue => continue,
+                    Flow::Return(value) => return Ok(Flow::Return(value)),
                 }
             }
             Ok(Flow::Continue)
@@ -687,6 +896,8 @@ impl Runtime {
         let mut values = Vec::with_capacity(args.len());
         for arg in args { values.push(self.evaluate(arg)?); }
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
+        if let Some(value) = math_builtin(name, &values)? { return Ok(value); }
+        if let Some(value) = json_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = collection_builtin(name, &values)? { return Ok(value); }
         if name == "page" {
             if values.len() != 2 {
@@ -718,6 +929,8 @@ impl Runtime {
             match self.execute_statements(&function.body)? {
                 Flow::Continue => Ok(Value::Null),
                 Flow::Return(value) => Ok(value),
+                Flow::Break => Err("'break' cannot escape a function".into()),
+                Flow::LoopContinue => Err("'continue' cannot escape a function".into()),
             }
         })();
         self.environment.pop();
@@ -918,6 +1131,87 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn break_and_continue_work_in_nested_control_flow() {
+        let source = r#"
+count = 0
+for number in 6 {
+    if number == 1 {
+        continue
+    }
+    if number == 4 {
+        break
+    }
+    count = count + number
+}
+print(count)
+
+index = 0
+while index < 10 {
+    index = index + 1
+    if index < 3 {
+        continue
+    }
+    if index == 5 {
+        break
+    }
+    print(index)
+}
+"#;
+        assert_eq!(execute(source).unwrap(), vec!["5", "3", "4"]);
+    }
+    #[test]
+    fn math_helpers_cover_common_numeric_operations() {
+        let source = r#"
+print(abs(-10))
+print(absoluto(-2.5))
+print(min(4, 2.5))
+print(max(4, 2.5))
+print(floor(2.9))
+print(ceil(2.1))
+print(round(2.6))
+print(sqrt(9))
+print(pow(2, 3))
+print(clamp(15, 0, 10))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "10", "2.5", "2.5", "4", "2", "3", "3", "3", "8", "10"
+        ]);
+    }
+
+    #[test]
+    fn math_helpers_reject_invalid_domains_and_ranges() {
+        assert_eq!(execute("print(sqrt(-1))").unwrap_err(), "sqrt() cannot accept a negative number");
+        assert_eq!(execute("print(clamp(5, 10, 0))").unwrap_err(), "clamp() minimum cannot be greater than maximum");
+        assert_eq!(execute("print(abs(\"not a number\"))").unwrap_err(), "math helper 'abs' accepts numbers only");
+    }
+
+    #[test]
+    fn json_helpers_parse_serialize_and_round_trip_nested_values() {
+        let source = r#"
+data = {"nombre": "Ángel", "active": true, "scores": [1, 2.5, null]}
+encoded = json_stringify(data)
+decoded = json_parse(encoded)
+print(decoded["nombre"])
+print(decoded["active"])
+print(decoded["scores"][0])
+print(decoded["scores"][1])
+print(json_stringify(json_parse("{\"ok\":true}")))
+print(a_json([1, "two", false]))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "Ángel", "true", "1", "2.5", r#"{"ok":true}"#, r#"[1,"two",false]"#
+        ]);
+    }
+
+    #[test]
+    fn json_pretty_formats_and_json_parse_reports_invalid_input() {
+        let pretty = execute(r#"print(json_pretty({"ok": true}))"#).unwrap();
+        assert_eq!(pretty, vec!["{\n  \"ok\": true\n}"]);
+        assert!(execute(r#"print(json_parse("{bad}"))"#).unwrap_err().starts_with("json_parse() invalid JSON:"));
+        assert_eq!(execute("print(json_parse(42))").unwrap_err(), "json_parse() expects a string");
     }
 
     #[test]

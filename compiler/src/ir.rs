@@ -39,6 +39,8 @@ pub enum IrStatement {
     Print(IrExpr),
     Function(IrFunction),
     Return(IrExpr),
+    Break,
+    Continue,
     If { condition: IrExpr, then_body: Vec<IrStatement>, else_body: Vec<IrStatement> },
     While { condition: IrExpr, body: Vec<IrStatement> },
     For { name: String, iterable: IrExpr, body: Vec<IrStatement> },
@@ -104,6 +106,8 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
         Statement::Print(value) => IrStatement::Print(lower_expr(value)?),
         Statement::Function(function) => IrStatement::Function(lower_function(function)?),
         Statement::Return(value) => IrStatement::Return(lower_expr(value)?),
+        Statement::Break => IrStatement::Break,
+        Statement::Continue => IrStatement::Continue,
         Statement::If { condition, then_body, else_body } => IrStatement::If {
             condition: lower_expr(condition)?,
             then_body: lower_statements(then_body)?,
@@ -276,7 +280,7 @@ fn propagate_block(
                 local.insert(name.clone(), item);
                 propagate_block(body, &mut local, functions);
             }
-            IrStatement::Import(_) => {}
+            IrStatement::Import(_) | IrStatement::Break | IrStatement::Continue => {}
         }
     }
 }
@@ -412,6 +416,29 @@ print(score)
         }
     }
 
+    #[test]
+    fn lowers_break_and_continue_statements() {
+        let source = r#"
+for item in [1, 2] {
+    if item == 1 {
+        continue
+    }
+    break
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::For { body, .. } => {
+                match &body[0] {
+                    IrStatement::If { then_body, .. } => assert!(matches!(&then_body[0], IrStatement::Continue)),
+                    _ => panic!("expected if IR"),
+                }
+                assert!(matches!(&body[1], IrStatement::Break));
+            }
+            _ => panic!("expected for IR"),
+        }
+    }
     #[test]
     fn lowers_nested_collections_and_control_flow() {
         let source = r#"

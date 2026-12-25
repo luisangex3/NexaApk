@@ -1,4 +1,4 @@
-# CS language — 0.8.2
+# CS language — 0.8.5
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -146,6 +146,28 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
 
+## Math helpers
+
+Common numeric operations are built into CS:
+
+- `abs(value)` / `absoluto(value)` — absolute value.
+- `min(a, b)` / `minimo(a, b)` and `max(a, b)` / `maximo(a, b)` — smaller or larger of two numbers.
+- `floor(value)` / `piso(value)` and `ceil(value)` / `techo(value)` — round down or up to an integer.
+- `round(value)` / `redondear(value)` — round to the nearest integer.
+- `sqrt(value)` / `raiz(value)` — square root; negative inputs are rejected.
+- `pow(base, exponent)` / `potencia(...)` — raise a number to a power.
+- `clamp(value, minimum, maximum)` / `limitar(...)` — constrain a value to a range.
+
+These helpers validate numeric arguments. Operations that produce a non-finite result or exceed the supported integer range report an error.
+## JSON helpers
+
+CS can parse and produce JSON values for APIs, configuration files and data exchange:
+
+- `json_parse(text)` / `parse_json(text)` / `analizar_json(text)` — parse JSON text into CS values.
+- `json_stringify(value)` / `to_json(value)` / `a_json(value)` — encode a compact JSON string.
+- `json_pretty(value)` / `json_bonito(value)` — encode readable, indented JSON.
+
+JSON objects become CS maps, JSON arrays become CS arrays, and JSON null/boolean/string values keep their corresponding CS types. JSON integers within the signed 64-bit range stay integers; other finite JSON numbers become CS decimals. Object keys are emitted in deterministic order. Invalid JSON, wrong argument types and collections exceeding the safety limit return clear errors.
 ## Text helpers
 
 CS includes built-in helpers for common string operations. They work with Unicode text and return new values:
@@ -204,6 +226,8 @@ for i in 3 {
 ```
 
 The `for i in N` form iterates from zero up to, but not including, N. The same `for name in value` syntax iterates array items in order, map keys in alphabetical order, or Unicode characters in a string. Each loop variable is local to the loop. A safety ceiling prevents accidental unbounded loops in this prototype.
+
+Use `break` (`romper`) to exit the nearest loop, or `continue` (`continuar`) to skip to its next iteration. Both work inside `while` and `for`, including nested `if` blocks and nested loops. The checker rejects either keyword outside a loop.
 
 ## Modules and imports
 

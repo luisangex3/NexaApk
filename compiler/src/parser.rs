@@ -64,6 +64,8 @@ pub enum Statement {
     Print(Expr),
     Function(Function),
     Return(Expr),
+    Break,
+    Continue,
     If { condition: Expr, then_body: Vec<Statement>, else_body: Vec<Statement> },
     While { condition: Expr, body: Vec<Statement> },
     For { name: String, end: Expr, body: Vec<Statement> },
@@ -126,6 +128,8 @@ impl Parser {
             };
             return Ok(Statement::Return(value));
         }
+        if self.matches(&TokenKind::Break) { return Ok(Statement::Break); }
+        if self.matches(&TokenKind::Continue) { return Ok(Statement::Continue); }
         if self.matches(&TokenKind::If) { return self.if_statement(); }
         if self.matches(&TokenKind::While) { return self.while_statement(); }
         if self.matches(&TokenKind::For) { return self.for_statement(); }
@@ -259,8 +263,16 @@ impl Parser {
     fn if_statement(&mut self) -> Result<Statement, String> {
         let condition = self.expression()?;
         let then_body = self.block()?;
+        // Look ahead for an `else` without consuming the newline that separates
+        // this `if` from the next statement when no `else` is present.
+        let after_then = self.current;
         self.skip_newlines();
-        let else_body = if self.matches(&TokenKind::Else) { self.block()? } else { Vec::new() };
+        let else_body = if self.matches(&TokenKind::Else) {
+            self.block()?
+        } else {
+            self.current = after_then;
+            Vec::new()
+        };
         Ok(Statement::If { condition, then_body, else_body })
     }
 
@@ -490,6 +502,41 @@ imprimir("Bienvenida")
         assert!(matches!(&program[3], Statement::Print(_)));
     }
 
+    #[test]
+    fn preserves_newline_after_if_without_else() {
+        let source = r#"
+if true {
+    print("inside")
+}
+print("after")
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert_eq!(program.len(), 2);
+    }
+    #[test]
+    fn parses_break_and_continue_keywords_in_both_languages() {
+        let source = r#"
+while true {
+    if false {
+        break
+    }
+    continuar
+    romper
+}
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        match &program[0] {
+            Statement::While { body, .. } => {
+                match &body[0] {
+                    Statement::If { then_body, .. } => assert!(matches!(&then_body[0], Statement::Break)),
+                    _ => panic!("expected if statement"),
+                }
+                assert!(matches!(&body[1], Statement::Continue));
+                assert!(matches!(&body[2], Statement::Break));
+            }
+            _ => panic!("expected while statement"),
+        }
+    }
     #[test]
     fn preserves_original_parenthesized_print_and_fn_keywords() {
         let source = r#"
