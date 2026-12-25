@@ -48,6 +48,8 @@ jobs:
           test "$(cargo run --quiet -- run ../examples/decimals.cs)" = "$(printf '22.49\n2.5\n3\nnumber')"
           test "$(cargo run --quiet -- run ../examples/strings.cs)" = "$(printf 'ÁNGEL\nrojo | verde | azul\nCS es poderoso\ntrue')"
           test "$(cargo run --quiet -- run ../examples/json.cs)" = "$(printf 'Angel\ntrue\n2.5\n{"active":true,"name":"Angel","scores":[10,2.5]}')"
+          test "$(cargo run --quiet -- run ../examples/math.cs)" = "$(printf '10\n2.5\n4\n2\n3\n3\n3\n8\n10')"
+          cargo run --quiet -- check ../examples/math.cs
           cargo run --quiet -- check ../examples/json.cs
           cargo run --quiet -- check ../examples/strings.cs
           cargo run --quiet -- check ../examples/decimals.cs
