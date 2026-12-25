@@ -14,6 +14,7 @@ The repository contains a Rust-based interpreter prototype with:
 - Arithmetic, comparison and boolean operators
 - Functions, parameters and return values
 - if/else, while and range-based for loops
+- Recursive function calls
 - \`cs run\`, \`cs check\` and \`cs --version\`
 - Basic automated tests
 
@@ -27,6 +28,7 @@ Requires Rust stable.
 cd compiler
 cargo run -- run ../examples/hello.cs
 cargo run -- run ../examples/functions.cs
+cargo run -- run ../examples/factorial.cs
 cargo test
 \`\`\`
 
@@ -49,14 +51,6 @@ for i in 3 {
 
 - \`compiler/\` — Rust implementation of the CS language frontend and interpreter.
 - \`examples/\` — runnable programs written in CS.
-- \`docs/\` — language specification and roadmap.
+- \`docs/\` — language specification, future web/server/bot syntax preview and roadmap.
 
-## Design principles
-
-1. Concise syntax for everyday work.
-2. Performance driven by measurement and optimization.
-3. Safe defaults and clear diagnostics.
-4. A useful standard library for web, networking, files and concurrency.
-5. No fake performance claims: benchmark every optimization.
-
-See [docs/LANGUAGE.md](docs/LANGUAGE.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/FUTURE_SYNTAX.md](docs/FUTURE_SYNTAX.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
