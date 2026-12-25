@@ -815,48 +815,40 @@ print(remove(items, 1))
     #[test]
     fn collection_indexes_validate_bounds_and_types() {
         assert_eq!(
-            execute("items = [1]\\nprint(items[2])").unwrap_err(),
+            execute(r#"items = [1]
+print(items[2])"#).unwrap_err(),
             "array index out of bounds"
         );
         assert_eq!(
-            execute("profile = {\\"name\\": \\"Ada\\"}\\nprint(profile[0])").unwrap_err(),
+            execute(r#"profile = {"name": "Ada"}
+print(profile[0])"#).unwrap_err(),
             "map index must be a string"
         );
         assert_eq!(
-            execute("items = [1]\\nitems[-1] = 2").unwrap_err(),
+            execute(r#"items = [1]
+items[-1] = 2"#).unwrap_err(),
             "array index cannot be negative"
         );
     }
 
     #[test]
     fn maps_require_unique_string_keys() {
-        assert_eq!(
-            execute("profile = {1: \\"bad\\"}").unwrap_err(),
-            "map keys must be strings"
-        );
-        assert_eq!(
-            execute("profile = {\\"name\\": \\"Ada\\", \\"name\\": \\"Grace\\"}").unwrap_err(),
-            "duplicate map key 'name'"
-        );
+        assert_eq!(execute(r#"profile = {1: "bad"}"#).unwrap_err(), "map keys must be strings");
+        assert_eq!(execute(r#"profile = {"name": "Ada", "name": "Grace"}"#).unwrap_err(), "duplicate map key 'name'");
     }
 
     #[test]
     fn constants_cannot_be_changed_through_collection_indexes() {
         assert_eq!(
-            execute("const items = [1]\\nitems[0] = 2").unwrap_err(),
+            execute(r#"const items = [1]
+items[0] = 2"#).unwrap_err(),
             "cannot change constant 'items'"
         );
     }
 
     #[test]
     fn collection_builtins_check_argument_types() {
-        assert_eq!(
-            execute("print(append(1, 2))").unwrap_err(),
-            "append() expects an array as its first argument"
-        );
-        assert_eq!(
-            execute("print(join([1, 2], \\",\\"))").unwrap_err(),
-            "join() only accepts arrays of strings"
-        );
+        assert_eq!(execute("print(append(1, 2))").unwrap_err(), "append() expects an array as its first argument");
+        assert_eq!(execute(r#"print(join([1, 2], ","))"#).unwrap_err(), "join() only accepts arrays of strings");
     }
 }
