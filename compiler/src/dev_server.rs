@@ -89,7 +89,7 @@ fn handle_request(stream: &mut TcpStream, project: &Project, fingerprint: &str) 
         .map_err(|error| format!("cannot read requested file: {error}"))?;
     let mime = content_type(&canonical_file);
     if mime == "text/html; charset=utf-8" {
-        let html = String::from_utf8_lossy(&body);
+        let html = String::from_utf8_lossy(&body).into_owned();
         let script = format!(
             "\n<script>(()=>{{const version=\"{fingerprint}\";setInterval(async()=>{{try{{const r=await fetch('/__cs_reload',{{cache:'no-store'}});const next=await r.text();if(next!==version)location.reload();}}catch(_e){{}}}},1000);}})();</script>\n"
         );
