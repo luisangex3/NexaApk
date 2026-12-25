@@ -329,7 +329,7 @@ fn propagate_expr(
                 _ => IrType::Any,
             });
         }
-        IrExprKind::Number(_) | IrExprKind::String(_) | IrExprKind::Boolean(_) | IrExprKind::Null => {}
+        IrExprKind::Number(_) | IrExprKind::Decimal(_) | IrExprKind::String(_) | IrExprKind::Boolean(_) | IrExprKind::Null => {}
     }
 }
 
