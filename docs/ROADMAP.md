@@ -14,8 +14,8 @@
 - [x] Generate complete static HTML documents
 - [x] CLI build-web command
 - [ ] CSS assets and project folder support
-- [ ] Components and reusable layouts
-- [ ] Static files and image assets
+- [x] Components and reusable layouts (user functions + CSS classes)
+- [ ] Static files and image assets (copying/bundling files is still pending)
 - [ ] Preview/development server
 
 ## 0.4 — Production-quality language core
