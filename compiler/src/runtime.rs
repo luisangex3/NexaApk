@@ -1,4 +1,4 @@
-use std::{collections::{BTreeMap, HashMap}, fs, path::{Component, Path, PathBuf}, io::{Read, Write}};
+use std::{collections::{BTreeMap, HashMap}, fs, path::{Component, Path, PathBuf}, io::Write};
 
 use crate::parser::{BinaryOp, Expr, Function, Program, Statement, UnaryOp};
 
@@ -1299,7 +1299,7 @@ impl Runtime {
 
 #[cfg(test)]
 mod tests {
-    use super::run;
+    use super::{run, run_in_workspace};
     use crate::{lexer, parser};
 
     fn execute(source: &str) -> Result<Vec<String>, String> {
