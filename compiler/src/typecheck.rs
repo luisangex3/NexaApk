@@ -555,6 +555,7 @@ fn infer_call(
         "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" => (1, 1, Type::Number),
         "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" => (2, 2, Type::Number),
         "clamp" | "limitar" => (3, 3, Type::Number),
+        "range" => (1, 3, Type::Array(Box::new(Type::Number))),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
@@ -596,6 +597,11 @@ fn infer_call(
     }
 
     match name {
+        "range" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::Number, "range() argument")?;
+            }
+        }
         "json_parse" | "parse_json" | "analizar_json" => {
             require_type(&argument_types[0], &Type::String, "json_parse() input")?;
             return Ok(Type::Any);
@@ -750,6 +756,17 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn infers_range_as_an_array_of_numbers_and_checks_arity() {
+        assert!(check_source(r#"
+let numbers: array<number> = range(5)
+for value in range(2, 8, 2) {
+    print(value)
+}
+"#).is_ok());
+        assert!(check_source("print(range())").unwrap_err().contains("expects 1 to 3"));
+        assert!(check_source("print(range(1, 2, 3, 4))").unwrap_err().contains("expects 1 to 3"));
+    }
     #[test]
     fn validates_break_and_continue_only_inside_loops() {
         assert!(check_source(r#"
