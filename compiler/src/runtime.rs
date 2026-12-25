@@ -1307,6 +1307,27 @@ impl Runtime {
     fn call(&mut self, name: &str, args: &[Expr]) -> Result<Value, String> {
         let mut values = Vec::with_capacity(args.len());
         for arg in args { values.push(self.evaluate(arg)?); }
+        // User-defined functions take precedence over built-ins, so names such
+        // as `sum` can be reused without losing the standard library.
+        if let Some(function) = self.functions.get(name).cloned() {
+            if args.len() != function.params.len() {
+                return Err(format!("function '{name}' expects {} argument(s), got {}", function.params.len(), args.len()));
+            }
+            self.environment.push();
+            let result = (|| {
+                for (param, value) in function.params.iter().zip(values.into_iter()) {
+                    self.environment.define(param.name.clone(), value, false)?;
+                }
+                match self.execute_statements(&function.body)? {
+                    Flow::Continue => Ok(Value::Null),
+                    Flow::Return(value) => Ok(value),
+                    Flow::Break => Err("'break' cannot escape a function".into()),
+                    Flow::LoopContinue => Err("'continue' cannot escape a function".into()),
+                }
+            })();
+            self.environment.pop();
+            return result;
+        }
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = math_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = json_builtin(name, &values)? { return Ok(value); }
@@ -1348,25 +1369,7 @@ impl Runtime {
             )));
         }
         if let Some(value) = builtin(name, values.clone())? { return Ok(value); }
-        let function = self.functions.get(name).cloned()
-            .ok_or_else(|| format!("undefined function '{name}'"))?;
-        if args.len() != function.params.len() {
-            return Err(format!("function '{name}' expects {} argument(s), got {}", function.params.len(), args.len()));
-        }
-        self.environment.push();
-        let result = (|| {
-            for (param, value) in function.params.iter().zip(values.into_iter()) {
-                self.environment.define(param.name.clone(), value, false)?;
-            }
-            match self.execute_statements(&function.body)? {
-                Flow::Continue => Ok(Value::Null),
-                Flow::Return(value) => Ok(value),
-                Flow::Break => Err("'break' cannot escape a function".into()),
-                Flow::LoopContinue => Err("'continue' cannot escape a function".into()),
-            }
-        })();
-        self.environment.pop();
-        result
+        Err(format!("undefined function '{name}'"))
     }
 
     fn binary_operation(left: Value, operator: &BinaryOp, right: Value) -> Result<Value, String> {
