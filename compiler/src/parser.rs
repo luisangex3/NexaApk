@@ -64,6 +64,8 @@ pub enum Statement {
     Print(Expr),
     Function(Function),
     Return(Expr),
+    Break,
+    Continue,
     If { condition: Expr, then_body: Vec<Statement>, else_body: Vec<Statement> },
     While { condition: Expr, body: Vec<Statement> },
     For { name: String, end: Expr, body: Vec<Statement> },
@@ -126,6 +128,8 @@ impl Parser {
             };
             return Ok(Statement::Return(value));
         }
+        if self.matches(&TokenKind::Break) { return Ok(Statement::Break); }
+        if self.matches(&TokenKind::Continue) { return Ok(Statement::Continue); }
         if self.matches(&TokenKind::If) { return self.if_statement(); }
         if self.matches(&TokenKind::While) { return self.while_statement(); }
         if self.matches(&TokenKind::For) { return self.for_statement(); }
