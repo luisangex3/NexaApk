@@ -105,9 +105,15 @@ impl Parser {
             };
         }
         if self.matches(&TokenKind::Print) {
-            self.consume(&TokenKind::LeftParen, "expected '(' after print")?;
-            let value = self.expression()?;
-            self.consume(&TokenKind::RightParen, "expected ')' after print value")?;
+            // Parentheses remain supported, but simple output can be written
+            // as: mostrar "Hola" or say name.
+            let value = if self.matches(&TokenKind::LeftParen) {
+                let value = self.expression()?;
+                self.consume(&TokenKind::RightParen, "expected ')' after output value")?;
+                value
+            } else {
+                self.expression()?
+            };
             return Ok(Statement::Print(value));
         }
         if self.matches(&TokenKind::Fn) { return self.function(); }
@@ -444,5 +450,60 @@ impl Parser {
     fn error<T>(&self, message: &str) -> Result<T, String> {
         let token = self.peek();
         Err(format!("line {}, column {}: {message}", token.line, token.column))
+    }
+}
+
+#[cfg(test)]
+mod friendly_syntax_tests {
+    use super::{parse, Expr, Statement};
+    use crate::lexer;
+
+    #[test]
+    fn parses_friendly_spanish_and_english_keywords() {
+        let source = r#"
+var nombre = "Ada"
+funcion saludar(persona: string) {
+    mostrar "Hola, " + persona
+}
+saludar(nombre)
+imprimir("Bienvenida")
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+
+        assert!(matches!(
+            &program[0],
+            Statement::Assign { name, .. } if name == "nombre"
+        ));
+        match &program[1] {
+            Statement::Function(function) => {
+                assert_eq!(function.name, "saludar");
+                assert!(matches!(function.body.first(), Some(Statement::Print(_))));
+            }
+            _ => panic!("expected function declaration"),
+        }
+        assert!(matches!(
+            &program[2],
+            Statement::Expression(Expr::Call(name, _)) if name == "saludar"
+        ));
+        assert!(matches!(&program[3], Statement::Print(_)));
+    }
+
+    #[test]
+    fn preserves_original_parenthesized_print_and_fn_keywords() {
+        let source = r#"
+let name = "Ada"
+fn greet(person: string) {
+    print("Hello, " + person)
+}
+greet(name)
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[1], Statement::Function(_)));
+        match &program[1] {
+            Statement::Function(function) => {
+                assert!(matches!(function.body.first(), Some(Statement::Print(_))));
+            }
+            _ => unreachable!(),
+        }
     }
 }
