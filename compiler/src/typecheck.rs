@@ -542,6 +542,8 @@ fn infer_call(
         "split" | "separar_texto" => (2, 2, Type::Array(Box::new(Type::String))),
         "replace" | "reemplazar" => (3, 3, Type::String),
         "starts_with" | "empieza_con" | "ends_with" | "termina_con" => (2, 2, Type::Bool),
+        "json_parse" | "parse_json" | "analizar_json" => (1, 1, Type::Any),
+        "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => (1, 1, Type::String),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
@@ -583,6 +585,13 @@ fn infer_call(
     }
 
     match name {
+        "json_parse" | "parse_json" | "analizar_json" => {
+            require_type(&argument_types[0], &Type::String, "json_parse() input")?;
+            return Ok(Type::Any);
+        }
+        "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => {
+            return Ok(Type::String);
+        }
         "upper" | "uppercase" | "mayusculas" | "lower" | "lowercase" | "minusculas" |
         "trim" | "recortar" | "split" | "separar_texto" | "replace" | "reemplazar" |
         "starts_with" | "empieza_con" | "ends_with" | "termina_con" => {
@@ -723,6 +732,15 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn infers_json_helper_types_and_validates_input() {
+        assert!(check_source(r#"
+let raw: string = json_stringify({"name": "CS"})
+let data: any = json_parse(raw)
+let pretty: string = json_pretty(data)
+"#).is_ok());
+        assert!(check_source("print(json_parse(42))").unwrap_err().contains("json_parse() input"));
+    }
     #[test]
     fn infers_string_helper_types_and_validates_arguments() {
         assert!(check_source(r#"
