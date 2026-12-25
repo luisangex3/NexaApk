@@ -1,4 +1,4 @@
-# CS language — 0.8
+# CS language — 0.8.1
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -78,7 +78,9 @@ Lexer and parser errors now include the file, line, column, the relevant source 
 
 ## Values and operators
 
-Implemented scalar values: signed 64-bit integers, strings, booleans and null.
+Implemented scalar values: signed 64-bit integers, finite decimal numbers, strings, booleans and null. The `number` type covers both integer and decimal values.
+
+Decimal literals use a dot, for example `19.99` or `0.08`. Integers remain exact signed 64-bit values. CS supports mixed integer/decimal arithmetic, comparisons and unary negation. When both operands are integers, addition, subtraction, multiplication and remainder keep their checked integer results. Integer division returns an integer when the division is exact and a decimal when there is a remainder. If either operand is decimal, arithmetic uses 64-bit floating-point numbers.
 
 Implemented operators:
 
@@ -86,7 +88,7 @@ Implemented operators:
 - Comparison: `==`, `!=`, `<`, `<=`, `>`, `>=`
 - Logic: `&&`, `||`, `!`
 
-`+` adds two integers or joins two strings. Arithmetic is checked for overflow; division by zero is an error.
+`+` adds two numbers or joins two strings. Arithmetic checks integer overflow, rejects non-finite decimal results and reports division by zero. Decimal values use binary floating-point precision, so they should not be used for exact financial accounting without an explicit rounding strategy. Array indexes and numeric loop ranges still require integers.
 
 ## Arrays
 
