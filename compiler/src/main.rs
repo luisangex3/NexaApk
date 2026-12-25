@@ -69,7 +69,7 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
     typecheck::check(&program).map_err(|error| format!("{path}: {error}"))?;
 
     match command {
-        "check" => println!("CS: {path} is valid"),
+        "check" => println!("CS: {path} is valid (types inferred)"),
         "run" => {
             let lines = runtime::run(&program).map_err(|error| format!("{path}: runtime error: {error}"))?;
             for line in lines { println!("{line}"); }
