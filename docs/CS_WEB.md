@@ -79,6 +79,27 @@ cs build-web examples/website.cs
 cs build-web examples/website.cs public/index.html
 ```
 
+## Reusing source modules
+
+Keep reusable components and helper functions in separate `.cs` files under the source folder:
+
+```text
+src/
+├── main.cs
+└── components/
+    └── cards.cs
+```
+
+Import them with a path relative to the importing file:
+
+```cs
+# src/main.cs
+import "components/cards.cs"
+print(page("My site", product_card("CS", "Built with CS")))
+```
+
+Imports are loaded once before execution. Cyclic imports, absolute paths and paths containing `.` or `..` segments are rejected. Imports must stay inside the allowed source folder. Imported declarations share one project-wide namespace.
+
 ## Current limitations
 
-CS Web is a static-site toolchain. It does not yet provide server-side routes, APIs, forms, data binding, package management, module imports, CSS preprocessing, asset fingerprinting or production minification. The local development server is single-threaded and is not intended for production traffic.
+CS Web is a static-site toolchain. It does not yet provide server-side routes, APIs, forms, data binding, CSS preprocessing, asset fingerprinting or production minification. CS 0.7 supports relative source imports for organizing page components and helper functions. The local development server is single-threaded and is not intended for production traffic.
