@@ -326,6 +326,7 @@ fn propagate_expr(
             for argument in arguments { propagate_expr(argument, variables, functions); }
             expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
                 "len" => IrType::Number,
+                "range" => IrType::Array(Box::new(IrType::Number)),
                 "type" | "join" | "page" | "text" | "h1" | "h2" | "h3" | "p" |
                 "span" | "strong" | "em" | "code" | "li" | "button" | "small" |
                 "label" | "style" | "stylesheet" | "script" | "a" | "img" => IrType::String,
@@ -376,6 +377,18 @@ mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
     use crate::{lexer, parser};
 
+    #[test]
+    fn infers_range_calls_as_numeric_arrays_in_ir() {
+        let program = parser::parse(lexer::lex("values = range(5)").unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::Assign { ty, value, .. } => {
+                assert_eq!(*ty, IrType::Array(Box::new(IrType::Number)));
+                assert_eq!(value.ty, IrType::Array(Box::new(IrType::Number)));
+            }
+            _ => panic!("expected assignment IR"),
+        }
+    }
     #[test]
     fn lowers_decimal_literals_as_numeric_ir_values() {
         let program = parser::parse(lexer::lex(r#"let price = 19.99"#).unwrap()).unwrap();
