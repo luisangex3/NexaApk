@@ -7,7 +7,7 @@ pub enum TokenKind {
     Plus, Minus, Star, Slash, Percent,
     Equal, EqualEqual, Bang, BangEqual, Less, LessEqual, Greater, GreaterEqual,
     AndAnd, OrOr,
-    LeftParen, RightParen, LeftBrace, RightBrace, Comma,
+    LeftParen, RightParen, LeftBrace, RightBrace, LeftBracket, RightBracket, Colon, Comma,
     Newline, Eof,
 }
 
@@ -137,6 +137,9 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
             (')', _) => (TokenKind::RightParen, 1),
             ('{', _) => (TokenKind::LeftBrace, 1),
             ('}', _) => (TokenKind::RightBrace, 1),
+            ('[', _) => (TokenKind::LeftBracket, 1),
+            (']', _) => (TokenKind::RightBracket, 1),
+            (':', _) => (TokenKind::Colon, 1),
             (',', _) => (TokenKind::Comma, 1),
             _ => return Err(format!("line {line}, column {column}: unexpected character '{c}'")),
         };
