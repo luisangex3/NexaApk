@@ -8,28 +8,38 @@
 - [x] Conditions and loops
 - [x] CLI run/check and basic tests
 
-## 0.3 — Production-quality language core
+## 0.3 — CS Web foundations
+- [x] HTML helper functions
+- [x] Safe text escaping and basic link-scheme checks
+- [x] Generate complete static HTML documents
+- [x] CLI build-web command
+- [ ] CSS assets and project folder support
+- [ ] Components and reusable layouts
+- [ ] Static files and image assets
+- [ ] Preview/development server
+
+## 0.4 — Production-quality language core
 - [ ] Arrays, maps and richer strings
 - [ ] Static types with type inference
 - [ ] Modules and imports
 - [ ] Better source diagnostics and formatter
 - [ ] Comprehensive parser/runtime tests
 
-## 0.4 — Native performance
+## 0.5 — Native performance
 - [ ] Typed intermediate representation
 - [ ] LLVM native backend
 - [ ] Release optimization levels and profiling
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
-## 0.5 — Web and servers
+## 0.6 — Web servers and APIs
 - [ ] HTTP client and server standard library
 - [ ] Async I/O and structured concurrency
 - [ ] Routing, middleware, JSON and WebSockets
 - [ ] Database drivers and secure configuration
 - [ ] Deployment and observability tools
 
-## 0.6 — Bots and ecosystem
+## 0.7 — Bots and ecosystem
 - [ ] Bot SDKs and event-driven APIs
 - [ ] Package manager and package registry
 - [ ] Language server and editor integrations
