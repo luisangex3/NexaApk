@@ -544,6 +544,9 @@ fn infer_call(
         "starts_with" | "empieza_con" | "ends_with" | "termina_con" => (2, 2, Type::Bool),
         "json_parse" | "parse_json" | "analizar_json" => (1, 1, Type::Any),
         "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => (1, 1, Type::String),
+        "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" => (1, 1, Type::Number),
+        "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" => (2, 2, Type::Number),
+        "clamp" | "limitar" => (3, 3, Type::Number),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
@@ -591,6 +594,13 @@ fn infer_call(
         }
         "json_stringify" | "to_json" | "a_json" | "json_pretty" | "json_bonito" => {
             return Ok(Type::String);
+        }
+        "abs" | "absoluto" | "floor" | "piso" | "ceil" | "techo" | "round" | "redondear" | "sqrt" | "raiz" |
+        "min" | "minimo" | "max" | "maximo" | "pow" | "potencia" | "clamp" | "limitar" => {
+            for argument in &argument_types {
+                require_type(argument, &Type::Number, &format!("math helper argument for '{name}'"))?;
+            }
+            return Ok(Type::Number);
         }
         "upper" | "uppercase" | "mayusculas" | "lower" | "lowercase" | "minusculas" |
         "trim" | "recortar" | "split" | "separar_texto" | "replace" | "reemplazar" |
@@ -732,6 +742,17 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn infers_math_helper_types_and_validates_numeric_arguments() {
+        assert!(check_source(r#"
+let rounded: number = round(2.7)
+let root: number = sqrt(9)
+let bounded: number = clamp(15, 0, 10)
+let bigger: number = max(rounded, root)
+"#).is_ok());
+        assert!(check_source("print(sqrt(\"nine\"))").unwrap_err().contains("sqrt"));
+        assert!(check_source("print(clamp(1, 0))").unwrap_err().contains("expects 3"));
+    }
     #[test]
     fn infers_json_helper_types_and_validates_input() {
         assert!(check_source(r#"
