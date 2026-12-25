@@ -373,6 +373,19 @@ mod tests {
     use crate::{lexer, parser};
 
     #[test]
+    fn lowers_decimal_literals_as_numeric_ir_values() {
+        let program = parser::parse(lexer::lex("let price = 19.99\\n").unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::Assign { ty, value, .. } => {
+                assert_eq!(*ty, IrType::Number);
+                assert!(matches!(value.kind, IrExprKind::Decimal(number) if number == 19.99));
+            }
+            _ => panic!("expected decimal assignment"),
+        }
+    }
+
+    #[test]
     fn lowers_typed_declarations_and_functions() {
         let source = r#"
 let score: number = 42
