@@ -64,8 +64,6 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
                 "let" | "var" => TokenKind::Let,
                 "const" | "constante" => TokenKind::Const,
                 "import" | "importar" => TokenKind::Import,
-                "&&" => TokenKind::AndAnd,
-                "||" => TokenKind::OrOr,
                 "y" => TokenKind::AndAnd,
                 "o" => TokenKind::OrOr,
                 "no" => TokenKind::Bang,
