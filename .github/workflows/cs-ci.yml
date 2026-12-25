@@ -2,7 +2,7 @@ name: CS language checks
 
 on:
   push:
-    branches: [cs-language, feature/cs-decimal-numbers]
+    branches: [main, cs-language, feature/cs-decimal-numbers, feature/cs-string-library]
     paths:
       - "compiler/**"
       - "examples/**"
@@ -10,7 +10,7 @@ on:
       - "README.md"
       - ".github/workflows/cs-ci.yml"
   pull_request:
-    branches: [cs-language]
+    branches: [main, cs-language]
     paths:
       - "compiler/**"
       - "examples/**"
