@@ -37,6 +37,9 @@ jobs:
           cargo run --quiet -- build-web ../examples/components.cs ../dist/components.html
           grep -q '<article class="feature-card">' ../dist/components.html
           grep -q 'loading="lazy"' ../dist/components.html
+          cargo run --quiet -- build-web ../examples/collections.cs ../dist/collections.html
+          grep -q '<article class="product-card">' ../dist/collections.html
+          grep -q 'CS Studio' ../dist/collections.html
           smoke="$(mktemp -d)"
           trap 'rm -rf "$smoke"' EXIT
           cargo run --quiet -- new "$smoke/site"
