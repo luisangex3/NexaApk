@@ -32,7 +32,8 @@
 - [x] Collection helpers for length, append, lookup, update, removal, membership checks and joining
 - [x] For-in iteration over arrays, map keys and string characters
 - [x] Deterministic map ordering and collection safety limits
-- [ ] Modules and imports
+- [x] Relative source imports with duplicate-load prevention, cycle detection and project-folder isolation
+- [ ] Import aliases, visibility rules and package modules
 - [ ] Better source diagnostics and formatter
 - [ ] Comprehensive parser/runtime tests
 
@@ -41,25 +42,35 @@
 - [x] Catch known invalid arithmetic, comparison, condition and index types
 - [x] Validate built-in and user-function argument counts
 - [x] Run type checks in `cs check`, `cs run` and web builds
-- [ ] Explicit parameter and return type annotations
-- [ ] Type inference for custom function return values
+- [x] Explicit variable, parameter and return type annotations
+- [x] Generic array and string-keyed map annotations
+- [x] Validate typed assignments, indexed updates, function arguments and returns
+- [ ] Type inference for unannotated custom function return values
 - [ ] Better source diagnostics with line and column context
 
-## 0.7 — Native performance
+## 0.7 — Modules and project organization
+- [x] Relative `.cs` imports
+- [x] Recursive import loading and duplicate-load prevention
+- [x] Import cycle detection and project/source folder isolation
+- [x] Include imported source files in project rebuild fingerprints
+- [ ] Import aliases, visibility rules and package modules
+- [ ] Multi-page web routing and layouts
+
+## 0.8 — Native performance
 - [ ] Typed intermediate representation
 - [ ] LLVM native backend
 - [ ] Release optimization levels and profiling
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
-## 0.8 — Web servers and APIs
+## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
 - [ ] Routing, middleware, JSON and WebSockets
 - [ ] Database drivers and secure configuration
 - [ ] Deployment and observability tools
 
-## 0.9 — Bots and ecosystem
+## 1.0 — Bots and ecosystem
 - [ ] Bot SDKs and event-driven APIs
 - [ ] Package manager and package registry
 - [ ] Language server and editor integrations
