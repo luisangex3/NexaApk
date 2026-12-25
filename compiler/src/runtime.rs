@@ -541,6 +541,7 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
     let Some(expected) = (match name {
         "len" | "keys" | "values" | "type" => Some((1, 1)),
         "append" | "contains" | "remove" | "join" => Some((2, 2)),
+        "range" => Some((1, 3)),
         "get" => Some((2, 3)),
         "set" => Some((3, 3)),
         _ => None,
@@ -548,8 +549,10 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
     if args.len() < expected.0 || args.len() > expected.1 {
         let arity = if expected.0 == expected.1 {
             expected.0.to_string()
-        } else {
+        } else if expected.1 == expected.0 + 1 {
             format!("{} or {}", expected.0, expected.1)
+        } else {
+            format!("{} to {}", expected.0, expected.1)
         };
         return Err(format!("built-in '{name}' expects {arity} argument(s), got {}", args.len()));
     }
@@ -563,6 +566,34 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
                 _ => return Err("len() accepts a string, array, or map".into()),
             };
             Value::Number(i64::try_from(length).map_err(|_| "collection is too large".to_owned())?)
+        }
+        "range" => {
+            let read_integer = |index: usize| -> Result<i64, String> {
+                match args.get(index) {
+                    Some(Value::Number(value)) => Ok(*value),
+                    _ => Err("range() arguments must be integers".into()),
+                }
+            };
+            let (start, stop, step) = match args.len() {
+                1 => (0, read_integer(0)?, 1),
+                2 => (read_integer(0)?, read_integer(1)?, 1),
+                3 => (read_integer(0)?, read_integer(1)?, read_integer(2)?),
+                _ => unreachable!(),
+            };
+            if step == 0 {
+                return Err("range() step cannot be zero".into());
+            }
+            let mut items = Vec::new();
+            let mut current = start;
+            while if step > 0 { current < stop } else { current > stop } {
+                if items.len() >= MAX_COLLECTION_ITEMS {
+                    return Err("range() exceeds the safety limit of 1,000,000 items".into());
+                }
+                items.push(Value::Number(current));
+                current = current.checked_add(step)
+                    .ok_or_else(|| "range() integer overflow".to_owned())?;
+            }
+            Value::Array(items)
         }
         "append" => {
             let mut items = match &args[0] {
@@ -1133,6 +1164,29 @@ for i in 2 {
         assert_eq!(result.unwrap_err(), "division by zero");
     }
 
+    #[test]
+    fn range_supports_start_stop_and_positive_or_negative_steps() {
+        let source = r#"
+print(range(5))
+print(range(2, 8, 2))
+print(range(5, -1, -2))
+total = 0
+for value in range(2, 8, 2) {
+    total = total + value
+}
+print(total)
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "[0, 1, 2, 3, 4]", "[2, 4, 6]", "[5, 3, 1]", "12"
+        ]);
+    }
+
+    #[test]
+    fn range_rejects_zero_steps_non_integer_arguments_and_overflow() {
+        assert_eq!(execute("print(range(1, 5, 0))").unwrap_err(), "range() step cannot be zero");
+        assert_eq!(execute("print(range(1.5))").unwrap_err(), "range() arguments must be integers");
+        assert_eq!(execute("print(range(9223372036854775807, 9223372036854775807, 2))").unwrap(), vec!["[]"]);
+    }
     #[test]
     fn break_and_continue_work_in_nested_control_flow() {
         let source = r#"
