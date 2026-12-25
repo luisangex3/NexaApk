@@ -4,6 +4,7 @@ mod runtime;
 mod project;
 mod dev_server;
 mod typecheck;
+#[allow(dead_code)]
 mod ir;
 mod module_loader;
 
