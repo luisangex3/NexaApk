@@ -26,9 +26,9 @@ These words are interchangeable:
 |---|---|
 | `let` | `var` |
 | `fn` | `function`, `func`, `funcion` |
-| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |
+| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |\n| `if` / `else` | `si` / `sino` |\n| `while` | `mientras` |\n| `for` / `in` | `para` / `en` |\n| `return` | `retornar` |\n| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |\n| `const` / `import` | `constante` / `importar` |\n| `&&` / `||` / `!` | `y` / `o` / `no` |
 
-You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keyword is written `funcion` without an accent.
+You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keywords are written without accents so they work with the current ASCII identifier rules. Control flow also accepts `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; values accept `verdadero`, `falso` and `nulo`. `y`, `o` and `no` work as the logical operators `&&`, `||` and `!`. `constante` and `importar` are aliases for `const` and `import`.
 
 ## Variables and constants
 
