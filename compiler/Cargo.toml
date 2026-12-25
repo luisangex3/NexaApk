@@ -1,0 +1,10 @@
+[package]
+name = "cs-lang"
+version = "0.1.0"
+edition = "2021"
+description = "The CS programming language toolchain"
+license = "MIT"
+
+[[bin]]
+name = "cs"
+path = "src/main.rs"

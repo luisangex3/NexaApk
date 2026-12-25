@@ -1,12 +1,3 @@
-.gradle/
-.idea/
-**/build/
-local.properties
-*.iml
+/target
 .DS_Store
-.kotlin/
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-*.aab
+*.swp
