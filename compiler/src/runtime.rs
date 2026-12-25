@@ -396,19 +396,22 @@ fn math_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
             let choose_left = if canonical == "min" { left <= right } else { left >= right };
             args[if choose_left { 0 } else { 1 }].clone()
         }
-        "floor" | "ceil" | "round" => {
-            let value = number(0)?;
-            let rounded = match canonical {
-                "floor" => value.floor(),
-                "ceil" => value.ceil(),
-                "round" => value.round(),
-                _ => unreachable!(),
-            };
-            if !rounded.is_finite() || rounded < i64::MIN as f64 || rounded >= i64::MAX as f64 {
-                return Err(format!("math helper '{name}' result is outside the integer range"));
+        "floor" | "ceil" | "round" => match &args[0] {
+            Value::Number(value) => Value::Number(*value),
+            _ => {
+                let value = number(0)?;
+                let rounded = match canonical {
+                    "floor" => value.floor(),
+                    "ceil" => value.ceil(),
+                    "round" => value.round(),
+                    _ => unreachable!(),
+                };
+                if !rounded.is_finite() || rounded < i64::MIN as f64 || rounded >= i64::MAX as f64 {
+                    return Err(format!("math helper '{name}' result is outside the integer range"));
+                }
+                Value::Number(rounded as i64)
             }
-            Value::Number(rounded as i64)
-        }
+        },
         "sqrt" => {
             let value = number(0)?;
             if value < 0.0 {
