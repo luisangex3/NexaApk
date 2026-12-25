@@ -1,4 +1,4 @@
-# CS language — 0.8.5
+# CS language — 0.8.6
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -143,6 +143,9 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 - `contains(collection, value)` — checks for an array item, map key or string substring.
 - `join(array, separator)` — joins an array containing only strings.
 - `type(value)` — returns `number`, `string`, `boolean`, `null`, `array` or `map`.
+- `range(stop)` — produce integers from zero up to (but not including) `stop`.
+- `range(start, stop)` — produce integers from `start` up to (but not including) `stop`.
+- `range(start, stop, step)` — use a positive or negative integer step for ascending or descending ranges.
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
 
@@ -227,7 +230,7 @@ for i in 3 {
 
 The `for i in N` form iterates from zero up to, but not including, N. The same `for name in value` syntax iterates array items in order, map keys in alphabetical order, or Unicode characters in a string. Each loop variable is local to the loop. A safety ceiling prevents accidental unbounded loops in this prototype.
 
-Use `break` (`romper`) to exit the nearest loop, or `continue` (`continuar`) to skip to its next iteration. Both work inside `while` and `for`, including nested `if` blocks and nested loops. The checker rejects either keyword outside a loop.
+Use `break` (`romper`) to exit the nearest loop, or `continue` (`continuar`) to skip to its next iteration. Both work inside `while` and `for`, including nested `if` blocks and nested loops. The checker rejects either keyword outside a loop. Use `for value in range(start, stop, step)` when you need a custom interval. `range` accepts one, two or three integer arguments, excludes the stop value and rejects a zero step.
 
 ## Modules and imports
 
