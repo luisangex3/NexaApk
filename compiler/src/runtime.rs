@@ -395,7 +395,7 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
             Value::String(strings.join(separator))
         }
         "type" => Value::String(match &args[0] {
-            Value::Number(_) => "number",
+            Value::Number(_) | Value::Decimal(_) => "number",
             Value::String(_) => "string",
             Value::Bool(_) => "boolean",
             Value::Null => "null",
