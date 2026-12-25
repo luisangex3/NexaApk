@@ -63,6 +63,7 @@ pub struct IrExpr {
 #[derive(Debug, Clone)]
 pub enum IrExprKind {
     Number(i64),
+    Decimal(f64),
     String(String),
     Boolean(bool),
     Null,
@@ -134,6 +135,7 @@ fn lower_function(function: &Function) -> Result<IrFunction, String> {
 fn lower_expr(expression: &Expr) -> Result<IrExpr, String> {
     let (kind, ty) = match expression {
         Expr::Number(value) => (IrExprKind::Number(*value), IrType::Number),
+        Expr::Decimal(value) => (IrExprKind::Decimal(*value), IrType::Number),
         Expr::String(value) => (IrExprKind::String(value.clone()), IrType::String),
         Expr::Bool(value) => (IrExprKind::Boolean(*value), IrType::Boolean),
         Expr::Null => (IrExprKind::Null, IrType::Null),
@@ -327,7 +329,7 @@ fn propagate_expr(
                 _ => IrType::Any,
             });
         }
-        IrExprKind::Number(_) | IrExprKind::String(_) | IrExprKind::Boolean(_) | IrExprKind::Null => {}
+        IrExprKind::Number(_) | IrExprKind::Decimal(_) | IrExprKind::String(_) | IrExprKind::Boolean(_) | IrExprKind::Null => {}
     }
 }
 
@@ -369,6 +371,19 @@ fn join_ir_types(left: IrType, right: IrType) -> IrType {
 mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
     use crate::{lexer, parser};
+
+    #[test]
+    fn lowers_decimal_literals_as_numeric_ir_values() {
+        let program = parser::parse(lexer::lex(r#"let price = 19.99"#).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::Assign { ty, value, .. } => {
+                assert_eq!(*ty, IrType::Number);
+                assert!(matches!(&value.kind, IrExprKind::Decimal(number) if *number == 19.99));
+            }
+            _ => panic!("expected decimal assignment"),
+        }
+    }
 
     #[test]
     fn lowers_typed_declarations_and_functions() {

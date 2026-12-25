@@ -392,7 +392,7 @@ fn infer(
     inferred_returns: &HashMap<String, Type>,
 ) -> Result<Type, String> {
     match expression {
-        Expr::Number(_) => Ok(Type::Number),
+        Expr::Number(_) | Expr::Decimal(_) => Ok(Type::Number),
         Expr::String(_) => Ok(Type::String),
         Expr::Bool(_) => Ok(Type::Bool),
         Expr::Null => Ok(Type::Null),
@@ -709,6 +709,18 @@ mod tests {
 
     fn check_source(source: &str) -> Result<(), String> {
         check(&parser::parse(lexer::lex(source)? )?)
+    }
+
+    #[test]
+    fn accepts_decimal_literals_and_mixed_numeric_expressions() {
+        assert!(check_source(r#"
+let price: number = 19.99
+let total: number = price + 2
+let half: number = total / 2
+if half > 10.0 {
+    print("valid")
+}
+"#).is_ok());
     }
 
     #[test]

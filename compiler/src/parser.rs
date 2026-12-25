@@ -30,6 +30,7 @@ pub enum BinaryOp {
 #[derive(Debug, Clone)]
 pub enum Expr {
     Number(i64),
+    Decimal(f64),
     String(String),
     Bool(bool),
     Null,
@@ -371,6 +372,7 @@ impl Parser {
         let token = self.advance().clone();
         let mut expr = match token.kind {
             TokenKind::Number(value) => Expr::Number(value),
+            TokenKind::Decimal(value) => Expr::Decimal(value),
             TokenKind::String(value) => Expr::String(value),
             TokenKind::True => Expr::Bool(true),
             TokenKind::False => Expr::Bool(false),

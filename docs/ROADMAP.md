@@ -68,6 +68,13 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.1 — Decimal numeric support
+- [x] Decimal literals with finite-value validation
+- [x] Mixed integer and decimal arithmetic
+- [x] Fractional division while preserving exact integer division results
+- [x] Numeric comparisons across integer and decimal values
+- [x] Decimal support in type checking, runtime and intermediate representation
+- [x] Regression tests for decimal arithmetic, indexing and type inference
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
@@ -81,5 +88,11 @@
 - [ ] Language server and editor integrations
 - [ ] Test runner and documentation generator
 
+## AI-assisted projects and Android integration (planned)
+- [ ] Add a structured AI project manifest and CS-specific generation instructions
+- [ ] Connect model output to `cs check` and `cs build` with bounded automatic repair
+- [ ] Preview generated websites inside Nexa and export editable project folders
+- [ ] Embed the Rust compiler in Android through a supported, tested bridge
+- [ ] Keep generated code in an isolated workspace with strict path and execution limits
 ## Later
 Game development, graphics, Android application tooling and additional targets.

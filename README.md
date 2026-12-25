@@ -6,12 +6,12 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.0 (compiler IR foundation)
+## Current status — 0.8.1 (decimal arithmetic + compiler IR foundation)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
 Implemented:
-- Variables, constants, integers, strings, booleans and null
+- Variables, constants, integers, decimal numbers, strings, booleans and null
 - Static type inference and pre-execution validation for known expression types
 - Explicit variable, array, map, parameter and return type annotations
 - Inferred return types for unannotated functions, including function call chains and recursive functions with concrete base cases
@@ -19,7 +19,7 @@ Implemented:
 - Relative `.cs` imports with cycle detection and project-folder isolation
 - Array and map literals, nested collections, indexed reads/writes and `for ... in` iteration
 - Collection helpers: `len`, `append`, `get`, `set`, `remove`, `keys`, `values`, `contains`, `join` and `type`
-- Arithmetic, comparisons, functions, recursion, conditions and loops
+- Mixed integer/decimal arithmetic, fractional division, comparisons, functions, recursion, conditions and loops
 - `cs run`, `cs check` and `cs --version`
 - Static HTML helpers, semantic elements and reusable components
 - Safe helpers for links, images, stylesheets and scripts
@@ -29,7 +29,7 @@ Implemented:
 - Beginner-oriented error hints for common syntax, type, name, argument and runtime mistakes\n- File/line/column diagnostics with source excerpts and caret markers for located lexer/parser errors
 - Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.8.0 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work.
+**Important:** CS 0.8.1 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. The Nexa Android AI screen is not yet connected to the CS compiler; see [the AI project-generation design](docs/AI_CODEGEN.md).
 
 ## A first program
 
@@ -92,7 +92,7 @@ In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `i
 - `cs ir <file.cs>` — validate and print the compiler's initial intermediate representation.
 - `cs build-web <file.cs> [output.html]` — generate a standalone HTML document.
 
-See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AI_CODEGEN.md](docs/AI_CODEGEN.md).
 
 ## Performance roadmap
 

@@ -8,6 +8,7 @@ const MAX_COLLECTION_ITEMS: usize = 1_000_000;
 #[derive(Debug, Clone, PartialEq)]
 enum Value {
     Number(i64),
+    Decimal(f64),
     String(String),
     Bool(bool),
     Null,
@@ -19,6 +20,7 @@ impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Value::Number(value) => write!(f, "{value}"),
+            Value::Decimal(value) => write!(f, "{value}"),
             Value::String(value) => write!(f, "{value}"),
             Value::Bool(value) => write!(f, "{value}"),
             Value::Null => write!(f, "null"),
@@ -46,6 +48,22 @@ impl std::fmt::Display for Value {
                 write!(f, "}}")
             }
         }
+    }
+}
+
+fn numeric_value(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(value) => Some(*value as f64),
+        Value::Decimal(value) => Some(*value),
+        _ => None,
+    }
+}
+
+fn decimal_result(value: f64) -> Result<Value, String> {
+    if value.is_finite() {
+        Ok(Value::Decimal(value))
+    } else {
+        Err("decimal overflow".into())
     }
 }
 
@@ -377,7 +395,7 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
             Value::String(strings.join(separator))
         }
         "type" => Value::String(match &args[0] {
-            Value::Number(_) => "number",
+            Value::Number(_) | Value::Decimal(_) => "number",
             Value::String(_) => "string",
             Value::Bool(_) => "boolean",
             Value::Null => "null",
@@ -527,6 +545,7 @@ impl Runtime {
     fn evaluate(&mut self, expr: &Expr) -> Result<Value, String> {
         match expr {
             Expr::Number(value) => Ok(Value::Number(*value)),
+            Expr::Decimal(value) => Ok(Value::Decimal(*value)),
             Expr::String(value) => Ok(Value::String(value.clone())),
             Expr::Bool(value) => Ok(Value::Bool(*value)),
             Expr::Null => Ok(Value::Null),
@@ -571,8 +590,9 @@ impl Runtime {
                 match (operator, value) {
                     (UnaryOp::Negate, Value::Number(number)) =>
                         number.checked_neg().map(Value::Number).ok_or_else(|| "integer overflow".into()),
+                    (UnaryOp::Negate, Value::Decimal(number)) => decimal_result(-number),
                     (UnaryOp::Not, Value::Bool(value)) => Ok(Value::Bool(!value)),
-                    (UnaryOp::Negate, _) => Err("unary '-' requires an integer".into()),
+                    (UnaryOp::Negate, _) => Err("unary '-' requires a number".into()),
                     (UnaryOp::Not, _) => Err("'!' requires a boolean".into()),
                 }
             }
@@ -647,40 +667,74 @@ impl Runtime {
     fn binary_operation(left: Value, operator: &BinaryOp, right: Value) -> Result<Value, String> {
         use BinaryOp::*;
         match operator {
-            Equal => Ok(Value::Bool(left == right)),
-            NotEqual => Ok(Value::Bool(left != right)),
+            Equal | NotEqual => {
+                let equal = match (&left, &right) {
+                    (Value::Number(_), Value::Decimal(_)) | (Value::Decimal(_), Value::Number(_)) => {
+                        numeric_value(&left) == numeric_value(&right)
+                    }
+                    _ => left == right,
+                };
+                Ok(Value::Bool(if matches!(*operator, Equal) { equal } else { !equal }))
+            }
             Add => match (left, right) {
                 (Value::Number(a), Value::Number(b)) =>
                     a.checked_add(b).map(Value::Number).ok_or_else(|| "integer overflow".into()),
                 (Value::String(a), Value::String(b)) => Ok(Value::String(a + &b)),
-                _ => Err("'+' requires two integers or two strings".into()),
+                (left, right) => match (numeric_value(&left), numeric_value(&right)) {
+                    (Some(a), Some(b)) => decimal_result(a + b),
+                    _ => Err("'+' requires two numbers or two strings".into()),
+                },
             },
-            Subtract | Multiply | Divide | Remainder => {
-                let (a, b) = match (left, right) {
-                    (Value::Number(a), Value::Number(b)) => (a, b),
-                    _ => return Err("arithmetic operators require integers".into()),
-                };
-                let result = match operator {
-                    Subtract => a.checked_sub(b),
-                    Multiply => a.checked_mul(b),
-                    Divide => {
-                        if b == 0 { return Err("division by zero".into()); }
-                        a.checked_div(b)
+            Subtract | Multiply | Divide | Remainder => match (left, right) {
+                (Value::Number(a), Value::Number(b)) => {
+                    match operator {
+                        Subtract => a.checked_sub(b).map(Value::Number).ok_or_else(|| "integer overflow".into()),
+                        Multiply => a.checked_mul(b).map(Value::Number).ok_or_else(|| "integer overflow".into()),
+                        Divide => {
+                            if b == 0 { return Err("division by zero".into()); }
+                            let remainder = a.checked_rem(b).ok_or_else(|| "integer overflow".to_owned())?;
+                            if remainder == 0 {
+                                a.checked_div(b).map(Value::Number).ok_or_else(|| "integer overflow".into())
+                            } else {
+                                decimal_result(a as f64 / b as f64)
+                            }
+                        }
+                        Remainder => {
+                            if b == 0 { return Err("remainder by zero".into()); }
+                            a.checked_rem(b).map(Value::Number).ok_or_else(|| "integer overflow".into())
+                        }
+                        _ => unreachable!(),
                     }
-                    Remainder => {
-                        if b == 0 { return Err("remainder by zero".into()); }
-                        a.checked_rem(b)
-                    }
-                    _ => unreachable!(),
-                };
-                result.map(Value::Number).ok_or_else(|| "integer overflow".into())
-            }
+                }
+                (left, right) => {
+                    let a = numeric_value(&left).ok_or_else(|| "arithmetic operators require numbers".to_owned())?;
+                    let b = numeric_value(&right).ok_or_else(|| "arithmetic operators require numbers".to_owned())?;
+                    let result = match operator {
+                        Subtract => a - b,
+                        Multiply => a * b,
+                        Divide => {
+                            if b == 0.0 { return Err("division by zero".into()); }
+                            a / b
+                        }
+                        Remainder => {
+                            if b == 0.0 { return Err("remainder by zero".into()); }
+                            a % b
+                        }
+                        _ => unreachable!(),
+                    };
+                    decimal_result(result)
+                }
+            },
             Less | LessEqual | Greater | GreaterEqual => {
-                let ordering = match (left, right) {
-                    (Value::Number(a), Value::Number(b)) => a.partial_cmp(&b),
-                    (Value::String(a), Value::String(b)) => a.partial_cmp(&b),
-                    _ => return Err("comparison requires two integers or two strings".into()),
-                }.expect("comparison is defined for supported values");
+                let ordering = match (&left, &right) {
+                    (Value::Number(a), Value::Number(b)) => Some(a.cmp(b)),
+                    (Value::Decimal(a), Value::Decimal(b)) => a.partial_cmp(b),
+                    (Value::String(a), Value::String(b)) => a.partial_cmp(b),
+                    _ => match (numeric_value(&left), numeric_value(&right)) {
+                        (Some(a), Some(b)) => a.partial_cmp(&b),
+                        _ => return Err("comparison requires two numbers or two strings".into()),
+                    },
+                }.ok_or_else(|| "comparison requires finite numbers or two strings".to_owned())?;
                 let result = match operator {
                     Less => ordering.is_lt(),
                     LessEqual => !ordering.is_gt(),
@@ -804,6 +858,39 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn decimal_math_supports_mixed_numbers_and_fractional_division() {
+        let source = r#"
+price = 19.99
+discount = 2.50
+print(price + discount)
+print(5 / 2)
+print(12.0 / 4.0)
+print(-1.25 * 2)
+print(10 % 4.0)
+print(1 == 1.0)
+print(1.5 < 2)
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "22.49", "2.5", "3", "-2.5", "2", "true", "true"
+        ]);
+    }
+
+    #[test]
+    fn integer_arithmetic_keeps_exact_integer_results() {
+        assert_eq!(execute(r#"print(10 / 2)
+print(10 % 3)"#).unwrap(), vec!["5", "1"]);
+    }
+
+    #[test]
+    fn decimal_values_cannot_be_used_as_array_indexes() {
+        assert_eq!(
+            execute(r#"items = [10, 20]
+print(items[1.0])"#),
+            Err("array index must be an integer".into())
+        );
     }
 
     #[test]
