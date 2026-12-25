@@ -1,5 +1,22 @@
 use crate::lexer::{Token, TokenKind};
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum TypeName {
+    Number,
+    String,
+    Boolean,
+    Null,
+    Array(Box<TypeName>),
+    Map(Box<TypeName>),
+    Any,
+}
+
+#[derive(Debug, Clone)]
+pub struct Parameter {
+    pub name: String,
+    pub annotation: Option<TypeName>,
+}
+
 #[derive(Debug, Clone)]
 pub enum UnaryOp { Negate, Not }
 
@@ -28,14 +45,21 @@ pub enum Expr {
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
-    pub params: Vec<String>,
+    pub params: Vec<Parameter>,
+    pub return_type: Option<TypeName>,
     pub body: Vec<Statement>,
 }
 
 #[derive(Debug, Clone)]
 pub enum Statement {
-    Assign { name: String, value: Expr, constant: bool },
+    Assign {
+        name: String,
+        value: Expr,
+        constant: bool,
+        annotation: Option<TypeName>,
+    },
     IndexAssign { name: String, index: Expr, value: Expr },
+    Import(String),
     Print(Expr),
     Function(Function),
     Return(Expr),
@@ -71,6 +95,15 @@ impl Parser {
     }
 
     fn statement(&mut self) -> Result<Statement, String> {
+        if self.matches(&TokenKind::Import) {
+            return match self.advance().kind.clone() {
+                TokenKind::String(path) => {
+                    if path.trim().is_empty() { return self.error("import path cannot be empty"); }
+                    Ok(Statement::Import(path))
+                }
+                _ => self.error("expected a quoted file path after import"),
+            };
+        }
         if self.matches(&TokenKind::Print) {
             self.consume(&TokenKind::LeftParen, "expected '(' after print")?;
             let value = self.expression()?;
@@ -90,21 +123,34 @@ impl Parser {
         if self.matches(&TokenKind::While) { return self.while_statement(); }
         if self.matches(&TokenKind::For) { return self.for_statement(); }
         if self.matches(&TokenKind::Let) {
-            let name = self.identifier("expected a variable name after let")?;
-            self.consume(&TokenKind::Equal, "expected '=' after variable name")?;
-            return Ok(Statement::Assign { name, value: self.expression()?, constant: false });
+            return self.variable_declaration(false);
         }
         if self.matches(&TokenKind::Const) {
-            let name = self.identifier("expected a variable name after const")?;
-            self.consume(&TokenKind::Equal, "expected '=' after constant name")?;
-            return Ok(Statement::Assign { name, value: self.expression()?, constant: true });
+            return self.variable_declaration(true);
         }
 
         if let TokenKind::Identifier(name) = self.peek().kind.clone() {
             if self.check_next(&TokenKind::Equal) {
                 self.advance();
                 self.advance();
-                return Ok(Statement::Assign { name, value: self.expression()?, constant: false });
+                return Ok(Statement::Assign {
+                    name,
+                    value: self.expression()?,
+                    constant: false,
+                    annotation: None,
+                });
+            }
+            if self.check_next(&TokenKind::Colon) {
+                self.advance();
+                self.advance();
+                let annotation = self.type_annotation()?;
+                self.consume(&TokenKind::Equal, "expected '=' after variable type annotation")?;
+                return Ok(Statement::Assign {
+                    name,
+                    value: self.expression()?,
+                    constant: false,
+                    annotation: Some(annotation),
+                });
             }
             if self.check_next(&TokenKind::LeftBracket) {
                 let target = self.expression()?;
@@ -124,21 +170,83 @@ impl Parser {
         Ok(Statement::Expression(self.expression()?))
     }
 
+    fn variable_declaration(&mut self, constant: bool) -> Result<Statement, String> {
+        let name = self.identifier("expected a variable name after declaration keyword")?;
+        let annotation = if self.matches(&TokenKind::Colon) {
+            Some(self.type_annotation()?)
+        } else {
+            None
+        };
+        self.consume(&TokenKind::Equal, "expected '=' after variable declaration")?;
+        Ok(Statement::Assign { name, value: self.expression()?, constant, annotation })
+    }
+
+    fn type_annotation(&mut self) -> Result<TypeName, String> {
+        let raw = self.identifier("expected a type name")?;
+        let name = raw.to_ascii_lowercase();
+        match name.as_str() {
+            "number" | "int" | "integer" => Ok(TypeName::Number),
+            "string" | "str" => Ok(TypeName::String),
+            "boolean" | "bool" => Ok(TypeName::Boolean),
+            "null" | "void" => Ok(TypeName::Null),
+            "any" => Ok(TypeName::Any),
+            "array" | "list" => {
+                let inner = if self.matches(&TokenKind::Less) {
+                    let item_type = self.type_annotation()?;
+                    self.consume(&TokenKind::Greater, "expected '>' after array item type")?;
+                    item_type
+                } else {
+                    TypeName::Any
+                };
+                Ok(TypeName::Array(Box::new(inner)))
+            }
+            "map" | "object" => {
+                let value_type = if self.matches(&TokenKind::Less) {
+                    let key_type = self.type_annotation()?;
+                    if key_type != TypeName::String {
+                        return self.error("map key type must be string");
+                    }
+                    self.consume(&TokenKind::Comma, "expected ',' between map key and value types")?;
+                    let value_type = self.type_annotation()?;
+                    self.consume(&TokenKind::Greater, "expected '>' after map value type")?;
+                    value_type
+                } else {
+                    TypeName::Any
+                };
+                Ok(TypeName::Map(Box::new(value_type)))
+            }
+            _ => self.error(&format!("unknown type '{raw}'")),
+        }
+    }
+
     fn function(&mut self) -> Result<Statement, String> {
         let name = self.identifier("expected a function name after fn")?;
         self.consume(&TokenKind::LeftParen, "expected '(' after function name")?;
         let mut params = Vec::new();
         if !self.check(&TokenKind::RightParen) {
             loop {
-                let param = self.identifier("expected a parameter name")?;
-                if params.contains(&param) { return self.error("duplicate parameter name"); }
-                params.push(param);
+                let param_name = self.identifier("expected a parameter name")?;
+                if params.iter().any(|param: &Parameter| param.name == param_name) {
+                    return self.error("duplicate parameter name");
+                }
+                let annotation = if self.matches(&TokenKind::Colon) {
+                    Some(self.type_annotation()?)
+                } else {
+                    None
+                };
+                params.push(Parameter { name: param_name, annotation });
                 if !self.matches(&TokenKind::Comma) { break; }
+                self.skip_newlines();
             }
         }
         self.consume(&TokenKind::RightParen, "expected ')' after parameters")?;
+        let return_type = if self.matches(&TokenKind::Arrow) {
+            Some(self.type_annotation()?)
+        } else {
+            None
+        };
         let body = self.block()?;
-        Ok(Statement::Function(Function { name, params, body }))
+        Ok(Statement::Function(Function { name, params, return_type, body }))
     }
 
     fn if_statement(&mut self) -> Result<Statement, String> {
