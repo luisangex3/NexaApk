@@ -37,7 +37,11 @@ impl std::fmt::Display for Value {
                 write!(f, "{{")?;
                 for (index, (key, value)) in values.iter().enumerate() {
                     if index > 0 { write!(f, ", ")?; }
-                    write!(f, "{:?}: {}", key, value)?;
+                    write!(f, "{:?}: ", key)?;
+                    match value {
+                        Value::String(text) => write!(f, "{:?}", text)?,
+                        _ => write!(f, "{value}")?,
+                    }
                 }
                 write!(f, "}}")
             }
