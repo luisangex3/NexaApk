@@ -350,6 +350,94 @@ fn from_json_value(value: serde_json::Value) -> Result<Value, String> {
     }
 }
 
+fn math_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+    let canonical = match name {
+        "abs" | "absoluto" => "abs",
+        "min" | "minimo" => "min",
+        "max" | "maximo" => "max",
+        "floor" | "piso" => "floor",
+        "ceil" | "techo" => "ceil",
+        "round" | "redondear" => "round",
+        "sqrt" | "raiz" => "sqrt",
+        "pow" | "potencia" => "pow",
+        "clamp" | "limitar" => "clamp",
+        _ => return Ok(None),
+    };
+
+    let expected = match canonical {
+        "abs" | "floor" | "ceil" | "round" | "sqrt" => 1,
+        "min" | "max" | "pow" => 2,
+        "clamp" => 3,
+        _ => unreachable!(),
+    };
+    if args.len() != expected {
+        return Err(format!(
+            "math helper '{name}' expects {expected} argument(s), got {}",
+            args.len()
+        ));
+    }
+
+    let number = |index: usize| -> Result<f64, String> {
+        numeric_value(&args[index])
+            .ok_or_else(|| format!("math helper '{name}' accepts numbers only"))
+    };
+
+    let result = match canonical {
+        "abs" => match &args[0] {
+            Value::Number(value) => Value::Number(
+                value.checked_abs().ok_or_else(|| "integer overflow in abs()".to_owned())?
+            ),
+            Value::Decimal(value) => decimal_result(value.abs())?,
+            _ => return Err(format!("math helper '{name}' accepts numbers only")),
+        },
+        "min" | "max" => {
+            let left = number(0)?;
+            let right = number(1)?;
+            let choose_left = if canonical == "min" { left <= right } else { left >= right };
+            args[if choose_left { 0 } else { 1 }].clone()
+        }
+        "floor" | "ceil" | "round" => {
+            let value = number(0)?;
+            let rounded = match canonical {
+                "floor" => value.floor(),
+                "ceil" => value.ceil(),
+                "round" => value.round(),
+                _ => unreachable!(),
+            };
+            if !rounded.is_finite() || rounded < i64::MIN as f64 || rounded >= i64::MAX as f64 {
+                return Err(format!("math helper '{name}' result is outside the integer range"));
+            }
+            Value::Number(rounded as i64)
+        }
+        "sqrt" => {
+            let value = number(0)?;
+            if value < 0.0 {
+                return Err("sqrt() cannot accept a negative number".into());
+            }
+            decimal_result(value.sqrt())?
+        }
+        "pow" => {
+            let base = number(0)?;
+            let exponent = number(1)?;
+            decimal_result(base.powf(exponent))?
+        }
+        "clamp" => {
+            let value = number(0)?;
+            let minimum = number(1)?;
+            let maximum = number(2)?;
+            if minimum > maximum {
+                return Err("clamp() minimum cannot be greater than maximum".into());
+            }
+            if value < minimum { args[1].clone() }
+            else if value > maximum { args[2].clone() }
+            else { args[0].clone() }
+        }
+        _ => unreachable!(),
+    };
+
+    Ok(Some(result))
+}
+
 fn json_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
     let canonical = match name {
         "json_parse" | "parse_json" | "analizar_json" => "parse",
@@ -790,6 +878,7 @@ impl Runtime {
         let mut values = Vec::with_capacity(args.len());
         for arg in args { values.push(self.evaluate(arg)?); }
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
+        if let Some(value) = math_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = json_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = collection_builtin(name, &values)? { return Ok(value); }
         if name == "page" {
@@ -1022,6 +1111,32 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn math_helpers_cover_common_numeric_operations() {
+        let source = r#"
+print(abs(-10))
+print(absoluto(-2.5))
+print(min(4, 2.5))
+print(max(4, 2.5))
+print(floor(2.9))
+print(ceil(2.1))
+print(round(2.6))
+print(sqrt(9))
+print(pow(2, 3))
+print(clamp(15, 0, 10))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "10", "2.5", "2.5", "4", "2", "3", "3", "3", "8", "10"
+        ]);
+    }
+
+    #[test]
+    fn math_helpers_reject_invalid_domains_and_ranges() {
+        assert_eq!(execute("print(sqrt(-1))").unwrap_err(), "sqrt() cannot accept a negative number");
+        assert_eq!(execute("print(clamp(5, 10, 0))").unwrap_err(), "clamp() minimum cannot be greater than maximum");
+        assert_eq!(execute("print(abs(\"not a number\"))").unwrap_err(), "math helper 'abs' accepts numbers only");
     }
 
     #[test]
