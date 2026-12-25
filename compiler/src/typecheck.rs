@@ -607,4 +607,41 @@ for item in items {
 "#).is_ok());
         assert!(check_source(r#"print(page("CS", main(h1("Hello"))))"#).is_ok());
     }
+
+    #[test]
+    fn validates_typed_variables_and_function_signatures() {
+        assert!(check_source(r#"
+let age: number = 20
+const name: string = "Ada"
+let scores: array<number> = [10, 20, 30]
+let profile: map<string, any> = {"name": name, "active": true}
+
+fn add(a: number, b: number) -> number {
+    return a + b
+}
+
+print(add(age, scores[0]))
+print(profile["name"])
+"#).is_ok());
+
+        assert!(check_source(r#"let age: number = "twenty""#).unwrap_err().contains("declaration of 'age'"));
+        assert!(check_source(r#"fn add(a: number) -> number {
+    return "not a number"
+}"#).unwrap_err().contains("function return"));
+        assert!(check_source(r#"fn add(a: number) -> number {
+    return a
+}
+print(add("wrong"))"#).unwrap_err().contains("argument 'a'"));
+    }
+
+    #[test]
+    fn typed_collections_reject_wrong_item_updates_and_reassignments() {
+        assert!(check_source(r#"let scores: array<number> = [1, 2]
+scores[0] = "bad""#).unwrap_err().contains("array item assignment"));
+        assert!(check_source(r#"let profile: map<string, number> = {"age": 20}
+profile["age"] = "old""#).unwrap_err().contains("map value assignment"));
+        assert!(check_source(r#"let active: boolean = true
+active = 1"#).unwrap_err().contains("assignment to 'active'"));
+    }
+
 }
