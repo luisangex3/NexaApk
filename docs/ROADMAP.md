@@ -68,6 +68,13 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.3 — JSON interoperability
+- [x] Parse JSON strings into CS maps, arrays and scalar values
+- [x] Serialize CS values into compact JSON
+- [x] Pretty-print JSON with deterministic object-key order
+- [x] Reject invalid JSON and wrong argument types
+- [x] Enforce collection size limits during conversion
+- [x] Runtime and static type-checking regression tests
 ## 0.8.2 — Text standard library
 - [x] Unicode-aware uppercase and lowercase conversion
 - [x] Whitespace trimming
