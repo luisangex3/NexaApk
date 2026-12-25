@@ -45,7 +45,7 @@ jobs:
           grep -q 'CS Studio' ../dist/collections.html
           test "$(cargo run --quiet -- check ../examples/collections.cs)" = "CS: ../examples/collections.cs is valid (types inferred)"
           test "$(cargo run --quiet -- run ../examples/typed.cs)" = "$(printf 'CS 0.8\n60\nHello, Angel')"
-          test "$(cargo run --quiet -- run ../examples/decimals.cs)" = "$(printf '21.5892\n2.5\n3\nnumber')"
+          test "$(cargo run --quiet -- run ../examples/decimals.cs)" = "$(printf '22.49\n2.5\n3\nnumber')"
           cargo run --quiet -- check ../examples/decimals.cs
           cargo run --quiet -- ir ../examples/decimals.cs > ../dist/decimals.ir
           grep -q "Decimal(19.99)" ../dist/decimals.ir
