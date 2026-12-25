@@ -13,7 +13,7 @@ use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.8.7\n\n\
+        "CS language toolchain 0.8.8\n\n\
          Usage:\n  cs run <file.cs> [args...]\n  cs check <file.cs>\n  cs ir <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs new <project-folder>\n  cs build [project-folder]\n  cs dev [project-folder]\n  cs --version"
     );
 }
@@ -21,7 +21,7 @@ fn usage() {
 fn run_cli() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
-        println!("cs 0.8.7 (sandboxed file IO + CLI arguments + ranges)");
+        println!("cs 0.8.8 (collections + sandboxed file IO + CLI arguments)");
         return Ok(());
     }
 
