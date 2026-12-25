@@ -392,7 +392,7 @@ fn infer(
     inferred_returns: &HashMap<String, Type>,
 ) -> Result<Type, String> {
     match expression {
-        Expr::Number(_) => Ok(Type::Number),
+        Expr::Number(_) | Expr::Decimal(_) => Ok(Type::Number),
         Expr::String(_) => Ok(Type::String),
         Expr::Bool(_) => Ok(Type::Bool),
         Expr::Null => Ok(Type::Null),
