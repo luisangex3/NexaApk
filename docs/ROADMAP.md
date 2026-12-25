@@ -60,7 +60,9 @@
 - [x] Iterative return-type inference across user-defined function calls
 - [x] Infer recursive function returns when a concrete base case is available
 - [x] Merge branch return types and account for possible fallthrough
-- [ ] Typed intermediate representation
+- [x] Initial typed IR data model and AST lowering for expressions, functions, collections and control flow
+- [ ] Complete semantic type propagation into IR
+- [ ] Typed intermediate representation with explicit control-flow blocks
 - [ ] LLVM native backend
 - [ ] Release optimization levels and profiling
 - [ ] Memory ownership/safety model
