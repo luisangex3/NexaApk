@@ -546,13 +546,17 @@ fn collection_value_key(value: &Value) -> Result<String, String> {
         Value::Null => "null".into(),
         Value::Array(items) => {
             let parts = items.iter().map(collection_value_key).collect::<Result<Vec<_>, _>>()?;
-            format!("array:[{}]", parts.join("|"))
+            let encoded = parts.iter().map(|part| format!("{}:{part}", part.len())).collect::<String>();
+            format!("array:{}:{encoded}", parts.len())
         }
         Value::Map(items) => {
             let parts = items.iter().map(|(key, value)| {
-                Ok(format!("{}={}", serde_json::to_string(key).map_err(|error| error.to_string())?, collection_value_key(value)?))
+                let key = serde_json::to_string(key).map_err(|error| error.to_string())?;
+                let value = collection_value_key(value)?;
+                Ok(format!("{}:{key}{}:{value}", key.len(), value.len()))
             }).collect::<Result<Vec<_>, String>>()?;
-            format!("map:{{{}}}", parts.join("|"))
+            let encoded = parts.concat();
+            format!("map:{}:{encoded}", parts.len())
         }
     })
 }
