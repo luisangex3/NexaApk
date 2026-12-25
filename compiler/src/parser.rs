@@ -514,6 +514,17 @@ print("after")
         assert_eq!(program.len(), 2);
     }
     #[test]
+    fn parses_all_arguments_in_calls_without_dropping_extras() {
+        let program = parse(lexer::lex("print(range(1, 2, 3, 4))").unwrap()).unwrap();
+        match &program[0] {
+            Statement::Print(Expr::Call(name, arguments)) => {
+                assert_eq!(name, "range");
+                assert_eq!(arguments.len(), 4);
+            }
+            _ => panic!("expected print of function call"),
+        }
+    }
+    #[test]
     fn parses_break_and_continue_keywords_in_both_languages() {
         let source = r#"
 while true {
