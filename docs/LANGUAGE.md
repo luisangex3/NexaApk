@@ -74,7 +74,7 @@ After parsing and static checking, CS now lowers the source AST into an initial 
 
 When CS finds a common mistake, it keeps the original error and adds a short `Help:` hint with a suggested correction. For example, using an undefined variable explains that it must be declared first; a type mismatch explains that the values in the operation must be compatible; and an unclosed text string reminds you to add the closing quote.
 
-Syntax errors include their line and column when the parser can identify them. Some semantic type errors do not yet include a source line because the current syntax tree does not retain source spans; adding precise locations for every diagnostic is planned.
+Lexer and parser errors now include the file, line, column, the relevant source line and a caret pointing to the error. Errors originating in imported files are not shown against the wrong file. Some semantic type-checking and runtime errors still lack exact source spans because AST expressions and statements do not yet retain locations; that is a separate compiler-pipeline improvement.
 
 ## Values and operators
 
