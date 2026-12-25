@@ -535,6 +535,31 @@ fn infer_call(
         .map(|argument| infer(argument, environment, functions, inferred_returns))
         .collect::<Result<Vec<_>, _>>()?;
 
+    // User-defined functions shadow built-ins with the same name.
+    if let Some(function) = functions.get(name) {
+        if arguments.len() != function.params.len() {
+            return Err(format!(
+                "function '{name}' expects {} argument(s), got {}",
+                function.params.len(),
+                arguments.len()
+            ));
+        }
+        for (index, parameter) in function.params.iter().enumerate() {
+            if let Some(annotation) = &parameter.annotation {
+                let expected = Type::from_name(annotation);
+                require_type(
+                    &argument_types[index],
+                    &expected,
+                    &format!("argument '{}' of function '{name}'", parameter.name),
+                )?;
+            }
+        }
+        return Ok(function.return_type.as_ref()
+            .map(Type::from_name)
+            .or_else(|| inferred_returns.get(name).cloned())
+            .unwrap_or(Type::Unknown));
+    }
+
     let (minimum, maximum, result) = match name {
         "page" => (2, 2, Type::String),
         "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" |
@@ -564,6 +589,8 @@ fn infer_call(
         "argc" | "cantidad_argumentos" => (0, 0, Type::Number),
         "arg" | "argumento" => (1, 1, Type::Any),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
+        "reverse" | "invertir" | "sort" | "ordenar" | "sum" | "suma" | "average" | "promedio" | "unique" | "unicos" => (1, 1, Type::Any),
+        "slice" | "subarreglo" => (2, 3, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
         "set" => (3, 3, Type::Any),
@@ -618,6 +645,37 @@ fn infer_call(
         }
         "arg" | "argumento" => {
             require_type(&argument_types[0], &Type::Number, "argument index")?;
+        }
+        "reverse" | "invertir" | "slice" | "subarreglo" => {
+            match &argument_types[0] {
+                Type::Array(_) | Type::String | Type::Any | Type::Unknown => {}
+                other => return Err(format!("{name}() expects an array or string, found {}", other.label())),
+            }
+            for argument in argument_types.iter().skip(1) {
+                require_type(argument, &Type::Number, &format!("{name}() index"))?;
+            }
+            return Ok(argument_types[0].clone());
+        }
+        "sort" | "ordenar" | "unique" | "unicos" => {
+            match &argument_types[0] {
+                Type::Array(item) => {
+                    if matches!(name, "sort" | "ordenar") && !matches!(item.as_ref(), Type::Number | Type::String | Type::Any | Type::Unknown) {
+                        return Err("sort() expects an array of numbers or strings".into());
+                    }
+                    return Ok(argument_types[0].clone());
+                }
+                Type::Any | Type::Unknown => return Ok(Type::Any),
+                other => return Err(format!("{name}() expects an array, found {}", other.label())),
+            }
+        }
+        "sum" | "suma" | "average" | "promedio" => {
+            match &argument_types[0] {
+                Type::Array(item) if matches!(item.as_ref(), Type::Number | Type::Any | Type::Unknown) => {}
+                Type::Array(_) => return Err(format!("{name}() expects an array of numbers")),
+                Type::Any | Type::Unknown => {}
+                other => return Err(format!("{name}() expects an array, found {}", other.label())),
+            }
+            return Ok(Type::Number);
         }
         "range" => {
             for argument in &argument_types {
@@ -795,6 +853,32 @@ let first: any = arg(0)
         assert!(check_source("print(read_text(42))").unwrap_err().contains("file path"));
         assert!(check_source(r#"print(write_text("a", 2))"#).unwrap_err().contains("file content"));
         assert!(check_source(r#"print(arg("first"))"#).unwrap_err().contains("argument index"));
+    }
+
+    #[test]
+    fn user_functions_can_shadow_builtin_names() {
+        assert!(check_source(r#"
+fn sum(left: number, right: number) -> number {
+    return left + right
+}
+let total: number = sum(20, 22)
+"#).is_ok());
+    }
+
+    #[test]
+    fn infers_collection_transformations_and_numeric_reductions() {
+        assert!(check_source(r#"
+let values: array<number> = reverse([1, 2, 3])
+let middle: array<number> = slice(values, 1, 2)
+let sorted: array<number> = sort(values)
+let distinct: array<number> = unique(values)
+let total: number = sum(values)
+let mean: number = average(values)
+let letters: string = reverse("CS")
+"#).is_ok());
+        assert!(check_source("print(sort(42))").unwrap_err().contains("expects an array"));
+        assert!(check_source(r#"print(sum(["one"]))"#).unwrap_err().contains("expects an array of numbers"));
+        assert!(check_source("print(slice(42, 0))").unwrap_err().contains("expects an array or string"));
     }
 
     #[test]

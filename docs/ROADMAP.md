@@ -75,6 +75,15 @@
 - [x] Limit text files to 5 MiB and directory listings to 10,000 entries
 - [x] Expose command-line arguments through `args`, `argc` and `arg`
 - [x] Static type signatures, runtime tests and runnable examples
+## 0.8.8 — Collection standard library
+- [x] Reverse arrays and Unicode strings
+- [x] Slice arrays and strings with negative indexes and an exclusive end
+- [x] Sort homogeneous arrays of numbers or strings
+- [x] Sum and average numeric arrays
+- [x] Remove duplicates while preserving original order, including nested values
+- [x] Static type checking and IR propagation for collection helper results
+- [x] Preserve user-defined function names by prioritizing user functions over built-ins
+- [x] Runtime, type-checker and IR regression tests
 ## 0.8.6 — Numeric ranges
 - [x] `range(stop)` from zero to stop (exclusive)
 - [x] `range(start, stop)` for custom bounds

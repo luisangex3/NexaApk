@@ -1,4 +1,4 @@
-# CS language — 0.8.7
+# CS language — 0.8.8
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -146,8 +146,14 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 - `range(stop)` — produce integers from zero up to (but not including) `stop`.
 - `range(start, stop)` — produce integers from `start` up to (but not including) `stop`.
 - `range(start, stop, step)` — use a positive or negative integer step for ascending or descending ranges.
+- `reverse(value)` / `invertir(value)` — return an array or Unicode string in reverse order.
+- `slice(value, start, end)` / `subarreglo(...)` — return a selected section; `end` is exclusive and may be omitted.
+- `sort(array)` / `ordenar(array)` — return a sorted copy of an array containing only numbers or only strings.
+- `sum(array)` / `suma(array)` — add numeric items, retaining integer results when possible.
+- `average(array)` / `promedio(array)` — calculate the arithmetic mean of a non-empty numeric array.
+- `unique(array)` / `unicos(array)` — remove duplicates while preserving first occurrence and original order.
 
-Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
+Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items. Slice indexes are integers; negative indexes count from the end and the end index is exclusive. String reversal and slicing operate on Unicode code points. Sorting accepts homogeneous number or string arrays; sum and average require numeric arrays.
 
 ## File and command-line helpers
 

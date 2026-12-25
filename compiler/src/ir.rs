@@ -323,10 +323,12 @@ fn propagate_expr(
             propagate_expr(right, variables, functions);
         }
         IrExprKind::Call(name, arguments) => {
-            for argument in arguments { propagate_expr(argument, variables, functions); }
+            for argument in arguments.iter_mut() { propagate_expr(argument, variables, functions); }
             expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
-                "len" => IrType::Number,
+                "len" | "sum" | "suma" | "average" | "promedio" => IrType::Number,
                 "range" => IrType::Array(Box::new(IrType::Number)),
+                "reverse" | "invertir" | "slice" | "subarreglo" | "sort" | "ordenar" | "unique" | "unicos" =>
+                    arguments.first().map(|argument| argument.ty.clone()).unwrap_or(IrType::Any),
                 "args" | "argumentos" | "list_dir" | "listar_carpeta" => IrType::Array(Box::new(IrType::String)),
                 "argc" | "cantidad_argumentos" => IrType::Number,
                 "read_text" | "leer_texto" => IrType::String,
@@ -402,6 +404,22 @@ count = argc()
         assert_eq!(types.get("saved"), Some(&IrType::Boolean));
         assert_eq!(types.get("count"), Some(&IrType::Number));
     }
+    #[test]
+    fn propagates_types_for_collection_helpers() {
+        let source = r#"
+values = [3, 1, 2]
+sorted = sort(values)
+reversed = reverse(sorted)
+part = slice(reversed, 0, 2)
+total = sum(part)
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        assert!(matches!(&ir.statements[1], IrStatement::Assign { ty: IrType::Array(_), .. }));
+        assert!(matches!(&ir.statements[3], IrStatement::Assign { ty: IrType::Array(_), .. }));
+        assert!(matches!(&ir.statements[4], IrStatement::Assign { ty: IrType::Number, .. }));
+    }
+
     #[test]
     fn infers_range_calls_as_numeric_arrays_in_ir() {
         let program = parser::parse(lexer::lex("values = range(5)").unwrap()).unwrap();
