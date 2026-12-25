@@ -138,10 +138,23 @@ impl Environment {
 enum Flow { Continue, Break, LoopContinue, Return(Value) }
 
 pub fn run(program: &Program) -> Result<Vec<String>, String> {
+    let workspace = std::env::current_dir()
+        .map_err(|error| format!("cannot resolve current directory: {error}"))?;
+    run_in_workspace(program, &workspace, &[])
+}
+
+pub fn run_in_workspace(program: &Program, workspace: &Path, arguments: &[String]) -> Result<Vec<String>, String> {
+    let workspace = fs::canonicalize(workspace)
+        .map_err(|error| format!("cannot resolve CS workspace: {error}"))?;
+    if !workspace.is_dir() {
+        return Err("CS workspace must be a directory".into());
+    }
     let mut runtime = Runtime {
         environment: Environment::new(),
         functions: HashMap::new(),
         output: Vec::new(),
+        workspace,
+        arguments: arguments.to_vec(),
     };
     runtime.execute(program)?;
     Ok(runtime.output)
@@ -919,6 +932,8 @@ struct Runtime {
     environment: Environment,
     functions: HashMap<String, Function>,
     output: Vec<String>,
+    workspace: PathBuf,
+    arguments: Vec<String>,
 }
 
 impl Runtime {
