@@ -110,7 +110,10 @@ impl Runtime {
                         self.environment.assign(name, evaluated)?;
                     }
                 }
-                Statement::Print(value) => self.output.push(self.evaluate(value)?.to_string()),
+                Statement::Print(value) => {
+                    let output = self.evaluate(value)?.to_string();
+                    self.output.push(output);
+                }
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
                 Statement::If { condition, then_body, else_body } => {
