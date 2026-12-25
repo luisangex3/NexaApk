@@ -68,6 +68,13 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.1 — Decimal numeric support
+- [x] Decimal literals with finite-value validation
+- [x] Mixed integer and decimal arithmetic
+- [x] Fractional division while preserving exact integer division results
+- [x] Numeric comparisons across integer and decimal values
+- [x] Decimal support in type checking, runtime and intermediate representation
+- [x] Regression tests for decimal arithmetic, indexing and type inference
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
