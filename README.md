@@ -2,55 +2,51 @@
 
 **Simple to write. Powerful by design.**
 
-CS is an experimental, general-purpose programming language focused on a concise syntax and a practical path to high-performance software.
+CS is an experimental, general-purpose programming language focused on concise syntax and a practical path to high-performance software.
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.2
+## Current status — 0.3
 
-The repository contains a Rust-based interpreter prototype with:
-- Variables and constants
-- Integers, strings, booleans and null
-- Arithmetic, comparison and boolean operators
-- Functions, parameters and return values
-- if/else, while and range-based for loops
-- Recursive function calls
-- \`cs run\`, \`cs check\` and \`cs --version\`
-- Basic automated tests
+The repository contains a Rust-based interpreter prototype and a first static HTML generator.
 
-**Important:** CS 0.2 is an interpreter, not yet a native optimizing compiler. LLVM code generation, static type checking, memory-safety guarantees, web/server libraries and bot SDKs are planned and are not claimed to work yet.
+Implemented:
+- Variables, constants, integers, strings, booleans and null
+- Arithmetic, comparisons and boolean operators
+- Functions, recursion, conditions and loops
+- `cs run`, `cs check` and `cs --version`
+- Static HTML helpers: `h1`, `p`, `div`, `main`, `a`, `style` and more
+- `cs build-web` generates a complete HTML file
+- Automated tests for core behavior, HTML escaping and unsafe link schemes
+
+**Important:** CS 0.3 is still an interpreter with a static-site generator, not yet a native optimizing compiler or a full-stack web framework. LLVM code generation, static type checking, routing, HTTP servers, async I/O, databases and bot SDKs are future work.
 
 ## Quick start
 
 Requires Rust stable.
 
-\`\`\`sh
+```sh
 cd compiler
-cargo run -- run ../examples/hello.cs
-cargo run -- run ../examples/functions.cs
-cargo run -- run ../examples/factorial.cs
 cargo test
-\`\`\`
+cargo run -- run ../examples/hello.cs
+cargo run -- build-web ../examples/website.cs
+```
 
 ## Example
 
-\`\`\`cs
-fn greet(name) {
-    return "Hello, " + name
-}
+```cs
+title = "My first site"
+content = main(
+    h1("Hello!") +
+    p("Built with CS.")
+)
+print(page(title, content))
+```
 
-user = "world"
-print(greet(user))
+Build the page:
 
-for i in 3 {
-    print(i)
-}
-\`\`\`
+```sh
+cs build-web examples/website.cs
+```
 
-## Repository layout
-
-- \`compiler/\` — Rust implementation of the CS language frontend and interpreter.
-- \`examples/\` — runnable programs written in CS.
-- \`docs/\` — language specification, future web/server/bot syntax preview and roadmap.
-
-See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/FUTURE_SYNTAX.md](docs/FUTURE_SYNTAX.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
