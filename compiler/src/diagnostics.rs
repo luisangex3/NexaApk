@@ -17,7 +17,7 @@ pub fn render(error: &str) -> String {
     } else if lower.contains("expected a new line") {
         Some("Put each instruction on its own line, or separate instructions with a semicolon.")
     } else if lower.contains("expected '{'") || lower.contains("expected '}'") {
-        Some("Open the block with { and close it with }. Example: si activo { mostrar \"Hola\" }.")
+        Some("Open the block with { and close it with }. Example: if activo { mostrar \"Hola\" }.")
     } else if lower.contains("expected '('") || lower.contains("expected ')'") {
         Some("Check the parentheses around function parameters or arguments.")
     } else if lower.contains("expects") && lower.contains("argument") {
@@ -39,7 +39,7 @@ pub fn render(error: &str) -> String {
     };
 
     match hint {
-        Some(hint) => format!("CS error: {error}\\n  Help: {hint}"),
+        Some(hint) => format!("CS error: {error}\n  Help: {hint}"),
         None => format!("CS error: {error}"),
     }
 }
