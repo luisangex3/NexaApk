@@ -562,7 +562,7 @@ fn infer_call(
         "list_dir" | "listar_carpeta" => (0, 1, Type::Array(Box::new(Type::String))),
         "args" | "argumentos" => (0, 0, Type::Array(Box::new(Type::String))),
         "argc" | "cantidad_argumentos" => (0, 0, Type::Number),
-        "arg" | "argumento" => (1, 1, Type::Any)
+        "arg" | "argumento" => (1, 1, Type::Any),
         "len" | "keys" | "values" | "type" => (1, 1, Type::Any),
         "append" | "contains" | "remove" | "join" => (2, 2, Type::Any),
         "get" => (2, 3, Type::Any),
