@@ -166,6 +166,57 @@ fn write_response(
 #[cfg(test)]
 mod tests {
     use super::decode_relative_path;
+    use std::fs;
+
+
+    #[test]
+    fn dev_server_handler_serves_page_and_public_assets() {
+        use std::{
+            io::{Read, Write},
+            net::{TcpListener, TcpStream},
+            thread,
+            time::{SystemTime, UNIX_EPOCH},
+        };
+        use crate::project::{self, Project};
+
+        fn request(project: Project, fingerprint: String, target: &str) -> String {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let target = target.to_owned();
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                handle_request(&mut stream, &project, &fingerprint).unwrap();
+            });
+            let mut client = TcpStream::connect(address).unwrap();
+            write!(client, "GET {target} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+            let mut response = String::new();
+            client.read_to_string(&mut response).unwrap();
+            server.join().unwrap();
+            response
+        }
+
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("cs-dev-test-{}-{nonce}", std::process::id()));
+        let root_text = root.to_string_lossy().to_string();
+        project::init_project(&root_text).unwrap();
+        let project = project::load_project(&root_text).unwrap();
+        project::build_project(&project).unwrap();
+        let fingerprint = project::fingerprint(&project).unwrap();
+
+        let page = request(project.clone(), fingerprint.clone(), "/");
+        assert!(page.starts_with("HTTP/1.1 200 OK"));
+        assert!(page.contains("Welcome to CS"));
+        assert!(page.contains("/__cs_reload"));
+
+        let css = request(project.clone(), fingerprint.clone(), "/styles/site.css");
+        assert!(css.starts_with("HTTP/1.1 200 OK"));
+        assert!(css.contains("Content-Type: text/css; charset=utf-8"));
+        assert!(css.contains("font-family: system-ui"));
+
+        let missing = request(project, fingerprint, "/missing.js");
+        assert!(missing.starts_with("HTTP/1.1 404 Not Found"));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn request_paths_reject_traversal_and_accept_encoded_names() {
