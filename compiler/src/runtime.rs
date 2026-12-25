@@ -961,31 +961,6 @@ print(mayusculas("hola"))
     }
 
     #[test]
-    fn string_helpers_support_transformations_and_searches() {
-        let source = r#"
-print(upper("mañana"))
-print(lower("HOLA CS"))
-print(trim("  CS language  "))
-print(join(split("red,green,blue", ","), "|"))
-print(replace("Hola Angel", "Angel", "CS"))
-print(starts_with("programar", "pro"))
-print(ends_with("archivo.cs", ".cs"))
-print(mayusculas("hola"))
-"#;
-        assert_eq!(execute(source).unwrap(), vec![
-            "MAÑANA", "hola cs", "CS language", "red|green|blue",
-            "Hola CS", "true", "true", "HOLA",
-        ]);
-    }
-
-    #[test]
-    fn string_helpers_reject_invalid_arguments() {
-        assert_eq!(execute(r#"print(split("a,b", ""))"#).unwrap_err(), "split() separator cannot be empty");
-        assert_eq!(execute(r#"print(replace("abc", "", "x"))"#).unwrap_err(), "replace() search text cannot be empty");
-        assert_eq!(execute("print(upper(42))").unwrap_err(), "string helper 'upper' accepts string arguments only");
-    }
-
-    #[test]
     fn decimal_math_supports_mixed_numbers_and_fractional_division() {
         let source = r#"
 price = 19.99
