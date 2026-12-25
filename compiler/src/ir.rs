@@ -325,8 +325,10 @@ fn propagate_expr(
         IrExprKind::Call(name, arguments) => {
             for argument in arguments { propagate_expr(argument, variables, functions); }
             expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
-                "len" => IrType::Number,
+                "len" | "sum" | "suma" | "average" | "promedio" => IrType::Number,
                 "range" => IrType::Array(Box::new(IrType::Number)),
+                "reverse" | "invertir" | "slice" | "subarreglo" | "sort" | "ordenar" | "unique" | "unicos" =>
+                    arguments.first().map(|argument| argument.ty.clone()).unwrap_or(IrType::Any),
                 "type" | "join" | "page" | "text" | "h1" | "h2" | "h3" | "p" |
                 "span" | "strong" | "em" | "code" | "li" | "button" | "small" |
                 "label" | "style" | "stylesheet" | "script" | "a" | "img" => IrType::String,
@@ -377,6 +379,21 @@ mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
     use crate::{lexer, parser};
 
+    #[test]
+    fn propagates_types_for_collection_helpers() {
+        let source = r#"
+values = [3, 1, 2]
+sorted = sort(values)
+reversed = reverse(sorted)
+part = slice(reversed, 0, 2)
+total = sum(part)
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        assert!(matches!(&ir.statements[1], IrStatement::Assign { ty: IrType::Array(_), .. }));
+        assert!(matches!(&ir.statements[3], IrStatement::Assign { ty: IrType::Array(_), .. }));
+        assert!(matches!(&ir.statements[4], IrStatement::Assign { ty: IrType::Number, .. }));
+    }
     #[test]
     fn infers_range_calls_as_numeric_arrays_in_ir() {
         let program = parser::parse(lexer::lex("values = range(5)").unwrap()).unwrap();
