@@ -6,7 +6,7 @@ use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.3.0\\n\\n\\
+        "CS language toolchain 0.3.1\\n\\n\\
          Usage:\\n  cs run <file.cs>\\n  cs check <file.cs>\\n  cs build-web <file.cs> [output.html]\\n  cs --version"
     );
 }
@@ -14,7 +14,7 @@ fn usage() {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
-        println!("cs 0.3.0 (web generator prototype)");
+        println!("cs 0.3.1 (web generator prototype)");
         return;
     }
     if args.len() < 3 || args.len() > 4 {
