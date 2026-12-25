@@ -413,7 +413,7 @@ impl Runtime {
     fn execute_statements(&mut self, statements: &[Statement]) -> Result<Flow, String> {
         for statement in statements {
             match statement {
-                Statement::Assign { name, value, constant } => {
+                Statement::Assign { name, value, constant, .. } => {
                     let evaluated = self.evaluate(value)?;
                     if *constant {
                         self.environment.define(name.clone(), evaluated, true)?;
@@ -430,6 +430,7 @@ impl Runtime {
                     let output = self.evaluate(value)?.to_string();
                     self.output.push(output);
                 }
+                Statement::Import(path) => return Err(format!("unresolved import '{path}'")),
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
                 Statement::If { condition, then_body, else_body } => {
@@ -632,7 +633,7 @@ impl Runtime {
         self.environment.push();
         let result = (|| {
             for (param, value) in function.params.iter().zip(values.into_iter()) {
-                self.environment.define(param.clone(), value, false)?;
+                self.environment.define(param.name.clone(), value, false)?;
             }
             match self.execute_statements(&function.body)? {
                 Flow::Continue => Ok(Value::Null),
