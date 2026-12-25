@@ -3,9 +3,9 @@ pub enum TokenKind {
     Identifier(String),
     Number(i64),
     String(String),
-    Print, Fn, Return, If, Else, While, For, In, True, False, Null, Let, Const,
+    Print, Fn, Return, If, Else, While, For, In, True, False, Null, Let, Const, Import,
     Plus, Minus, Star, Slash, Percent,
-    Equal, EqualEqual, Bang, BangEqual, Less, LessEqual, Greater, GreaterEqual,
+    Equal, EqualEqual, Bang, BangEqual, Less, LessEqual, Greater, GreaterEqual, Arrow,
     AndAnd, OrOr,
     LeftParen, RightParen, LeftBrace, RightBrace, LeftBracket, RightBracket, Colon, Comma,
     Newline, Eof,
@@ -63,6 +63,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
                 "null" => TokenKind::Null,
                 "let" => TokenKind::Let,
                 "const" => TokenKind::Const,
+                "import" => TokenKind::Import,
                 _ => TokenKind::Identifier(word),
             };
             tokens.push(Token { kind, line, column: start });
@@ -118,6 +119,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
 
         let next = chars.get(i + 1).copied();
         let (kind, width) = match (c, next) {
+            ('-', Some('>')) => (TokenKind::Arrow, 2),
             ('=', Some('=')) => (TokenKind::EqualEqual, 2),
             ('!', Some('=')) => (TokenKind::BangEqual, 2),
             ('<', Some('=')) => (TokenKind::LessEqual, 2),
