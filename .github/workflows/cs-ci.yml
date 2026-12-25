@@ -37,3 +37,11 @@ jobs:
           cargo run --quiet -- build-web ../examples/components.cs ../dist/components.html
           grep -q '<article class="feature-card">' ../dist/components.html
           grep -q 'loading="lazy"' ../dist/components.html
+          smoke="$(mktemp -d)"
+          trap 'rm -rf "$smoke"' EXIT
+          cargo run --quiet -- new "$smoke/site"
+          cargo run --quiet -- build "$smoke/site"
+          test -f "$smoke/site/dist/index.html"
+          test -f "$smoke/site/dist/styles/site.css"
+          test -f "$smoke/site/dist/images/cs-mark.svg"
+          grep -q '<link rel="stylesheet"' "$smoke/site/dist/index.html"
