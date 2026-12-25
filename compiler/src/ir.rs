@@ -421,6 +421,22 @@ total = sum(part)
     }
 
     #[test]
+    fn propagates_types_for_collection_helpers() {
+        let source = r#"
+values = [3, 1, 2]
+sorted = sort(values)
+reversed = reverse(sorted)
+part = slice(reversed, 0, 2)
+total = sum(part)
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        assert!(matches!(&ir.statements[1], IrStatement::Assign { ty: IrType::Array(_), .. }));
+        assert!(matches!(&ir.statements[3], IrStatement::Assign { ty: IrType::Array(_), .. }));
+        assert!(matches!(&ir.statements[4], IrStatement::Assign { ty: IrType::Number, .. }));
+    }
+
+    #[test]
     fn infers_range_calls_as_numeric_arrays_in_ir() {
         let program = parser::parse(lexer::lex("values = range(5)").unwrap()).unwrap();
         let ir = lower(&program).unwrap();
