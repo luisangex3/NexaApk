@@ -40,6 +40,17 @@ impl Type {
         }
     }
 
+    fn resolve_unknown(&mut self) {
+        if *self == Type::Unknown {
+            *self = Type::Any;
+            return;
+        }
+        match self {
+            Type::Array(inner) | Type::Map(inner) => inner.resolve_unknown(),
+            _ => {}
+        }
+    }
+
     fn join(left: Type, right: Type) -> Type {
         if left == Type::Unknown { return right; }
         if right == Type::Unknown { return left; }
@@ -182,9 +193,7 @@ pub fn check(program: &Program) -> Result<(), String> {
     // cycle with no concrete base value) remains dynamic instead of leaking
     // an internal inference-only type into normal checking.
     for inferred in inferred_returns.values_mut() {
-        if *inferred == Type::Unknown {
-            *inferred = Type::Any;
-        }
+        inferred.resolve_unknown();
     }
 
     // Validate every function once more with the final inferred contracts.
@@ -872,6 +881,21 @@ fn broken() {
 }
 "#).unwrap_err();
         assert!(error.contains("arithmetic operator"), "{error}");
+    }
+
+
+    #[test]
+    fn unresolved_recursive_types_do_not_leak_through_collections() {
+        let error = check_source(r#"
+fn loop_forever() {
+    return loop_forever()
+}
+fn wrapped() {
+    return [loop_forever()]
+}
+let numbers: array<number> = wrapped()
+"#).unwrap_err();
+        assert!(error.contains("declaration of 'numbers'"), "{error}");
     }
 
 }
