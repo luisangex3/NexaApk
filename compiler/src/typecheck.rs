@@ -220,6 +220,7 @@ pub fn check(program: &Program) -> Result<(), String> {
         &inferred_returns,
         false,
         None,
+        0,
         &mut returns,
     )?;
     Ok(())
@@ -274,6 +275,7 @@ fn check_function(
         inferred_returns,
         true,
         expected_return,
+        0,
         returns,
     )
 }
@@ -285,6 +287,7 @@ fn check_statements(
     inferred_returns: &HashMap<String, Type>,
     inside_function: bool,
     expected_return: Option<&Type>,
+    loop_depth: usize,
     returns: &mut Vec<Type>,
 ) -> Result<(), String> {
     for statement in statements {
@@ -321,6 +324,11 @@ fn check_statements(
             Statement::Print(value) | Statement::Expression(value) => {
                 infer(value, environment, functions, inferred_returns)?;
             }
+            Statement::Break | Statement::Continue => {
+                if loop_depth == 0 {
+                    return Err("break and continue can only be used inside a loop".into());
+                }
+            }
             Statement::Return(value) => {
                 if !inside_function {
                     return Err("'return' can only be used inside a function".into());
@@ -338,8 +346,8 @@ fn check_statements(
                 let before = environment.clone();
                 let mut then_environment = before.clone();
                 let mut else_environment = before.clone();
-                check_statements(then_body, &mut then_environment, functions, inferred_returns, inside_function, expected_return, returns)?;
-                check_statements(else_body, &mut else_environment, functions, inferred_returns, inside_function, expected_return, returns)?;
+                check_statements(then_body, &mut then_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                check_statements(else_body, &mut else_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
                 environment.merge_existing(&before, &then_environment, &else_environment);
             }
             Statement::While { condition, body } => {
@@ -348,7 +356,7 @@ fn check_statements(
 
                 let before = environment.clone();
                 let mut after = before.clone();
-                check_statements(body, &mut after, functions, inferred_returns, inside_function, expected_return, returns)?;
+                check_statements(body, &mut after, functions, inferred_returns, inside_function, expected_return, loop_depth + 1, returns)?;
                 environment.merge_loop(&before, &after);
             }
             Statement::For { name, end, body } => {
@@ -366,7 +374,7 @@ fn check_statements(
                 };
                 let mut loop_environment = environment.clone();
                 loop_environment.set_shadow(name.clone(), item_type);
-                check_statements(body, &mut loop_environment, functions, inferred_returns, inside_function, expected_return, returns)?;
+                check_statements(body, &mut loop_environment, functions, inferred_returns, inside_function, expected_return, loop_depth + 1, returns)?;
             }
         }
     }
@@ -742,6 +750,20 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn validates_break_and_continue_only_inside_loops() {
+        assert!(check_source(r#"
+for value in [1, 2] {
+    if value == 1 {
+        continue
+    }
+    break
+}
+"#).is_ok());
+        assert!(check_source("break").unwrap_err().contains("only be used inside a loop"));
+        assert!(check_source("continuar").unwrap_err().contains("only be used inside a loop"));
+        assert!(check_source("fn invalid() {\\n    break\\n}").unwrap_err().contains("only be used inside a loop"));
+    }
     #[test]
     fn infers_math_helper_types_and_validates_numeric_arguments() {
         assert!(check_source(r#"
