@@ -130,6 +130,7 @@ pub fn run(program: &Program) -> Result<Vec<String>, String> {
 }
 
 pub fn build_web(program: &Program) -> Result<String, String> {
+    crate::typecheck::check(program)?;
     let output = run(program)?;
     if output.len() != 1 {
         return Err(format!("web build expects exactly one print(page(...)), got {} outputs", output.len()));
