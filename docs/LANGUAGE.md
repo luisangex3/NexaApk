@@ -1,4 +1,4 @@
-# CS language — 0.7
+# CS language — 0.8
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -40,7 +40,7 @@ fn sum(values: array<number>) -> number {
 }
 ```
 
-Supported type names are `number`, `string`, `boolean`, `null`, `any`, `array<T>` and `map<string, T>`. `int`, `integer`, `bool`, `str`, `list` and `object` are accepted aliases. The checker validates initializers, subsequent assignments, indexed collection updates, function arguments and return values. Unannotated parameters and function returns remain `any`; control-flow-complete return analysis and user-defined generic types are not implemented yet.
+Supported type names are `number`, `string`, `boolean`, `null`, `any`, `array<T>` and `map<string, T>`. `int`, `integer`, `bool`, `str`, `list` and `object` are accepted aliases. The checker validates initializers, subsequent assignments, indexed collection updates, function arguments and return values. Unannotated parameters remain `any`, but unannotated function return types are inferred from known return expressions, calls to other functions and recursive functions with concrete base cases. Conflicting return paths or a path that may fall through widen to `any`. Pure recursive cycles without a concrete base type remain dynamic. User-defined generic types are not implemented yet.
 
 ## Values and operators
 
@@ -196,4 +196,4 @@ cs --version
 
 ## Current limitations
 
-CS 0.7 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters/returns are dynamic, and the import system uses a shared namespace without aliases or packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
+CS 0.8 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system uses a shared namespace without aliases or packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
