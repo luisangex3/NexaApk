@@ -1,4 +1,4 @@
-# CS language — 0.8.4
+# CS language — 0.8.5
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -226,6 +226,8 @@ for i in 3 {
 ```
 
 The `for i in N` form iterates from zero up to, but not including, N. The same `for name in value` syntax iterates array items in order, map keys in alphabetical order, or Unicode characters in a string. Each loop variable is local to the loop. A safety ceiling prevents accidental unbounded loops in this prototype.
+
+Use `break` (`romper`) to exit the nearest loop, or `continue` (`continuar`) to skip to its next iteration. Both work inside `while` and `for`, including nested `if` blocks and nested loops. The checker rejects either keyword outside a loop.
 
 ## Modules and imports
 
