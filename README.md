@@ -12,7 +12,7 @@ The repository contains a Rust-based interpreter prototype with first-class arra
 
 Implemented:
 - Variables, constants, integers, strings, booleans and null
-- Array and map literals, nested collections and indexed reads/writes
+- Array and map literals, nested collections, indexed reads/writes and `for ... in` iteration
 - Collection helpers: `len`, `append`, `get`, `set`, `remove`, `keys`, `values`, `contains`, `join` and `type`
 - Arithmetic, comparisons, functions, recursion, conditions and loops
 - `cs run`, `cs check` and `cs --version`
