@@ -535,6 +535,31 @@ fn infer_call(
         .map(|argument| infer(argument, environment, functions, inferred_returns))
         .collect::<Result<Vec<_>, _>>()?;
 
+    // User-defined functions shadow built-ins with the same name.
+    if let Some(function) = functions.get(name) {
+        if arguments.len() != function.params.len() {
+            return Err(format!(
+                "function '{name}' expects {} argument(s), got {}",
+                function.params.len(),
+                arguments.len()
+            ));
+        }
+        for (index, parameter) in function.params.iter().enumerate() {
+            if let Some(annotation) = &parameter.annotation {
+                let expected = Type::from_name(annotation);
+                require_type(
+                    &argument_types[index],
+                    &expected,
+                    &format!("argument '{}' of function '{name}'", parameter.name),
+                )?;
+            }
+        }
+        return Ok(function.return_type.as_ref()
+            .map(Type::from_name)
+            .or_else(|| inferred_returns.get(name).cloned())
+            .unwrap_or(Type::Unknown));
+    }
+
     let (minimum, maximum, result) = match name {
         "page" => (2, 2, Type::String),
         "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" |
@@ -789,6 +814,15 @@ mod tests {
         check(&parser::parse(lexer::lex(source)? )?)
     }
 
+    #[test]
+    fn user_functions_can_shadow_builtin_names() {
+        assert!(check_source(r#"
+fn sum(left: number, right: number) -> number {
+    return left + right
+}
+let total: number = sum(20, 22)
+"#).is_ok());
+    }
     #[test]
     fn infers_collection_transformations_and_numeric_reductions() {
         assert!(check_source(r#"
