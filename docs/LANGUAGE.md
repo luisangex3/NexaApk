@@ -1,4 +1,4 @@
-# CS language — 0.6
+# CS language — 0.7
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -8,7 +8,7 @@ Use `# comment` or `// comment`. Newlines or semicolons separate statements. Bra
 
 ## Variables and constants
 
-CS infers known expression types before execution. Values without enough static information, such as unannotated function parameters, remain `any` and are checked at runtime:
+CS infers known expression types and supports explicit type annotations. Values without enough static information remain `any`:
 
 ```cs
 name = "Ada"
@@ -23,7 +23,24 @@ Variables can be reassigned. Constants cannot be reassigned or modified through 
 
 Run `cs check file.cs` to parse and infer the types the compiler can know without executing the program. The checker catches incompatible known operands, non-boolean conditions, invalid array/map index types, unsupported loop sources, built-in argument types and incorrect function argument counts. The same check runs before `cs run` and web builds.
 
-Function parameters are currently inferred as `any` because explicit parameter and return annotations are not implemented yet. This keeps reusable functions flexible while still catching errors in expressions whose types are known. Type inference is a first static-analysis layer, not a complete sound static type system.
+Use explicit declarations and function signatures to enforce contracts before execution:
+
+```cs
+let age: number = 20
+const name: string = "Ada"
+let scores: array<number> = [10, 20, 30]
+let profile: map<string, any> = {"name": name, "active": true}
+
+fn sum(values: array<number>) -> number {
+    total: number = 0
+    for value in values {
+        total = total + value
+    }
+    return total
+}
+```
+
+Supported type names are `number`, `string`, `boolean`, `null`, `any`, `array<T>` and `map<string, T>`. `int`, `integer`, `bool`, `str`, `list` and `object` are accepted aliases. The checker validates initializers, subsequent assignments, indexed collection updates, function arguments and return values. Unannotated parameters and function returns remain `any`; control-flow-complete return analysis and user-defined generic types are not implemented yet.
 
 ## Values and operators
 
@@ -133,6 +150,31 @@ for i in 3 {
 
 The `for i in N` form iterates from zero up to, but not including, N. The same `for name in value` syntax iterates array items in order, map keys in alphabetical order, or Unicode characters in a string. Each loop variable is local to the loop. A safety ceiling prevents accidental unbounded loops in this prototype.
 
+## Modules and imports
+
+Split code into files and import them with a path relative to the importing file:
+
+```text
+src/
+├── main.cs
+└── math.cs
+```
+
+```cs
+# src/main.cs
+import "math.cs"
+print(twice(21))
+```
+
+```cs
+# src/math.cs
+fn twice(value: number) -> number {
+    return value * 2
+}
+```
+
+Imports are loaded once, recursively, before execution. Cyclic imports and files outside the allowed source folder are rejected. The first module system shares a project-wide namespace; aliases and package imports are planned later.
+
 ## HTML and projects
 
 The web helpers and project commands are documented in [CS Web](CS_WEB.md).
@@ -154,4 +196,4 @@ cs --version
 
 ## Current limitations
 
-CS 0.5 is still an interpreter prototype, not a native optimizing compiler. Static type checking, modules/imports, iteration over collections, async I/O, HTTP APIs, databases and bot SDKs are not implemented yet. These remain roadmap items.
+CS 0.7 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters/returns are dynamic, and the import system uses a shared namespace without aliases or packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
