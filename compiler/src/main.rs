@@ -6,8 +6,8 @@ use std::{env, fs, process};
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.3.0\n\n\
-         Usage:\n  cs run <file.cs>\n  cs check <file.cs>\n  cs build-web <file.cs> [output.html]\n  cs --version"
+        "CS language toolchain 0.3.0\\n\\n\\
+         Usage:\\n  cs run <file.cs>\\n  cs check <file.cs>\\n  cs build-web <file.cs> [output.html]\\n  cs --version"
     );
 }
 
@@ -17,13 +17,21 @@ fn main() {
         println!("cs 0.3.0 (web generator prototype)");
         return;
     }
-    if args.len() != 3 {
+    if args.len() < 3 || args.len() > 4 {
         usage();
         process::exit(2);
     }
 
     let command = &args[1];
     let path = &args[2];
+    if command == "build-web" && args.len() == 4 && !args[3].ends_with(".html") {
+        eprintln!("CS error: web output files must use the .html extension");
+        process::exit(2);
+    }
+    if command != "build-web" && args.len() != 3 {
+        usage();
+        process::exit(2);
+    }
     if !path.ends_with(".cs") {
         eprintln!("CS error: source files must use the .cs extension");
         process::exit(2);
