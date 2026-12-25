@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.1 (decimal arithmetic + compiler IR foundation)
+## Current status — 0.8.2 (string library + decimal arithmetic + compiler IR foundation)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
@@ -19,6 +19,7 @@ Implemented:
 - Relative `.cs` imports with cycle detection and project-folder isolation
 - Array and map literals, nested collections, indexed reads/writes and `for ... in` iteration
 - Collection helpers: `len`, `append`, `get`, `set`, `remove`, `keys`, `values`, `contains`, `join` and `type`
+- Text helpers: uppercase, lowercase, trimming, splitting, replacing and prefix/suffix checks (English and Spanish names)
 - Mixed integer/decimal arithmetic, fractional division, comparisons, functions, recursion, conditions and loops
 - `cs run`, `cs check` and `cs --version`
 - Static HTML helpers, semantic elements and reusable components
@@ -29,7 +30,7 @@ Implemented:
 - Beginner-oriented error hints for common syntax, type, name, argument and runtime mistakes\n- File/line/column diagnostics with source excerpts and caret markers for located lexer/parser errors
 - Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.8.1 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. The Nexa Android AI screen is not yet connected to the CS compiler; see [the AI project-generation design](docs/AI_CODEGEN.md).
+**Important:** CS 0.8.2 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. AI-assisted project generation is documented as a future workflow in [the AI project-generation design](docs/AI_CODEGEN.md); it is not integrated yet.
 
 ## A first program
 

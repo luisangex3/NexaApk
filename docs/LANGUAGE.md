@@ -1,4 +1,4 @@
-# CS language — 0.8.1
+# CS language — 0.8.2
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -145,6 +145,20 @@ Map keys must be strings. Duplicate keys are rejected. Map keys are stored and d
 - `type(value)` — returns `number`, `string`, `boolean`, `null`, `array` or `map`.
 
 Collection helpers validate argument types and report readable runtime errors. Arrays are limited to 1,000,000 items.
+
+## Text helpers
+
+CS includes built-in helpers for common string operations. They work with Unicode text and return new values:
+
+- `upper(text)` / `mayusculas(text)` — convert text to uppercase.
+- `lower(text)` / `minusculas(text)` — convert text to lowercase.
+- `trim(text)` / `recortar(text)` — remove whitespace from the beginning and end.
+- `split(text, separator)` / `separar_texto(text, separator)` — return an `array<string>` split by a non-empty separator.
+- `replace(text, search, replacement)` / `reemplazar(...)` — replace every occurrence of a non-empty search string.
+- `starts_with(text, prefix)` / `empieza_con(...)` — test whether text starts with a prefix.
+- `ends_with(text, suffix)` / `termina_con(...)` — test whether text ends with a suffix.
+
+All helpers validate argument types before execution. `split` rejects an empty separator, and `replace` rejects an empty search string. Uppercase/lowercase conversions follow Unicode rules.
 
 ## Functions
 

@@ -284,6 +284,65 @@ fn collection_index(collection: &Value, index: &Value) -> Result<Option<Value>, 
     }
 }
 
+fn string_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+    let canonical = match name {
+        "upper" | "uppercase" | "mayusculas" => "upper",
+        "lower" | "lowercase" | "minusculas" => "lower",
+        "trim" | "recortar" => "trim",
+        "split" | "separar_texto" => "split",
+        "replace" | "reemplazar" => "replace",
+        "starts_with" | "empieza_con" => "starts_with",
+        "ends_with" | "termina_con" => "ends_with",
+        _ => return Ok(None),
+    };
+
+    let expected = match canonical {
+        "upper" | "lower" | "trim" => 1,
+        "split" | "starts_with" | "ends_with" => 2,
+        "replace" => 3,
+        _ => unreachable!(),
+    };
+    if args.len() != expected {
+        return Err(format!(
+            "string helper '{name}' expects {expected} argument(s), got {}",
+            args.len()
+        ));
+    }
+
+    let strings = args.iter().map(|value| match value {
+        Value::String(value) => Ok(value.as_str()),
+        _ => Err(format!("string helper '{name}' accepts string arguments only")),
+    }).collect::<Result<Vec<_>, _>>()?;
+
+    let value = match canonical {
+        "upper" => Value::String(strings[0].to_uppercase()),
+        "lower" => Value::String(strings[0].to_lowercase()),
+        "trim" => Value::String(strings[0].trim().to_owned()),
+        "split" => {
+            if strings[1].is_empty() {
+                return Err("split() separator cannot be empty".into());
+            }
+            let parts = strings[0].split(strings[1])
+                .map(|part| Value::String(part.to_owned()))
+                .collect::<Vec<_>>();
+            if parts.len() > MAX_COLLECTION_ITEMS {
+                return Err("split() result exceeds the safety limit of 1,000,000 items".into());
+            }
+            Value::Array(parts)
+        }
+        "replace" => {
+            if strings[1].is_empty() {
+                return Err("replace() search text cannot be empty".into());
+            }
+            Value::String(strings[0].replace(strings[1], strings[2]))
+        }
+        "starts_with" => Value::Bool(strings[0].starts_with(strings[1])),
+        "ends_with" => Value::Bool(strings[0].ends_with(strings[1])),
+        _ => unreachable!(),
+    };
+    Ok(Some(value))
+}
+
 fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, String> {
     let Some(expected) = (match name {
         "len" | "keys" | "values" | "type" => Some((1, 1)),
@@ -627,6 +686,7 @@ impl Runtime {
     fn call(&mut self, name: &str, args: &[Expr]) -> Result<Value, String> {
         let mut values = Vec::with_capacity(args.len());
         for arg in args { values.push(self.evaluate(arg)?); }
+        if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = collection_builtin(name, &values)? { return Ok(value); }
         if name == "page" {
             if values.len() != 2 {
@@ -858,6 +918,46 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn string_helpers_support_transformations_and_searches() {
+        let source = r#"
+print(upper("mañana"))
+print(lower("HOLA CS"))
+print(trim("  CS language  "))
+print(join(split("red,green,blue", ","), "|"))
+print(replace("Hola Angel", "Angel", "CS"))
+print(starts_with("programar", "pro"))
+print(ends_with("archivo.cs", ".cs"))
+print(mayusculas("hola"))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "MAÑANA",
+            "hola cs",
+            "CS language",
+            "red|green|blue",
+            "Hola CS",
+            "true",
+            "true",
+            "HOLA",
+        ]);
+    }
+
+    #[test]
+    fn string_helpers_reject_invalid_arguments() {
+        assert_eq!(
+            execute(r#"print(split("a,b", ""))"#).unwrap_err(),
+            "split() separator cannot be empty"
+        );
+        assert_eq!(
+            execute(r#"print(replace("abc", "", "x"))"#).unwrap_err(),
+            "replace() search text cannot be empty"
+        );
+        assert_eq!(
+            execute("print(upper(42))").unwrap_err(),
+            "string helper 'upper' accepts string arguments only"
+        );
     }
 
     #[test]

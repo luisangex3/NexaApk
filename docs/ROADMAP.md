@@ -68,6 +68,15 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.2 — Text standard library
+- [x] Unicode-aware uppercase and lowercase conversion
+- [x] Whitespace trimming
+- [x] String splitting with bounded array results
+- [x] String replacement with validated search values
+- [x] Prefix and suffix checks
+- [x] English and Spanish helper names
+- [x] Runtime and static type-checking tests
+
 ## 0.8.1 — Decimal numeric support
 - [x] Decimal literals with finite-value validation
 - [x] Mixed integer and decimal arithmetic
@@ -88,11 +97,11 @@
 - [ ] Language server and editor integrations
 - [ ] Test runner and documentation generator
 
-## AI-assisted projects and Android integration (planned)
+## AI-assisted project generation and tooling (planned)
 - [ ] Add a structured AI project manifest and CS-specific generation instructions
 - [ ] Connect model output to `cs check` and `cs build` with bounded automatic repair
-- [ ] Preview generated websites inside Nexa and export editable project folders
-- [ ] Embed the Rust compiler in Android through a supported, tested bridge
+- [ ] Provide a preview adapter and export editable project folders
+- [ ] Expose the compiler through a stable embedding API or language-server protocol
 - [ ] Keep generated code in an isolated workspace with strict path and execution limits
 ## Later
 Game development, graphics, Android application tooling and additional targets.
