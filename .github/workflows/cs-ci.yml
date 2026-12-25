@@ -49,4 +49,4 @@ jobs:
           cargo run --quiet -- ir ../examples/typed.cs > ../dist/typed.ir
           grep -q "Function" ../dist/typed.ir
           grep -q "Number" ../dist/typed.ir
-          grep -q "answer" ../dist/typed.ir
+          grep -q "site_name" ../dist/typed.ir
