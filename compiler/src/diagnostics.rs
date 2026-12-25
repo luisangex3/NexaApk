@@ -18,12 +18,9 @@ pub fn with_source_context(error: &str, file_path: &str, source: &str) -> String
         return error.to_owned();
     };
     let caret_column = column.saturating_sub(1).min(source_line.chars().count());
-    let gutter = line.to_string().len().max(3);
 
     format!(
-        "{error}\n  --> {}:{line}:{column}\n{:>gutter$} |\n{line:>gutter$} | {source_line}\n{:>gutter$} | {}^",
-        file_path,
-        "",
+        "{error}\n  --> {file_path}:{line}:{column}\n   |\n {line} | {source_line}\n   | {}^",
         " ".repeat(caret_column),
     )
 }
