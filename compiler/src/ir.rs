@@ -431,10 +431,10 @@ for item in [1, 2] {
         match &ir.statements[0] {
             IrStatement::For { body, .. } => {
                 match &body[0] {
-                    IrStatement::If { then_body, .. } => assert!(matches!(then_body[0], IrStatement::Continue)),
+                    IrStatement::If { then_body, .. } => assert!(matches!(&then_body[0], IrStatement::Continue)),
                     _ => panic!("expected if IR"),
                 }
-                assert!(matches!(body[1], IrStatement::Break));
+                assert!(matches!(&body[1], IrStatement::Break));
             }
             _ => panic!("expected for IR"),
         }
