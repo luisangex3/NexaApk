@@ -2,6 +2,7 @@
 pub enum TokenKind {
     Identifier(String),
     Number(i64),
+    Decimal(f64),
     String(String),
     Print, Fn, Return, If, Else, While, For, In, True, False, Null, Let, Const, Import,
     Plus, Minus, Star, Slash, Percent,
@@ -79,10 +80,33 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
                 i += 1;
                 column += 1;
             }
+
+            // A dot is part of a decimal only when at least one digit follows it.
+            let is_decimal = chars.get(i) == Some(&'.')
+                && chars.get(i + 1).map(|next| next.is_ascii_digit()).unwrap_or(false);
+            if is_decimal {
+                i += 1;
+                column += 1;
+                while i < chars.len() && chars[i].is_ascii_digit() {
+                    i += 1;
+                    column += 1;
+                }
+            }
+
             let text: String = chars[begin..i].iter().collect();
-            let value = text.parse::<i64>()
-                .map_err(|_| format!("line {line}, column {start}: integer is out of range"))?;
-            tokens.push(Token { kind: TokenKind::Number(value), line, column: start });
+            let kind = if is_decimal {
+                let value = text.parse::<f64>()
+                    .map_err(|_| format!("line {line}, column {start}: decimal is out of range"))?;
+                if !value.is_finite() {
+                    return Err(format!("line {line}, column {start}: decimal must be finite"));
+                }
+                TokenKind::Decimal(value)
+            } else {
+                let value = text.parse::<i64>()
+                    .map_err(|_| format!("line {line}, column {start}: integer is out of range"))?;
+                TokenKind::Number(value)
+            };
+            tokens.push(Token { kind, line, column: start });
             continue;
         }
 
