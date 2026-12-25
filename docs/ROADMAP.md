@@ -68,6 +68,12 @@
 - [ ] Memory ownership/safety model
 - [ ] Reproducible benchmarks against C, Rust and Go
 
+## 0.8.5 — Structured loop control
+- [x] `break` and `romper` exit the nearest loop
+- [x] `continue` and `continuar` skip to the next iteration
+- [x] Nested `if` blocks and loops propagate control flow correctly
+- [x] Static validation rejects loop-control keywords outside loops
+- [x] Runtime, parser, type-checker and IR regression tests
 ## 0.8.4 — Numeric standard library
 - [x] Absolute value, min/max and range clamping
 - [x] Floor, ceiling and nearest-integer rounding
