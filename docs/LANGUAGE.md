@@ -1,4 +1,4 @@
-# CS language — 0.5
+# CS language — 0.6
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -8,7 +8,7 @@ Use `# comment` or `// comment`. Newlines or semicolons separate statements. Bra
 
 ## Variables and constants
 
-Types are inferred dynamically in the current interpreter:
+CS infers known expression types before execution. Values without enough static information, such as unannotated function parameters, remain `any` and are checked at runtime:
 
 ```cs
 name = "Ada"
@@ -18,6 +18,12 @@ let active = true
 ```
 
 Variables can be reassigned. Constants cannot be reassigned or modified through an indexed collection update.
+
+## Type inference and checking
+
+Run `cs check file.cs` to parse and infer the types the compiler can know without executing the program. The checker catches incompatible known operands, non-boolean conditions, invalid array/map index types, unsupported loop sources, built-in argument types and incorrect function argument counts. The same check runs before `cs run` and web builds.
+
+Function parameters are currently inferred as `any` because explicit parameter and return annotations are not implemented yet. This keeps reusable functions flexible while still catching errors in expressions whose types are known. Type inference is a first static-analysis layer, not a complete sound static type system.
 
 ## Values and operators
 
