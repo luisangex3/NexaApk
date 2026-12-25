@@ -100,11 +100,38 @@ fn html_element(tag: &str, content: &str, escape_content: bool) -> String {
     format!("<{tag}>{body}</{tag}>")
 }
 
+fn is_container_tag(tag: &str) -> bool {
+    matches!(tag,
+        "article" | "aside" | "blockquote" | "button" | "code" | "div" |
+        "em" | "figcaption" | "figure" | "footer" | "h1" | "h2" | "h3" |
+        "h4" | "h5" | "h6" | "header" | "label" | "li" | "main" | "nav" |
+        "ol" | "p" | "pre" | "section" | "small" | "span" | "strong" | "ul"
+    )
+}
+
+fn is_safe_url(url: &str) -> bool {
+    let url = url.trim();
+    if url.is_empty() || url.contains('\\') || url.chars().any(char::is_control) {
+        return false;
+    }
+    let lower = url.to_ascii_lowercase();
+    if lower.starts_with("https://") || lower.starts_with("http://") ||
+        lower.starts_with("mailto:") || lower.starts_with("tel:") ||
+        url.starts_with("//") || url.starts_with('/') ||
+        url.starts_with("./") || url.starts_with("../") ||
+        url.starts_with('#') || url.starts_with('?') {
+        return true;
+    }
+    let first_segment = url.split(['/', '?', '#']).next().unwrap_or("");
+    !first_segment.contains(':')
+}
+
 fn builtin(name: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
     let expected = match name {
-        "text" | "h1" | "h2" | "h3" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" | "style" => Some(1),
-        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" => Some(1),
-        "a" => Some(2),
+        "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" | "small" | "label" | "style" => Some(1),
+        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" | "nav" | "article" | "aside" | "figure" | "figcaption" | "blockquote" | "pre" => Some(1),
+        "a" | "img" => Some(2),
+        "classed" => Some(3),
         "br" => Some(0),
         _ => None,
     };
@@ -118,17 +145,35 @@ fn builtin(name: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
     }).collect::<Result<Vec<_>, _>>()?;
     let result = match name {
         "text" => escape_html(&strings[0]),
-        "h1" | "h2" | "h3" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" =>
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" | "strong" | "em" | "code" | "li" | "button" | "small" | "label" =>
             html_element(name, &strings[0], true),
-        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" =>
+        "div" | "main" | "section" | "header" | "footer" | "ul" | "ol" | "nav" | "article" | "aside" | "figure" | "figcaption" | "blockquote" | "pre" =>
             html_element(name, &strings[0], false),
         "a" => {
             let href = strings[1].trim();
-            let lower = href.to_ascii_lowercase();
-            if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+            if !is_safe_url(href) {
                 return Err("unsafe URL scheme in link; use http(s), mailto, or a relative URL".into());
             }
             format!("<a href=\"{}\">{}</a>", escape_html(href), escape_html(&strings[0]))
+        }
+        "img" => {
+            let src = strings[0].trim();
+            if !is_safe_url(src) {
+                return Err("unsafe URL scheme in image; use http(s) or a relative URL".into());
+            }
+            format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" decoding=\"async\">",
+                escape_html(src), escape_html(&strings[1]))
+        }
+        "classed" => {
+            let tag = strings[0].trim().to_ascii_lowercase();
+            if !is_container_tag(&tag) {
+                return Err(format!("unsupported HTML tag '{tag}' in classed"));
+            }
+            let class_name = strings[1].trim();
+            if class_name.is_empty() || class_name.chars().any(char::is_control) {
+                return Err("classed requires a non-empty CSS class without control characters".into());
+            }
+            format!("<{tag} class=\"{}\">{}</{tag}>", escape_html(class_name), strings[2])
         }
         "br" => "<br>".to_owned(),
         "style" => {
@@ -407,6 +452,33 @@ print(page("CS site", body))
     fn links_reject_javascript_urls() {
         let result = execute(r#"print(a("click", "javascript:alert(1)"))"#);
         assert_eq!(result.unwrap_err(), "unsafe URL scheme in link; use http(s), mailto, or a relative URL");
+    }
+
+    #[test]
+    fn reusable_components_support_semantic_tags_classes_and_images() {
+        let source = r#"
+card = classed("article", "card featured", article(
+    h2("News") + p("A reusable component") + img("images/cover.png", "Cover")
+))
+print(page("Components", card))
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let html = super::build_web(&program).unwrap();
+        assert!(html.contains("<article class=\"card featured\">"));
+        assert!(html.contains("<article><h2>News</h2>"));
+        assert!(html.contains("<img src=\"images/cover.png\" alt=\"Cover\" loading=\"lazy\" decoding=\"async\">"));
+    }
+
+    #[test]
+    fn classed_rejects_unapproved_tags() {
+        let result = execute(r#"print(classed("script", "bad", "alert(1)"))"#);
+        assert_eq!(result.unwrap_err(), "unsupported HTML tag 'script' in classed");
+    }
+
+    #[test]
+    fn images_reject_javascript_urls() {
+        let result = execute(r#"print(img("javascript:alert(1)", "bad"))"#);
+        assert_eq!(result.unwrap_err(), "unsafe URL scheme in image; use http(s) or a relative URL");
     }
 
     #[test]
