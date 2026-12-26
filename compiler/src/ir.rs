@@ -378,6 +378,13 @@ fn infer_return_type(body: &[IrStatement]) -> IrType {
                     return join_ir_types(left, right);
                 }
             }
+            IrStatement::Try { body, catch_body, .. } => {
+                let left = infer_return_type(body);
+                let right = infer_return_type(catch_body);
+                if left != IrType::Any || right != IrType::Any {
+                    return join_ir_types(left, right);
+                }
+            }
             _ => {}
         }
     }
@@ -425,6 +432,28 @@ count = argc()
         assert_eq!(types.get("saved"), Some(&IrType::Boolean));
         assert_eq!(types.get("count"), Some(&IrType::Number));
     }
+    #[test]
+    fn lowers_try_catch_and_throw_with_string_error_binding() {
+        let source = r#"
+message = ""
+try {
+    throw "problem"
+} catch error {
+    message = error
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[1] {
+            IrStatement::Try { body, error_name, catch_body } => {
+                assert_eq!(error_name, "error");
+                assert!(matches!(&body[0], IrStatement::Throw(_)));
+                assert!(matches!(&catch_body[0], IrStatement::Assign { ty: IrType::String, .. }));
+            }
+            _ => panic!("expected try IR"),
+        }
+    }
+
     #[test]
     fn propagates_types_for_collection_helpers() {
         let source = r#"
