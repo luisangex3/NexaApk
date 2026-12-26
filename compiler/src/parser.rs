@@ -553,8 +553,11 @@ intentar {
 
     #[test]
     fn requires_a_catch_block_and_throw_value() {
-        assert!(parse(lexer::lex("try {\\n print(1)\\n}").unwrap()).unwrap_err().contains("catch"));
-        assert!(parse(lexer::lex("throw\\n").unwrap()).unwrap_err().contains("value after throw"));
+        let missing_catch = r#"try {
+    print(1)
+}"#;
+        assert!(parse(lexer::lex(missing_catch).unwrap()).unwrap_err().contains("catch"));
+        assert!(parse(lexer::lex("throw").unwrap()).unwrap_err().contains("value after throw"));
     }
 
     #[test]
