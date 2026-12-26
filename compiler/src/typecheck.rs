@@ -896,7 +896,7 @@ try {
 } catch error {
     let message: number = error
 }
-"#).unwrap_err().contains("declaration of 'message'") == false);
+"#).unwrap_err().contains("expected number, found string"));
     }
 
     #[test]
