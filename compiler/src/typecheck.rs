@@ -244,6 +244,11 @@ fn block_always_returns(statements: &[Statement]) -> bool {
             {
                 return true;
             }
+            Statement::TryCatch { finally_body: Some(finally_body), .. }
+                if block_always_returns(finally_body) =>
+            {
+                return true;
+            }
             Statement::TryCatch { body, catch_body, .. }
                 if block_always_returns(body) && block_always_returns(catch_body) =>
             {
@@ -344,7 +349,7 @@ fn check_statements(
                     require_type(&actual, expected, "function return")?;
                 }
             }
-            Statement::TryCatch { body, error_name, catch_body } => {
+            Statement::TryCatch { body, error_name, catch_body, finally_body } => {
                 let before = environment.clone();
                 let mut try_environment = before.clone();
                 let mut catch_environment = before.clone();
@@ -352,6 +357,19 @@ fn check_statements(
                 check_statements(body, &mut try_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
                 check_statements(catch_body, &mut catch_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
                 environment.merge_existing(&before, &try_environment, &catch_environment);
+
+                if let Some(finally_body) = finally_body {
+                    let before_finally = environment.clone();
+                    let mut finally_environment = before_finally.clone();
+                    check_statements(finally_body, &mut finally_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                    // finally has its own runtime scope: assignments to existing
+                    // variables persist, but new local declarations do not escape.
+                    for name in before_finally.variables.keys() {
+                        if let Some(ty) = finally_environment.variables.get(name) {
+                            environment.variables.insert(name.clone(), ty.clone());
+                        }
+                    }
+                }
             }
             Statement::If { condition, then_body, else_body } => {
                 let condition_type = infer(condition, environment, functions, inferred_returns)?;
@@ -1030,6 +1048,40 @@ print(items["zero"])"#).unwrap_err().contains("array index"));
         assert!(check_source("for value in true {\n print(value)\n}").unwrap_err().contains("for expects"));
         assert!(check_source(r#"profile = {"name": "Ada"}
 print(profile[0])"#).unwrap_err().contains("map key"));
+    }
+
+    #[test]
+    fn type_checks_finally_blocks_and_returning_cleanup() {
+        assert!(check_source(r#"
+let status: string = "start"
+try {
+    status = "running"
+} catch error {
+    status = error
+} finally {
+    status = "finished"
+}
+print(status)
+fn compute() -> number {
+    try {
+        return 1
+    } catch error {
+        return 2
+    } finally {
+        return 3
+    }
+}
+print(compute())
+"#).is_ok());
+        assert!(check_source(r#"
+try {
+    print("work")
+} catch error {
+    print(error)
+} finally {
+    print(1 + "bad")
+}
+"#).unwrap_err().contains("cannot combine number and string"));
     }
 
     #[test]
