@@ -1120,6 +1120,24 @@ impl Runtime {
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
                 Statement::Break => return Ok(Flow::Break),
                 Statement::Continue => return Ok(Flow::LoopContinue),
+                Statement::TryCatch { body, error_name, catch_body } => {
+                    match self.execute_block(body) {
+                        Ok(Flow::Continue) => {}
+                        Ok(flow) => return Ok(flow),
+                        Err(error) => {
+                            self.environment.push();
+                            let caught = (|| {
+                                self.environment.define(error_name.clone(), Value::String(error), false)?;
+                                self.execute_statements(catch_body)
+                            })();
+                            self.environment.pop();
+                            match caught? {
+                                Flow::Continue => {}
+                                flow => return Ok(flow),
+                            }
+                        }
+                    }
+                }
                 Statement::If { condition, then_body, else_body } => {
                     let body = match self.evaluate(condition)? {
                         Value::Bool(true) => then_body,
@@ -1568,6 +1586,80 @@ for i in 2 {
         assert_eq!(result.unwrap_err(), "division by zero");
     }
 
+    #[test]
+    fn try_catches_runtime_errors_and_exposes_the_message() {
+        use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("cs-catch-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let source = r#"
+try {
+    print(read_text("missing.txt"))
+    print("unreachable")
+} catch error {
+    print("caught")
+    print(contains(error, "cannot read file"))
+}
+try {
+    write_text("safe.txt", "ready")
+} catch failure {
+    print("unexpected")
+}
+print(read_text("safe.txt"))
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        assert_eq!(super::run_in_workspace(&program, &root, &[]).unwrap(), vec!["caught", "true", "ready"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn try_catch_preserves_return_break_and_continue_flow() {
+        let source = r#"
+fn find_value() -> number {
+    for value in range(5) {
+        try {
+            if value == 2 {
+                return value
+            }
+        } catch error {
+            return -1
+        }
+    }
+    return 9
+}
+print(find_value())
+count = 0
+for value in range(5) {
+    try {
+        if value < 2 {
+            continue
+        }
+        if value == 4 {
+            break
+        }
+    } catch error {
+        count = count + 100
+    }
+    count = count + 1
+}
+print(count)
+"#;
+        assert_eq!(execute(source).unwrap(), vec!["2", "2"]);
+    }
+
+    #[test]
+    fn errors_in_catch_blocks_propagate_outward() {
+        let source = r#"
+try {
+    print(read_text("missing.txt"))
+} catch error {
+    print(read_text("still-missing.txt"))
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let root = std::env::temp_dir();
+        assert!(super::run_in_workspace(&program, &root, &[]).unwrap_err().contains("still-missing.txt"));
+    }
     #[test]
     fn file_helpers_read_write_append_list_and_delete_inside_workspace() {
         use std::{fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
