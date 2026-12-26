@@ -556,6 +556,27 @@ print(score)
     }
 
     #[test]
+    fn infers_function_return_type_from_finally() {
+        let source = r#"
+fn result() {
+    try {
+        print("work")
+    } catch error {
+        print(error)
+    } finally {
+        return "clean"
+    }
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::Function(function) => assert_eq!(function.return_type, IrType::String),
+            _ => panic!("expected function IR"),
+        }
+    }
+
+    #[test]
     fn lowers_finally_blocks_into_typed_ir() {
         let source = r#"
 try {
