@@ -244,6 +244,11 @@ fn block_always_returns(statements: &[Statement]) -> bool {
             {
                 return true;
             }
+            Statement::TryCatch { body, catch_body, .. }
+                if block_always_returns(body) && block_always_returns(catch_body) =>
+            {
+                return true;
+            }
             _ => {}
         }
     }
@@ -338,6 +343,15 @@ fn check_statements(
                 if let Some(expected) = expected_return {
                     require_type(&actual, expected, "function return")?;
                 }
+            }
+            Statement::TryCatch { body, error_name, catch_body } => {
+                let before = environment.clone();
+                let mut try_environment = before.clone();
+                let mut catch_environment = before.clone();
+                catch_environment.set_shadow(error_name.clone(), Type::String);
+                check_statements(body, &mut try_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                check_statements(catch_body, &mut catch_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                environment.merge_existing(&before, &try_environment, &catch_environment);
             }
             Statement::If { condition, then_body, else_body } => {
                 let condition_type = infer(condition, environment, functions, inferred_returns)?;
