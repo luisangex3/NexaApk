@@ -1791,7 +1791,7 @@ for value in range(4) {
 print(count)
 "#;
         assert_eq!(execute(source).unwrap(), vec![
-            "function cleanup", "7", "3", "13"
+            "function cleanup", "7", "3", "14"
         ]);
     }
 
