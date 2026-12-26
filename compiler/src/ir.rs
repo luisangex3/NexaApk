@@ -256,7 +256,7 @@ fn propagate_block(
                     function.return_type = infer_return_type(&function.body);
                 }
             }
-            IrStatement::TryCatch { body, error_name, catch_body } => {
+            IrStatement::TryCatch { body, error_name, catch_body, finally_body } => {
                 let before = variables.clone();
                 let mut try_variables = before.clone();
                 let mut catch_variables = before.clone();
@@ -267,6 +267,16 @@ fn propagate_block(
                     let a = try_variables.get(&name).unwrap_or(&old);
                     let b = catch_variables.get(&name).unwrap_or(&old);
                     variables.insert(name, join_ir_types(a.clone(), b.clone()));
+                }
+                if let Some(finally_body) = finally_body {
+                    let before_finally = variables.clone();
+                    let mut finally_variables = before_finally.clone();
+                    propagate_block(finally_body, &mut finally_variables, functions);
+                    for name in before_finally.keys() {
+                        if let Some(ty) = finally_variables.get(name) {
+                            variables.insert(name.clone(), ty.clone());
+                        }
+                    }
                 }
             }
             IrStatement::If { condition, then_body, else_body } => {
@@ -433,7 +443,7 @@ try {
         let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
         let ir = lower(&program).unwrap();
         match &ir.statements[0] {
-            IrStatement::TryCatch { error_name, body, catch_body } => {
+            IrStatement::TryCatch { error_name, body, catch_body, .. } => {
                 assert_eq!(error_name, "error");
                 assert_eq!(body.len(), 1);
                 assert_eq!(catch_body.len(), 1);
