@@ -1651,14 +1651,17 @@ print(count)
     fn errors_in_catch_blocks_propagate_outward() {
         let source = r#"
 try {
-    print(read_text("missing.txt"))
+    print(json_parse("{bad}"))
 } catch error {
-    print(read_text("still-missing.txt"))
+    print(json_parse(42))
 }
 "#;
         let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
         let root = std::env::temp_dir();
-        assert!(super::run_in_workspace(&program, &root, &[]).unwrap_err().contains("still-missing.txt"));
+        assert_eq!(
+            super::run_in_workspace(&program, &root, &[]).unwrap_err(),
+            "json_parse() expects a string"
+        );
     }
     #[test]
     fn file_helpers_read_write_append_list_and_delete_inside_workspace() {
