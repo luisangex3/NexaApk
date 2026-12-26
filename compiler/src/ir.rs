@@ -39,6 +39,8 @@ pub enum IrStatement {
     Print(IrExpr),
     Function(IrFunction),
     Return(IrExpr),
+    Throw(IrExpr),
+    Try { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement> },
     Break,
     Continue,
     If { condition: IrExpr, then_body: Vec<IrStatement>, else_body: Vec<IrStatement> },
@@ -106,6 +108,12 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
         Statement::Print(value) => IrStatement::Print(lower_expr(value)?),
         Statement::Function(function) => IrStatement::Function(lower_function(function)?),
         Statement::Return(value) => IrStatement::Return(lower_expr(value)?),
+        Statement::Throw(value) => IrStatement::Throw(lower_expr(value)?),
+        Statement::Try { body, error_name, catch_body } => IrStatement::Try {
+            body: lower_statements(body)?,
+            error_name: error_name.clone(),
+            catch_body: lower_statements(catch_body)?,
+        },
         Statement::Break => IrStatement::Break,
         Statement::Continue => IrStatement::Continue,
         Statement::If { condition, then_body, else_body } => IrStatement::If {
@@ -238,7 +246,7 @@ fn propagate_block(
                 }
             }
             IrStatement::Print(value) | IrStatement::Return(value) |
-            IrStatement::Expression(value) => propagate_expr(value, variables, functions),
+            IrStatement::Throw(value) | IrStatement::Expression(value) => propagate_expr(value, variables, functions),
             IrStatement::Function(function) => {
                 let mut local = std::collections::HashMap::new();
                 for (name, ty) in &function.parameters { local.insert(name.clone(), ty.clone()); }
@@ -257,6 +265,19 @@ fn propagate_block(
                 for (name, old) in before {
                     let a = left.get(&name).unwrap_or(&old);
                     let b = right.get(&name).unwrap_or(&old);
+                    variables.insert(name, join_ir_types(a.clone(), b.clone()));
+                }
+            }
+            IrStatement::Try { body, error_name, catch_body } => {
+                let before = variables.clone();
+                let mut try_variables = before.clone();
+                let mut catch_variables = before.clone();
+                catch_variables.insert(error_name.clone(), IrType::String);
+                propagate_block(body, &mut try_variables, functions);
+                propagate_block(catch_body, &mut catch_variables, functions);
+                for (name, old) in before {
+                    let a = try_variables.get(&name).unwrap_or(&old);
+                    let b = catch_variables.get(&name).unwrap_or(&old);
                     variables.insert(name, join_ir_types(a.clone(), b.clone()));
                 }
             }
