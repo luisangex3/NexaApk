@@ -389,11 +389,27 @@ fn infer_return_type(body: &[IrStatement]) -> IrType {
                     return join_ir_types(left, right);
                 }
             }
-            IrStatement::TryCatch { body, catch_body, .. } => {
+            IrStatement::TryCatch { body, catch_body, finally_body, .. } => {
                 let left = infer_return_type(body);
                 let right = infer_return_type(catch_body);
-                if left != IrType::Any || right != IrType::Any {
-                    return join_ir_types(left, right);
+                let branches = if left == IrType::Any {
+                    right
+                } else if right == IrType::Any {
+                    left
+                } else {
+                    join_ir_types(left, right)
+                };
+                let cleanup = finally_body.as_ref()
+                    .map(|body| infer_return_type(body))
+                    .unwrap_or(IrType::Any);
+                if branches == IrType::Any && cleanup != IrType::Any {
+                    return cleanup;
+                }
+                if branches != IrType::Any && cleanup != IrType::Any {
+                    return join_ir_types(branches, cleanup);
+                }
+                if branches != IrType::Any {
+                    return branches;
                 }
             }
             _ => {}
