@@ -64,6 +64,8 @@ pub enum Statement {
     Print(Expr),
     Function(Function),
     Return(Expr),
+    Throw(Expr),
+    Try { body: Vec<Statement>, error_name: String, catch_body: Vec<Statement> },
     Break,
     Continue,
     If { condition: Expr, then_body: Vec<Statement>, else_body: Vec<Statement> },
@@ -128,6 +130,13 @@ impl Parser {
             };
             return Ok(Statement::Return(value));
         }
+        if self.matches(&TokenKind::Throw) {
+            if self.check(&TokenKind::Newline) || self.check(&TokenKind::RightBrace) || self.is_at_end() {
+                return self.error("expected a value after throw");
+            }
+            return Ok(Statement::Throw(self.expression()?));
+        }
+        if self.matches(&TokenKind::Try) { return self.try_statement(); }
         if self.matches(&TokenKind::Break) { return Ok(Statement::Break); }
         if self.matches(&TokenKind::Continue) { return Ok(Statement::Continue); }
         if self.matches(&TokenKind::If) { return self.if_statement(); }
@@ -274,6 +283,19 @@ impl Parser {
             Vec::new()
         };
         Ok(Statement::If { condition, then_body, else_body })
+    }
+
+    fn try_statement(&mut self) -> Result<Statement, String> {
+        let body = self.block()?;
+        let after_body = self.current;
+        self.skip_newlines();
+        if !self.matches(&TokenKind::Catch) {
+            self.current = after_body;
+            return self.error("expected catch after try block");
+        }
+        let error_name = self.identifier("expected an error variable after catch")?;
+        let catch_body = self.block()?;
+        Ok(Statement::Try { body, error_name, catch_body })
     }
 
     fn while_statement(&mut self) -> Result<Statement, String> {
@@ -500,6 +522,39 @@ imprimir("Bienvenida")
             Statement::Expression(Expr::Call(name, _)) if name == "saludar"
         ));
         assert!(matches!(&program[3], Statement::Print(_)));
+    }
+
+    #[test]
+    fn parses_try_catch_throw_in_english_and_spanish() {
+        let source = r#"
+try {
+    throw "failure"
+} catch error {
+    print(error)
+}
+intentar {
+    lanzar "fallo"
+} capturar problema {
+    mostrar problema
+}
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert_eq!(program.len(), 2);
+        match &program[0] {
+            Statement::Try { body, error_name, catch_body } => {
+                assert_eq!(error_name, "error");
+                assert!(matches!(&body[0], Statement::Throw(_)));
+                assert!(matches!(&catch_body[0], Statement::Print(_)));
+            }
+            _ => panic!("expected try/catch"),
+        }
+        assert!(matches!(&program[1], Statement::Try { error_name, .. } if error_name == "problema"));
+    }
+
+    #[test]
+    fn requires_a_catch_block_and_throw_value() {
+        assert!(parse(lexer::lex("try {\\n print(1)\\n}").unwrap()).unwrap_err().contains("catch"));
+        assert!(parse(lexer::lex("throw\\n").unwrap()).unwrap_err().contains("value after throw"));
     }
 
     #[test]
