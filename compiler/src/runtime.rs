@@ -1128,10 +1128,9 @@ impl Runtime {
                 }
                 Statement::Break => return Ok(Flow::Break),
                 Statement::Continue => return Ok(Flow::LoopContinue),
-                Statement::TryCatch { body, error_name, catch_body } => {
-                    match self.execute_block(body) {
-                        Ok(Flow::Continue) => {}
-                        Ok(flow) => return Ok(flow),
+                Statement::TryCatch { body, error_name, catch_body, finally_body } => {
+                    let pending = match self.execute_block(body) {
+                        Ok(flow) => Ok(flow),
                         Err(error) => {
                             self.environment.push();
                             let caught = (|| {
@@ -1139,11 +1138,23 @@ impl Runtime {
                                 self.execute_statements(catch_body)
                             })();
                             self.environment.pop();
-                            match caught? {
-                                Flow::Continue => {}
-                                flow => return Ok(flow),
-                            }
+                            caught
                         }
+                    };
+
+                    // A non-normal result from finally overrides the pending
+                    // result; otherwise the original flow or error is preserved.
+                    if let Some(finally_body) = finally_body {
+                        match self.execute_block(finally_body) {
+                            Ok(Flow::Continue) => {}
+                            result => return result,
+                        }
+                    }
+
+                    match pending {
+                        Ok(Flow::Continue) => {}
+                        Ok(flow) => return Ok(flow),
+                        Err(error) => return Err(error),
                     }
                 }
                 Statement::If { condition, then_body, else_body } => {
@@ -1688,6 +1699,100 @@ for value in range(5) {
 print(count)
 "#;
         assert_eq!(execute(source).unwrap(), vec!["2", "2"]);
+    }
+
+    #[test]
+    fn finally_runs_after_success_and_error_recovery() {
+        let source = r#"
+try {
+    print("work")
+} catch error {
+    print("not reached")
+} finally {
+    print("success cleanup")
+}
+try {
+    throw "custom failure"
+} catch error {
+    print("caught " + error)
+} finally {
+    print("error cleanup")
+}
+try {
+    try {
+        throw "first"
+    } catch inner {
+        throw "second"
+    } finally {
+        print("inner cleanup")
+    }
+} catch outer {
+    print(outer)
+} finally {
+    print("outer cleanup")
+}
+try {
+    try {
+        throw "original"
+    } catch inner {
+        throw "catch error"
+    } finally {
+        throw "finally error"
+    }
+} catch outer {
+    print(outer)
+}
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "work", "success cleanup", "caught custom failure", "error cleanup",
+            "inner cleanup", "second", "outer cleanup", "finally error"
+        ]);
+    }
+
+    #[test]
+    fn finally_preserves_or_overrides_return_break_and_continue() {
+        let source = r#"
+fn find_value() -> number {
+    try {
+        return 7
+    } catch error {
+        return -1
+    } finally {
+        print("function cleanup")
+    }
+}
+fn override_value() -> number {
+    try {
+        return 1
+    } catch error {
+        return 2
+    } finally {
+        return 3
+    }
+}
+print(find_value())
+print(override_value())
+count = 0
+for value in range(4) {
+    try {
+        if value < 2 {
+            continue
+        }
+        if value == 3 {
+            break
+        }
+    } catch error {
+        count = count + 100
+    } finally {
+        count = count + 1
+    }
+    count = count + 10
+}
+print(count)
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "function cleanup", "7", "3", "13"
+        ]);
     }
 
     #[test]
