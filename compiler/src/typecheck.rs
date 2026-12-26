@@ -880,6 +880,31 @@ let total: number = sum(20, 22)
     }
 
     #[test]
+    fn checks_try_catch_error_scope_and_return_types() {
+        assert!(check_source(r#"
+fn load_name() -> string {
+    try {
+        return read_text("name.txt")
+    } catch error {
+        return "guest"
+    }
+}
+let name: string = load_name()
+try {
+    print(read_text("data.txt"))
+} catch problem {
+    let message: string = problem
+}
+"#).is_ok());
+        assert!(check_source(r#"
+try {
+    print(read_text("data.txt"))
+} catch problem {
+    let wrong: number = problem
+}
+"#).unwrap_err().contains("declaration of 'wrong'"));
+    }
+    #[test]
     fn infers_collection_transformations_and_numeric_reductions() {
         assert!(check_source(r#"
 let values: array<number> = reverse([1, 2, 3])
