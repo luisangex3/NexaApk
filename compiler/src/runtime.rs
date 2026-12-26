@@ -1118,6 +1118,32 @@ impl Runtime {
                 Statement::Import(path) => return Err(format!("unresolved import '{path}'")),
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
+                Statement::Throw(value) => {
+                    let value = self.evaluate(value)?;
+                    let message = match value {
+                        Value::String(message) => message,
+                        other => other.to_string(),
+                    };
+                    return Err(message);
+                }
+                Statement::Try { body, error_name, catch_body } => {
+                    match self.execute_block(body) {
+                        Ok(Flow::Continue) => {}
+                        Ok(flow) => return Ok(flow),
+                        Err(error) => {
+                            self.environment.push();
+                            let caught = (|| {
+                                self.environment.define(error_name.clone(), Value::String(error), false)?;
+                                self.execute_block(catch_body)
+                            })();
+                            self.environment.pop();
+                            match caught? {
+                                Flow::Continue => {}
+                                flow => return Ok(flow),
+                            }
+                        }
+                    }
+                }
                 Statement::Break => return Ok(Flow::Break),
                 Statement::Continue => return Ok(Flow::LoopContinue),
                 Statement::If { condition, then_body, else_body } => {
@@ -1566,6 +1592,79 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn try_catch_recovers_from_runtime_and_user_thrown_errors() {
+        let source = r#"
+message = ""
+try {
+    value = 10 / 0
+    message = "not reached"
+} catch error {
+    message = error
+}
+print(message)
+
+try {
+    throw "custom failure"
+} catch problem {
+    print(problem)
+}
+
+try {
+    throw 42
+} catch problem {
+    print(problem)
+}
+print("program continues")
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "division by zero", "custom failure", "42", "program continues"
+        ]);
+    }
+
+    #[test]
+    fn try_catch_propagates_return_and_loop_control_and_does_not_swallow_catch_errors() {
+        let source = r#"
+fn value() -> number {
+    try {
+        return 7
+    } catch error {
+        return 0
+    }
+}
+print(value())
+count = 0
+for item in 3 {
+    try {
+        count = count + 1
+        if item == 1 {
+            continue
+        }
+        if item == 2 {
+            break
+        }
+    } catch error {
+        count = 100
+    }
+}
+print(count)
+"#;
+        assert_eq!(execute(source).unwrap(), vec!["7", "2"]);
+        assert_eq!(
+            execute(r#"try {
+    throw "original"
+} catch error {
+    throw "catch failed"
+}"#).unwrap_err(),
+            "catch failed"
+        );
+    }
+
+    #[test]
+    fn uncaught_throw_is_reported_to_the_caller() {
+        assert_eq!(execute(r#"throw "fatal""#).unwrap_err(), "fatal");
     }
 
     #[test]
