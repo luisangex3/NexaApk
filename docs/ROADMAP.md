@@ -139,6 +139,13 @@
 - [x] Custom errors work with nested try/catch and propagate when uncaught
 - [x] Type-checking and typed IR support
 - [x] Parser, runtime and IR regression tests
+## 0.8.11 — Guaranteed cleanup with finally
+- [x] Optional `finally` / `finalmente` blocks after `try/catch`
+- [x] Run cleanup after successful execution, caught errors, and errors raised inside catch
+- [x] Preserve pending return, break, continue and errors unless finally overrides them
+- [x] Type-checking, module validation and typed IR support
+- [x] Parser, runtime, type-checker and IR regression tests
+
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
