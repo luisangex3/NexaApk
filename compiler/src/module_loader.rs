@@ -105,6 +105,8 @@ fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), Strin
                 contains_import(then_body) || contains_import(else_body)
             }
             Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
+            Statement::TryCatch { body, catch_body, .. } =>
+                contains_import(body) || contains_import(catch_body),
             _ => false,
         };
         if nested_import {
@@ -121,6 +123,8 @@ fn contains_import(statements: &[Statement]) -> bool {
         Statement::If { then_body, else_body, .. } =>
             contains_import(then_body) || contains_import(else_body),
         Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
+        Statement::TryCatch { body, catch_body, .. } =>
+            contains_import(body) || contains_import(catch_body),
         _ => false,
     })
 }
@@ -148,6 +152,15 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    #[test]
+    fn rejects_imports_nested_inside_try_catch_blocks() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/helper.cs"), "print(1)\n").unwrap();
+        fs::write(root.join("src/main.cs"), "try {\n print(1)\n} catch error {\n import \"helper.cs\"\n}\n").unwrap();
+        assert!(load_within(&root.join("src/main.cs"), &root).unwrap_err().contains("imports are only allowed at the top level"));
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn rejects_cyclic_and_outside_imports() {
         let root = temp_root();

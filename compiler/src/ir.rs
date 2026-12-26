@@ -41,6 +41,7 @@ pub enum IrStatement {
     Return(IrExpr),
     Break,
     Continue,
+    TryCatch { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement> },
     If { condition: IrExpr, then_body: Vec<IrStatement>, else_body: Vec<IrStatement> },
     While { condition: IrExpr, body: Vec<IrStatement> },
     For { name: String, iterable: IrExpr, body: Vec<IrStatement> },
@@ -108,6 +109,11 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
         Statement::Return(value) => IrStatement::Return(lower_expr(value)?),
         Statement::Break => IrStatement::Break,
         Statement::Continue => IrStatement::Continue,
+        Statement::TryCatch { body, error_name, catch_body } => IrStatement::TryCatch {
+            body: lower_statements(body)?,
+            error_name: error_name.clone(),
+            catch_body: lower_statements(catch_body)?,
+        },
         Statement::If { condition, then_body, else_body } => IrStatement::If {
             condition: lower_expr(condition)?,
             then_body: lower_statements(then_body)?,
@@ -247,6 +253,19 @@ fn propagate_block(
                     function.return_type = infer_return_type(&function.body);
                 }
             }
+            IrStatement::TryCatch { body, error_name, catch_body } => {
+                let before = variables.clone();
+                let mut try_variables = before.clone();
+                let mut catch_variables = before.clone();
+                catch_variables.insert(error_name.clone(), IrType::String);
+                propagate_block(body, &mut try_variables, functions);
+                propagate_block(catch_body, &mut catch_variables, functions);
+                for (name, old) in before {
+                    let a = try_variables.get(&name).unwrap_or(&old);
+                    let b = catch_variables.get(&name).unwrap_or(&old);
+                    variables.insert(name, join_ir_types(a.clone(), b.clone()));
+                }
+            }
             IrStatement::If { condition, then_body, else_body } => {
                 propagate_expr(condition, variables, functions);
                 let before = variables.clone();
@@ -357,6 +376,13 @@ fn infer_return_type(body: &[IrStatement]) -> IrType {
                     return join_ir_types(left, right);
                 }
             }
+            IrStatement::TryCatch { body, catch_body, .. } => {
+                let left = infer_return_type(body);
+                let right = infer_return_type(catch_body);
+                if left != IrType::Any || right != IrType::Any {
+                    return join_ir_types(left, right);
+                }
+            }
             _ => {}
         }
     }
@@ -385,6 +411,27 @@ mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
     use crate::{lexer, parser};
 
+    #[test]
+    fn lowers_try_catch_and_tracks_error_type() {
+        let source = r#"
+try {
+    value = read_text("data.txt")
+} catch error {
+    value = error
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::TryCatch { error_name, body, catch_body } => {
+                assert_eq!(error_name, "error");
+                assert_eq!(body.len(), 1);
+                assert_eq!(catch_body.len(), 1);
+                assert!(matches!(&catch_body[0], IrStatement::Assign { ty: IrType::String, .. }));
+            }
+            _ => panic!("expected try/catch IR"),
+        }
+    }
     #[test]
     fn infers_file_and_argument_builtin_types_in_ir() {
         let source = r#"

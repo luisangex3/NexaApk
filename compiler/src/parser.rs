@@ -66,6 +66,7 @@ pub enum Statement {
     Return(Expr),
     Break,
     Continue,
+    TryCatch { body: Vec<Statement>, error_name: String, catch_body: Vec<Statement> },
     If { condition: Expr, then_body: Vec<Statement>, else_body: Vec<Statement> },
     While { condition: Expr, body: Vec<Statement> },
     For { name: String, end: Expr, body: Vec<Statement> },
@@ -130,6 +131,7 @@ impl Parser {
         }
         if self.matches(&TokenKind::Break) { return Ok(Statement::Break); }
         if self.matches(&TokenKind::Continue) { return Ok(Statement::Continue); }
+        if self.matches(&TokenKind::Try) { return self.try_statement(); }
         if self.matches(&TokenKind::If) { return self.if_statement(); }
         if self.matches(&TokenKind::While) { return self.while_statement(); }
         if self.matches(&TokenKind::For) { return self.for_statement(); }
@@ -258,6 +260,18 @@ impl Parser {
         };
         let body = self.block()?;
         Ok(Statement::Function(Function { name, params, return_type, body }))
+    }
+
+    fn try_statement(&mut self) -> Result<Statement, String> {
+        let body = self.block()?;
+        self.skip_newlines();
+        self.consume(&TokenKind::Catch, "expected 'catch' after try block")?;
+        let error_name = match self.advance().kind.clone() {
+            TokenKind::Identifier(name) => name,
+            _ => return self.error("expected an error variable name after catch"),
+        };
+        let catch_body = self.block()?;
+        Ok(Statement::TryCatch { body, error_name, catch_body })
     }
 
     fn if_statement(&mut self) -> Result<Statement, String> {
@@ -502,6 +516,31 @@ imprimir("Bienvenida")
         assert!(matches!(&program[3], Statement::Print(_)));
     }
 
+    #[test]
+    fn parses_try_catch_in_english_and_spanish() {
+        let program = parse(lexer::lex(r#"
+try {
+    print(read_text("missing.txt"))
+}
+catch error {
+    mostrar error
+}
+intentar {
+    mostrar "inside"
+}
+capturar falla {
+    mostrar "bad"
+}
+"#).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::TryCatch { error_name, .. } if error_name == "error"));
+        assert!(matches!(&program[1], Statement::TryCatch { error_name, .. } if error_name == "falla"));
+    }
+
+    #[test]
+    fn try_requires_a_catch_block_and_named_error() {
+        assert!(parse(lexer::lex("try { print(1) }").unwrap()).unwrap_err().contains("expected 'catch'"));
+        assert!(parse(lexer::lex("try { print(1) } catch { print(2) }").unwrap()).unwrap_err().contains("error variable name"));
+    }
     #[test]
     fn preserves_newline_after_if_without_else() {
         let source = r#"
