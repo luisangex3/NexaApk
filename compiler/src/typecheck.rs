@@ -880,6 +880,20 @@ let total: number = sum(20, 22)
     }
 
     #[test]
+    fn infers_function_returns_through_try_and_catch_paths() {
+        assert!(check_source(r#"
+fn safe_value() -> number {
+    try {
+        return 7
+    } catch error {
+        return 0
+    }
+}
+let result: number = safe_value()
+"#).is_ok());
+    }
+
+    #[test]
     fn checks_try_catch_error_variable_and_throw_values() {
         assert!(check_source(r#"
 let message: string = ""
