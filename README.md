@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.10 (custom errors + structured error handling + standard libraries)
+## Current status — 0.8.11 (try/catch/finally + custom errors + standard libraries)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
@@ -23,7 +23,7 @@ Implemented:
 - JSON parsing, compact serialization and pretty serialization
 - Sandboxed UTF-8 file operations, directory management and command-line argument access
 - Math helpers for absolute value, min/max, rounding, square roots, powers and range clamping
-- Mixed integer/decimal arithmetic, fractional division, comparisons, functions, recursion, conditions, loops, `break`, `continue` and `try/catch`
+- Mixed integer/decimal arithmetic, fractional division, comparisons, functions, recursion, conditions, loops, `break`, `continue`, `try/catch/finally` and custom `throw` errors
 - `cs run`, `cs check` and `cs --version`
 - Static HTML helpers, semantic elements and reusable components
 - Safe helpers for links, images, stylesheets and scripts
