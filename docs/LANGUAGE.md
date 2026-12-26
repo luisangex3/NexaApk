@@ -1,4 +1,4 @@
-# CS language — 0.8.8
+# CS language — 0.8.9
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -241,6 +241,26 @@ if logged_in {
 ```
 
 Conditions must evaluate to true or false.
+
+## Error handling
+
+Use `try` and `catch` to recover from runtime failures without stopping the whole program. The catch variable contains the error message as a string:
+
+```cs
+result = ""
+try {
+    value = 10 / 0
+    result = "The operation worked"
+} catch error {
+    result = "Recovered: " + error
+}
+
+print(result)
+```
+
+Use `throw value` to raise a custom error. Any CS value can be thrown; non-string values are converted to text for the catch variable. If the catch block itself fails, that new error propagates to the caller. Normal control flow such as `return`, `break` and `continue` passes through a try block.
+
+Spanish aliases are available: `intentar`, `capturar` and `lanzar`. Only runtime errors are caught; lexer, parser and static type-checking errors still stop the program before execution. A `finally` block and typed error objects are planned for a later version.
 
 ## Loops
 
