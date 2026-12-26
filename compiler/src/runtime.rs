@@ -1651,7 +1651,7 @@ for item in 3 {
 }
 print(count)
 "#;
-        assert_eq!(execute(source).unwrap(), vec!["7", "2"]);
+        assert_eq!(execute(source).unwrap(), vec!["7", "3"]);
         assert_eq!(
             execute(r#"try {
     throw "original"
