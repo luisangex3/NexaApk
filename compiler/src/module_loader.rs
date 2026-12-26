@@ -153,6 +153,15 @@ mod tests {
     }
 
     #[test]
+    fn rejects_imports_nested_inside_try_catch_blocks() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/helper.cs"), "print(1)\n").unwrap();
+        fs::write(root.join("src/main.cs"), "try {\n print(1)\n} catch error {\n import \"helper.cs\"\n}\n").unwrap();
+        assert!(load_within(&root.join("src/main.cs"), &root).unwrap_err().contains("imports are only allowed at the top level"));
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
     fn rejects_cyclic_and_outside_imports() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
