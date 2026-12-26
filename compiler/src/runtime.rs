@@ -1118,6 +1118,14 @@ impl Runtime {
                 Statement::Import(path) => return Err(format!("unresolved import '{path}'")),
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
+                Statement::Throw(value) => {
+                    let value = self.evaluate(value)?;
+                    let message = match value {
+                        Value::String(message) => message,
+                        other => other.to_string(),
+                    };
+                    return Err(message);
+                }
                 Statement::Break => return Ok(Flow::Break),
                 Statement::Continue => return Ok(Flow::LoopContinue),
                 Statement::TryCatch { body, error_name, catch_body } => {
@@ -1584,6 +1592,41 @@ for i in 2 {
     fn division_by_zero_is_an_error() {
         let result = execute("print(10 / 0)\n");
         assert_eq!(result.unwrap_err(), "division by zero");
+    }
+
+    #[test]
+    fn throw_creates_catchable_errors_and_converts_non_string_values() {
+        let source = r#"
+try {
+    throw "custom failure"
+} catch error {
+    print(error)
+}
+
+try {
+    lanzar 42
+} catch error {
+    print(error)
+}
+
+try {
+    try {
+        throw "first"
+    } catch inner {
+        throw "second"
+    }
+} catch outer {
+    print(outer)
+}
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "custom failure", "42", "second"
+        ]);
+    }
+
+    #[test]
+    fn uncaught_throw_reaches_the_caller() {
+        assert_eq!(execute(r#"throw "fatal""#).unwrap_err(), "fatal");
     }
 
     #[test]
