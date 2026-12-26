@@ -105,8 +105,10 @@ fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), Strin
                 contains_import(then_body) || contains_import(else_body)
             }
             Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
-            Statement::TryCatch { body, catch_body, .. } =>
-                contains_import(body) || contains_import(catch_body),
+            Statement::TryCatch { body, catch_body, finally_body, .. } =>
+                contains_import(body)
+                    || contains_import(catch_body)
+                    || finally_body.as_ref().is_some_and(|block| contains_import(block)),
             _ => false,
         };
         if nested_import {
@@ -123,8 +125,10 @@ fn contains_import(statements: &[Statement]) -> bool {
         Statement::If { then_body, else_body, .. } =>
             contains_import(then_body) || contains_import(else_body),
         Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
-        Statement::TryCatch { body, catch_body, .. } =>
-            contains_import(body) || contains_import(catch_body),
+        Statement::TryCatch { body, catch_body, finally_body, .. } =>
+                contains_import(body)
+                    || contains_import(catch_body)
+                    || finally_body.as_ref().is_some_and(|block| contains_import(block)),
         _ => false,
     })
 }
