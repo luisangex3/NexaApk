@@ -64,6 +64,7 @@ pub enum Statement {
     Print(Expr),
     Function(Function),
     Return(Expr),
+    Throw(Expr),
     Break,
     Continue,
     TryCatch { body: Vec<Statement>, error_name: String, catch_body: Vec<Statement> },
@@ -128,6 +129,12 @@ impl Parser {
                 self.expression()?
             };
             return Ok(Statement::Return(value));
+        }
+        if self.matches(&TokenKind::Throw) {
+            if self.check(&TokenKind::Newline) || self.check(&TokenKind::RightBrace) || self.is_at_end() {
+                return self.error("expected a value after throw");
+            }
+            return Ok(Statement::Throw(self.expression()?));
         }
         if self.matches(&TokenKind::Break) { return Ok(Statement::Break); }
         if self.matches(&TokenKind::Continue) { return Ok(Statement::Continue); }
@@ -514,6 +521,19 @@ imprimir("Bienvenida")
             Statement::Expression(Expr::Call(name, _)) if name == "saludar"
         ));
         assert!(matches!(&program[3], Statement::Print(_)));
+    }
+
+    #[test]
+    fn parses_throw_in_english_and_spanish_and_requires_a_value() {
+        let source = r#"
+throw "failure"
+lanzar 42
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert_eq!(program.len(), 2);
+        assert!(matches!(&program[0], Statement::Throw(_)));
+        assert!(matches!(&program[1], Statement::Throw(_)));
+        assert!(parse(lexer::lex("throw").unwrap()).unwrap_err().contains("value after throw"));
     }
 
     #[test]

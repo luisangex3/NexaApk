@@ -326,7 +326,7 @@ fn check_statements(
                 }
             }
             Statement::Import(_) | Statement::Function(_) => {}
-            Statement::Print(value) | Statement::Expression(value) => {
+            Statement::Print(value) | Statement::Expression(value) | Statement::Throw(value) => {
                 infer(value, environment, functions, inferred_returns)?;
             }
             Statement::Break | Statement::Continue => {
@@ -876,6 +876,18 @@ fn sum(left: number, right: number) -> number {
     return left + right
 }
 let total: number = sum(20, 22)
+"#).is_ok());
+    }
+
+    #[test]
+    fn checks_throw_values_inside_and_outside_try_blocks() {
+        assert!(check_source(r#"
+try {
+    throw "failure"
+} catch error {
+    let message: string = error
+}
+throw 42
 "#).is_ok());
     }
 

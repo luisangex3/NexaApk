@@ -39,6 +39,7 @@ pub enum IrStatement {
     Print(IrExpr),
     Function(IrFunction),
     Return(IrExpr),
+    Throw(IrExpr),
     Break,
     Continue,
     TryCatch { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement> },
@@ -107,6 +108,7 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
         Statement::Print(value) => IrStatement::Print(lower_expr(value)?),
         Statement::Function(function) => IrStatement::Function(lower_function(function)?),
         Statement::Return(value) => IrStatement::Return(lower_expr(value)?),
+        Statement::Throw(value) => IrStatement::Throw(lower_expr(value)?),
         Statement::Break => IrStatement::Break,
         Statement::Continue => IrStatement::Continue,
         Statement::TryCatch { body, error_name, catch_body } => IrStatement::TryCatch {
@@ -244,7 +246,7 @@ fn propagate_block(
                 }
             }
             IrStatement::Print(value) | IrStatement::Return(value) |
-            IrStatement::Expression(value) => propagate_expr(value, variables, functions),
+            IrStatement::Throw(value) | IrStatement::Expression(value) => propagate_expr(value, variables, functions),
             IrStatement::Function(function) => {
                 let mut local = std::collections::HashMap::new();
                 for (name, ty) in &function.parameters { local.insert(name.clone(), ty.clone()); }
@@ -410,6 +412,13 @@ fn join_ir_types(left: IrType, right: IrType) -> IrType {
 mod tests {
     use super::{lower, IrExprKind, IrStatement, IrType};
     use crate::{lexer, parser};
+
+    #[test]
+    fn lowers_throw_expression_into_ir() {
+        let program = parser::parse(lexer::lex(r#"throw "failure""#).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        assert!(matches!(&ir.statements[0], IrStatement::Throw(value) if value.ty == IrType::String));
+    }
 
     #[test]
     fn lowers_try_catch_and_tracks_error_type() {

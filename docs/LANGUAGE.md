@@ -1,4 +1,4 @@
-# CS language — 0.8.9
+# CS language — 0.8.10
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -256,7 +256,7 @@ try {
 }
 ```
 
-The `catch` block runs only when the `try` block returns a runtime error. Successful execution skips it. A `return`, `break` or `continue` passes through the try block normally and is not treated as an error. Errors raised inside `catch` are passed to the surrounding caller or outer try/catch. The catch variable is local to the catch block.
+The `catch` block runs only when the `try` block returns a runtime error. Successful execution skips it. A `return`, `break` or `continue` passes through the try block normally and is not treated as an error. Errors raised inside `catch` are passed to the surrounding caller or outer try/catch. The catch variable is local to the catch block. Use `throw value` (`lanzar value`) to raise a custom runtime error. Strings are used as the message directly; other values are converted to text. A thrown error is caught by the nearest enclosing `try` block, or reported to the caller when no handler exists.
 ## Loops
 
 ```cs
