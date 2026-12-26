@@ -133,6 +133,12 @@
 - [x] Propagate errors raised inside catch blocks
 - [x] Static type checking, IR lowering and nested import validation
 - [x] Parser, runtime, type-checker, IR and module-loader regression tests
+## 0.8.10 — Custom runtime errors
+- [x] `throw value` and `lanzar value` raise catchable runtime errors
+- [x] String values become their message; other values convert to text
+- [x] Custom errors work with nested try/catch and propagate when uncaught
+- [x] Type-checking and typed IR support
+- [x] Parser, runtime and IR regression tests
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
