@@ -2,7 +2,7 @@ name: CS language checks
 
 on:
   push:
-    branches: [main, cs-language, feature/cs-decimal-numbers, feature/cs-string-library, feature/cs-range-iterator, feature/cs-collections-0-8-8]
+    branches: [main, cs-language, feature/cs-decimal-numbers, feature/cs-string-library, feature/cs-range-iterator, feature/cs-collections-0-8-8, feature/cs-error-handling]
     paths:
       - "compiler/**"
       - "examples/**"
@@ -55,6 +55,8 @@ jobs:
           cargo run --quiet -- check ../examples/collections_plus.cs
           test "$(cargo run --quiet -- run ../examples/arguments.cs alpha beta)" = "$(printf '["alpha", "beta"]\n2\nalpha\nbeta')"
           test "$(cargo run --quiet -- run ../examples/file_io.cs)" = "$(printf 'Hello CS\ntrue\ntrue\nfalse')"
+          test "$(cargo run --quiet -- run ../examples/error_handling.cs)" = "$(printf 'Could not load profile.\ntrue\nProgram continues after recovery.')"
+          cargo run --quiet -- check ../examples/error_handling.cs
           cargo run --quiet -- check ../examples/arguments.cs
           cargo run --quiet -- check ../examples/file_io.cs
           cargo run --quiet -- check ../examples/ranges.cs
