@@ -42,7 +42,7 @@ pub enum IrStatement {
     Throw(IrExpr),
     Break,
     Continue,
-    TryCatch { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement> },
+    TryCatch { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement>, finally_body: Option<Vec<IrStatement>> },
     If { condition: IrExpr, then_body: Vec<IrStatement>, else_body: Vec<IrStatement> },
     While { condition: IrExpr, body: Vec<IrStatement> },
     For { name: String, iterable: IrExpr, body: Vec<IrStatement> },
@@ -111,10 +111,11 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
         Statement::Throw(value) => IrStatement::Throw(lower_expr(value)?),
         Statement::Break => IrStatement::Break,
         Statement::Continue => IrStatement::Continue,
-        Statement::TryCatch { body, error_name, catch_body } => IrStatement::TryCatch {
+        Statement::TryCatch { body, error_name, catch_body, finally_body } => IrStatement::TryCatch {
             body: lower_statements(body)?,
             error_name: error_name.clone(),
             catch_body: lower_statements(catch_body)?,
+            finally_body: finally_body.as_ref().map(|body| lower_statements(body)).transpose()?,
         },
         Statement::If { condition, then_body, else_body } => IrStatement::If {
             condition: lower_expr(condition)?,
@@ -255,7 +256,7 @@ fn propagate_block(
                     function.return_type = infer_return_type(&function.body);
                 }
             }
-            IrStatement::TryCatch { body, error_name, catch_body } => {
+            IrStatement::TryCatch { body, error_name, catch_body, finally_body } => {
                 let before = variables.clone();
                 let mut try_variables = before.clone();
                 let mut catch_variables = before.clone();
@@ -266,6 +267,16 @@ fn propagate_block(
                     let a = try_variables.get(&name).unwrap_or(&old);
                     let b = catch_variables.get(&name).unwrap_or(&old);
                     variables.insert(name, join_ir_types(a.clone(), b.clone()));
+                }
+                if let Some(finally_body) = finally_body {
+                    let before_finally = variables.clone();
+                    let mut finally_variables = before_finally.clone();
+                    propagate_block(finally_body, &mut finally_variables, functions);
+                    for name in before_finally.keys() {
+                        if let Some(ty) = finally_variables.get(name) {
+                            variables.insert(name.clone(), ty.clone());
+                        }
+                    }
                 }
             }
             IrStatement::If { condition, then_body, else_body } => {
@@ -378,11 +389,27 @@ fn infer_return_type(body: &[IrStatement]) -> IrType {
                     return join_ir_types(left, right);
                 }
             }
-            IrStatement::TryCatch { body, catch_body, .. } => {
+            IrStatement::TryCatch { body, catch_body, finally_body, .. } => {
                 let left = infer_return_type(body);
                 let right = infer_return_type(catch_body);
-                if left != IrType::Any || right != IrType::Any {
-                    return join_ir_types(left, right);
+                let branches = if left == IrType::Any {
+                    right
+                } else if right == IrType::Any {
+                    left
+                } else {
+                    join_ir_types(left, right)
+                };
+                let cleanup = finally_body.as_ref()
+                    .map(|body| infer_return_type(body))
+                    .unwrap_or(IrType::Any);
+                if branches == IrType::Any && cleanup != IrType::Any {
+                    return cleanup;
+                }
+                if branches != IrType::Any && cleanup != IrType::Any {
+                    return join_ir_types(branches, cleanup);
+                }
+                if branches != IrType::Any {
+                    return branches;
                 }
             }
             _ => {}
@@ -432,7 +459,7 @@ try {
         let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
         let ir = lower(&program).unwrap();
         match &ir.statements[0] {
-            IrStatement::TryCatch { error_name, body, catch_body } => {
+            IrStatement::TryCatch { error_name, body, catch_body, .. } => {
                 assert_eq!(error_name, "error");
                 assert_eq!(body.len(), 1);
                 assert_eq!(catch_body.len(), 1);
@@ -525,6 +552,49 @@ print(score)
                 assert_eq!(function.return_type, IrType::String);
             }
             _ => panic!("expected function IR"),
+        }
+    }
+
+    #[test]
+    fn infers_function_return_type_from_finally() {
+        let source = r#"
+fn result() {
+    try {
+        print("work")
+    } catch error {
+        print(error)
+    } finally {
+        return "clean"
+    }
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::Function(function) => assert_eq!(function.return_type, IrType::String),
+            _ => panic!("expected function IR"),
+        }
+    }
+
+    #[test]
+    fn lowers_finally_blocks_into_typed_ir() {
+        let source = r#"
+try {
+    print("work")
+} catch error {
+    print(error)
+} finally {
+    throw "cleanup"
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::TryCatch { finally_body: Some(body), .. } => {
+                assert_eq!(body.len(), 1);
+                assert!(matches!(&body[0], IrStatement::Throw(_)));
+            }
+            _ => panic!("expected try/catch/finally IR"),
         }
     }
 
