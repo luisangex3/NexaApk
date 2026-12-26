@@ -167,6 +167,21 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
+    fn rejects_imports_inside_try_and_catch_blocks() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/helper.cs"), "fn helper() {\\n return 1\\n}\\n").unwrap();
+        fs::write(root.join("src/main.cs"), r#"try {
+    import "helper.cs"
+} catch error {
+    print(error)
+}
+"#).unwrap();
+        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("top level"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn rejects_imports_inside_functions_and_blocks() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
