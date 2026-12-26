@@ -1,4 +1,4 @@
-# CS language — 0.8.8
+# CS language — 0.8.9
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -242,6 +242,21 @@ if logged_in {
 
 Conditions must evaluate to true or false.
 
+## Error handling
+
+Use `try` (`intentar`) with `catch` (`capturar`) to recover from runtime errors without stopping the whole program. The catch variable contains the error message as a string:
+
+```cs
+try {
+    let profile = json_parse("{invalid}")
+    print(profile)
+} catch error {
+    print("Could not load profile:")
+    print(error)
+}
+```
+
+The `catch` block runs only when the `try` block returns a runtime error. Successful execution skips it. A `return`, `break` or `continue` passes through the try block normally and is not treated as an error. Errors raised inside `catch` are passed to the surrounding caller or outer try/catch. The catch variable is local to the catch block.
 ## Loops
 
 ```cs
