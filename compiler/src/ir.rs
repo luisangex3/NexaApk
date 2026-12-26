@@ -42,7 +42,7 @@ pub enum IrStatement {
     Throw(IrExpr),
     Break,
     Continue,
-    TryCatch { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement> },
+    TryCatch { body: Vec<IrStatement>, error_name: String, catch_body: Vec<IrStatement>, finally_body: Option<Vec<IrStatement>> },
     If { condition: IrExpr, then_body: Vec<IrStatement>, else_body: Vec<IrStatement> },
     While { condition: IrExpr, body: Vec<IrStatement> },
     For { name: String, iterable: IrExpr, body: Vec<IrStatement> },
@@ -111,10 +111,11 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
         Statement::Throw(value) => IrStatement::Throw(lower_expr(value)?),
         Statement::Break => IrStatement::Break,
         Statement::Continue => IrStatement::Continue,
-        Statement::TryCatch { body, error_name, catch_body } => IrStatement::TryCatch {
+        Statement::TryCatch { body, error_name, catch_body, finally_body } => IrStatement::TryCatch {
             body: lower_statements(body)?,
             error_name: error_name.clone(),
             catch_body: lower_statements(catch_body)?,
+            finally_body: finally_body.as_ref().map(|body| lower_statements(body)).transpose()?,
         },
         Statement::If { condition, then_body, else_body } => IrStatement::If {
             condition: lower_expr(condition)?,
@@ -525,6 +526,28 @@ print(score)
                 assert_eq!(function.return_type, IrType::String);
             }
             _ => panic!("expected function IR"),
+        }
+    }
+
+    #[test]
+    fn lowers_finally_blocks_into_typed_ir() {
+        let source = r#"
+try {
+    print("work")
+} catch error {
+    print(error)
+} finally {
+    throw "cleanup"
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::TryCatch { finally_body: Some(body), .. } => {
+                assert_eq!(body.len(), 1);
+                assert!(matches!(&body[0], IrStatement::Throw(_)));
+            }
+            _ => panic!("expected try/catch/finally IR"),
         }
     }
 
