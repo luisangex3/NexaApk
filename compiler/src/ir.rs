@@ -412,6 +412,27 @@ mod tests {
     use crate::{lexer, parser};
 
     #[test]
+    fn lowers_try_catch_and_tracks_error_type() {
+        let source = r#"
+try {
+    value = read_text("data.txt")
+} catch error {
+    value = error
+}
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        match &ir.statements[0] {
+            IrStatement::TryCatch { error_name, body, catch_body } => {
+                assert_eq!(error_name, "error");
+                assert_eq!(body.len(), 1);
+                assert_eq!(catch_body.len(), 1);
+                assert!(matches!(&catch_body[0], IrStatement::Assign { ty: IrType::String, .. }));
+            }
+            _ => panic!("expected try/catch IR"),
+        }
+    }
+    #[test]
     fn infers_file_and_argument_builtin_types_in_ir() {
         let source = r#"
 content = read_text("data.txt")
