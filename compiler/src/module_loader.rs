@@ -104,6 +104,9 @@ fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), Strin
             Statement::If { then_body, else_body, .. } => {
                 contains_import(then_body) || contains_import(else_body)
             }
+            Statement::Try { body, catch_body, .. } => {
+                contains_import(body) || contains_import(catch_body)
+            }
             Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
             _ => false,
         };
@@ -120,6 +123,8 @@ fn contains_import(statements: &[Statement]) -> bool {
         Statement::Function(function) => contains_import(&function.body),
         Statement::If { then_body, else_body, .. } =>
             contains_import(then_body) || contains_import(else_body),
+        Statement::Try { body, catch_body, .. } =>
+            contains_import(body) || contains_import(catch_body),
         Statement::While { body, .. } | Statement::For { body, .. } => contains_import(body),
         _ => false,
     })
