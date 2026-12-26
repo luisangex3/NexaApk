@@ -526,13 +526,14 @@ catch error {
     mostrar error
 }
 intentar {
-    capturar "x" {
-        mostrar "bad"
-    }
+    mostrar "inside"
+}
+capturar falla {
+    mostrar "bad"
 }
 "#).unwrap()).unwrap();
         assert!(matches!(&program[0], Statement::TryCatch { error_name, .. } if error_name == "error"));
-        assert!(matches!(&program[1], Statement::TryCatch { error_name, .. } if error_name == "x"));
+        assert!(matches!(&program[1], Statement::TryCatch { error_name, .. } if error_name == "falla"));
     }
 
     #[test]
