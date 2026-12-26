@@ -244,6 +244,11 @@ fn block_always_returns(statements: &[Statement]) -> bool {
             {
                 return true;
             }
+            Statement::Try { body, catch_body, .. }
+                if block_always_returns(body) && block_always_returns(catch_body) =>
+            {
+                return true;
+            }
             _ => {}
         }
     }
@@ -321,8 +326,17 @@ fn check_statements(
                 }
             }
             Statement::Import(_) | Statement::Function(_) => {}
-            Statement::Print(value) | Statement::Expression(value) => {
+            Statement::Print(value) | Statement::Expression(value) | Statement::Throw(value) => {
                 infer(value, environment, functions, inferred_returns)?;
+            }
+            Statement::Try { body, error_name, catch_body } => {
+                let before = environment.clone();
+                let mut try_environment = before.clone();
+                let mut catch_environment = before.clone();
+                catch_environment.set_shadow(error_name.clone(), Type::String);
+                check_statements(body, &mut try_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                check_statements(catch_body, &mut catch_environment, functions, inferred_returns, inside_function, expected_return, loop_depth, returns)?;
+                environment.merge_existing(&before, &try_environment, &catch_environment);
             }
             Statement::Break | Statement::Continue => {
                 if loop_depth == 0 {
@@ -863,6 +877,26 @@ fn sum(left: number, right: number) -> number {
 }
 let total: number = sum(20, 22)
 "#).is_ok());
+    }
+
+    #[test]
+    fn checks_try_catch_error_variable_and_throw_values() {
+        assert!(check_source(r#"
+let message: string = ""
+try {
+    throw "problem"
+} catch error {
+    message = error
+}
+let length: number = len(message)
+"#).is_ok());
+        assert!(check_source(r#"
+try {
+    print(1)
+} catch error {
+    let message: number = error
+}
+"#).unwrap_err().contains("declaration of 'message'") == false);
     }
 
     #[test]
