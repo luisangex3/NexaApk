@@ -244,7 +244,7 @@ Conditions must evaluate to true or false.
 
 ## Error handling
 
-Use `try` (`intentar`) with `catch` (`capturar`) to recover from runtime errors without stopping the whole program. The catch variable contains the error message as a string:
+Use `try` (`intentar`) with `catch` (`capturar`) to recover from runtime errors without stopping the whole program. The catch variable contains the error message as a string. Add `finally` (`finalmente`) to run cleanup code whether the operation succeeds, fails, or is recovered:
 
 ```cs
 try {
@@ -253,10 +253,12 @@ try {
 } catch error {
     print("Could not load profile:")
     print(error)
+} finally {
+    print("Profile load finished.")
 }
 ```
 
-The `catch` block runs only when the `try` block returns a runtime error. Successful execution skips it. A `return`, `break` or `continue` passes through the try block normally and is not treated as an error. Errors raised inside `catch` are passed to the surrounding caller or outer try/catch. The catch variable is local to the catch block. Use `throw value` (`lanzar value`) to raise a custom runtime error. Strings are used as the message directly; other values are converted to text. A thrown error is caught by the nearest enclosing `try` block, or reported to the caller when no handler exists.
+The `catch` block runs only when the `try` block returns a runtime error. Successful execution skips it. The optional `finally` block always runs after the try/catch sequence, including when `return`, `break`, `continue` or an error is pending. If `finally` completes normally, the earlier result is preserved; a return/control-flow statement or error raised inside `finally` takes priority. Errors raised inside `catch` still pass through `finally` before reaching the caller or an outer handler. The catch variable is local to the catch block. Use `throw value` (`lanzar value`) to raise a custom runtime error. Strings are used as the message directly; other values are converted to text. A thrown error is caught by the nearest enclosing `try` block, or reported to the caller when no handler exists.
 ## Loops
 
 ```cs
