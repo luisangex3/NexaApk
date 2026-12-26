@@ -126,6 +126,16 @@
 - [x] Numeric comparisons across integer and decimal values
 - [x] Decimal support in type checking, runtime and intermediate representation
 - [x] Regression tests for decimal arithmetic, indexing and type inference
+## 0.8.9 — Runtime error handling
+- [x] Catch runtime errors with `try`/`catch`
+- [x] Raise custom errors with `throw`
+- [x] Bind caught error messages as strings
+- [x] Preserve return, break and continue control flow through try blocks
+- [x] Keep catch failures visible instead of swallowing them
+- [x] Carry try/catch/throw through the typed IR and return inference
+- [x] Reject nested imports inside try/catch blocks
+- [x] Add parser, runtime, type-checker and IR regression tests
+- [ ] `finally` blocks and structured typed error objects
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
