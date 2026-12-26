@@ -67,7 +67,7 @@ pub enum Statement {
     Throw(Expr),
     Break,
     Continue,
-    TryCatch { body: Vec<Statement>, error_name: String, catch_body: Vec<Statement> },
+    TryCatch { body: Vec<Statement>, error_name: String, catch_body: Vec<Statement>, finally_body: Option<Vec<Statement>> },
     If { condition: Expr, then_body: Vec<Statement>, else_body: Vec<Statement> },
     While { condition: Expr, body: Vec<Statement> },
     For { name: String, end: Expr, body: Vec<Statement> },
@@ -278,7 +278,15 @@ impl Parser {
             _ => return self.error("expected an error variable name after catch"),
         };
         let catch_body = self.block()?;
-        Ok(Statement::TryCatch { body, error_name, catch_body })
+        let after_catch = self.current;
+        self.skip_newlines();
+        let finally_body = if self.matches(&TokenKind::Finally) {
+            Some(self.block()?)
+        } else {
+            self.current = after_catch;
+            None
+        };
+        Ok(Statement::TryCatch { body, error_name, catch_body, finally_body })
     }
 
     fn if_statement(&mut self) -> Result<Statement, String> {
@@ -554,6 +562,38 @@ capturar falla {
 "#).unwrap()).unwrap();
         assert!(matches!(&program[0], Statement::TryCatch { error_name, .. } if error_name == "error"));
         assert!(matches!(&program[1], Statement::TryCatch { error_name, .. } if error_name == "falla"));
+    }
+
+    #[test]
+    fn parses_finally_in_english_and_spanish() {
+        let source = r#"
+try {
+    print("work")
+} catch error {
+    print(error)
+}
+finally {
+    print("cleanup")
+}
+intentar {
+    print("trabajo")
+} capturar falla {
+    print(falla)
+} finalmente {
+    print("limpieza")
+}
+print("after")
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert_eq!(program.len(), 3);
+        assert!(matches!(
+            &program[0],
+            Statement::TryCatch { finally_body: Some(body), .. } if body.len() == 1
+        ));
+        assert!(matches!(
+            &program[1],
+            Statement::TryCatch { finally_body: Some(body), .. } if body.len() == 1
+        ));
     }
 
     #[test]
