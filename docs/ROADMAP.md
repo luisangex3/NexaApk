@@ -1,5 +1,11 @@
 # CS roadmap
 
+## 0.8.17 — Project metadata foundations
+- [x] Add project name, semantic numeric version and optional description to `cs.toml`
+- [x] Validate `MAJOR.MINOR.PATCH` versions and preserve defaults for existing projects
+- [x] Add metadata regression tests
+- [ ] Define dependency declarations and package resolution before package installation
+
 ## 0.8.16 — Toolchain reliability
 - [x] Fix the beginner lesson output check so CI creates its output folder first
 - [x] Keep the CLI version, Cargo package version and documentation aligned
