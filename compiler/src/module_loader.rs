@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs,
     path::{Component, Path, PathBuf},
 };
@@ -27,22 +27,8 @@ pub fn load_within(entry: &Path, root: &Path) -> Result<Program, String> {
     let mut loaded = HashSet::new();
     let mut active = Vec::new();
     let mut output = Vec::new();
-    visit(&entry, &root, &mut loaded, &mut active, &mut output)?;
-
-    // Until module namespaces and aliases are implemented, all imported
-    // functions share one global namespace. Reject collisions instead of
-    // silently allowing runtime registration to overwrite a declaration.
-    let mut function_names = HashSet::new();
-    for statement in &output {
-        if let Statement::Function(function) = statement {
-            if !function_names.insert(function.name.clone()) {
-                return Err(format!(
-                    "duplicate function '{}' across the loaded program; use unique names until module aliases are supported",
-                    function.name
-                ));
-            }
-        }
-    }
+    let mut function_origins = HashMap::new();
+    visit(&entry, &root, &mut loaded, &mut active, &mut function_origins, &mut output)?;
     Ok(output)
 }
 
@@ -51,6 +37,7 @@ fn visit(
     root: &Path,
     loaded: &mut HashSet<PathBuf>,
     active: &mut Vec<PathBuf>,
+    function_origins: &mut HashMap<String, PathBuf>,
     output: &mut Program,
 ) -> Result<(), String> {
     let canonical = fs::canonicalize(path)
@@ -98,12 +85,25 @@ fn visit(
                 let parent = canonical.parent()
                     .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
                 let imported = resolve_import(parent, relative)?;
-                if let Err(error) = visit(&imported, root, loaded, active, output) {
+                if let Err(error) = visit(&imported, root, loaded, active, function_origins, output) {
                     active.pop();
                     return Err(error);
                 }
             }
-            other => output.push(other),
+            other => {
+                if let Statement::Function(function) = &other {
+                    if let Some(previous) = function_origins.get(&function.name) {
+                        let previous = previous.strip_prefix(root).unwrap_or(previous).display();
+                        let current = canonical.strip_prefix(root).unwrap_or(&canonical).display();
+                        return Err(format!(
+                            "duplicate function '{}' declared in '{}' and '{}'; use unique names until module aliases are supported",
+                            function.name, previous, current
+                        ));
+                    }
+                    function_origins.insert(function.name.clone(), canonical.clone());
+                }
+                output.push(other);
+            },
         }
     }
     active.pop();
@@ -226,6 +226,8 @@ mod tests {
 
         let error = load_within(&root.join("src/main.cs"), &root).unwrap_err();
         assert!(error.contains("duplicate function 'greet'"));
+        assert!(error.contains("first.cs"));
+        assert!(error.contains("second.cs"));
         fs::remove_dir_all(root).unwrap();
     }
 
