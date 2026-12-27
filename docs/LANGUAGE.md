@@ -1,4 +1,4 @@
-# CS language — 0.8.10
+# CS language — 0.8.13
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -8,7 +8,7 @@ Use `# comment` or `// comment`. Newlines or semicolons separate statements. Bra
 
 ## Friendly syntax (beginner mode)
 
-CS supports English and Spanish-friendly aliases, so you can choose the words that feel clearest:
+CS keeps older English and Spanish aliases for compatibility. For new programs, use one consistent beginner-friendly style: dato, fijo, funcion, mostrar, si, sino, mientras, para, en and retornar.
 
 ```cs
 var nombre = "Ada"
@@ -24,9 +24,9 @@ These words are interchangeable:
 
 | Traditional form | Friendly alternatives |
 |---|---|
-| `let` | `var` |
+| `let` | `var`, `dato` |
 | `fn` | `function`, `func`, `funcion` |
-| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |\n| `if` / `else` | `si` / `sino` |\n| `while` | `mientras` |\n| `for` / `in` | `para` / `en` |\n| `return` | `retornar` |\n| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |\n| `const` / `import` | `constante` / `importar` |\n| `&&` / `||` / `!` | `y` / `o` / `no` |
+| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |\n| `if` / `else` | `si` / `sino` |\n| `while` | `mientras` |\n| `for` / `in` | `para` / `en` |\n| `return` | `retornar` |\n| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |\n| `const` / `import` | `constante`, `fijo` / `importar` |\n| `&&` / `||` / `!` | `y` / `o` / `no` |
 
 You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keywords are written without accents so they work with the current ASCII identifier rules. Control flow also accepts `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; values accept `verdadero`, `falso` and `nulo`. `y`, `o` and `no` work as the logical operators `&&`, `||` and `!`. `constante` and `importar` are aliases for `const` and `import`.
 
