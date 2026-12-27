@@ -36,6 +36,15 @@ jobs:
           cargo run --quiet -- check ../examples/espanol.cs
           test "$(cargo run --quiet -- run ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
           cargo run --quiet -- check ../examples/simple_style.cs
+          test "$(cargo run --quiet -- ejecutar ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
+          test "$(cargo run --quiet -- revisar ../examples/simple_style.cs)" = "CS: ../examples/simple_style.cs is valid (types inferred)"
+          cargo run --quiet -- nuevo ../dist/cli-alias-site
+          cargo run --quiet -- construir ../dist/cli-alias-site
+          grep -q "<h1>Bienvenido a CS</h1>" ../dist/cli-alias-site/dist/index.html
+          cargo run --quiet -- pagina ../examples/website.cs ../dist/cli-alias-page.html
+          grep -q "<h1>Hello from CS!</h1>" ../dist/cli-alias-page.html
+          cargo run --quiet -- intermedio ../examples/simple_style.cs > ../dist/cli-alias.ir
+          test -s ../dist/cli-alias.ir
           test "$(cargo run --quiet -- run ../examples/hello.cs | tail -n 1)" = "42"
           cargo run --quiet -- build-web ../examples/website.cs ../dist/index.html
           grep -q "<h1>Hello from CS!</h1>" ../dist/index.html
