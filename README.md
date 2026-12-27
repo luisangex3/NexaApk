@@ -26,7 +26,7 @@ Implemented:
 - Sandboxed UTF-8 file operations, directory management and command-line argument access
 - Math helpers for absolute value, min/max, rounding, square roots, powers and range clamping
 - Mixed integer/decimal arithmetic, fractional division, comparisons, functions, recursion, conditions, loops, `break`, `continue`, `try/catch/finally` and custom `throw` errors
-- `cs run`, `cs check` and `cs --version`
+- `cs ejecutar` (`run`), `cs revisar` (`check`) and `cs --version`
 - Static HTML helpers, semantic elements and reusable components
 - Safe helpers for links, images, stylesheets and scripts
 - `cs new` creates a ready-to-edit website project
@@ -51,7 +51,7 @@ funcion saludar(persona: string) {
 saludar(nombre)
 ```
 
-You can also write `say`, `show`, `print` or `imprimir`; output parentheses are optional. Control flow also supports `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; logical operators can be written `y`, `o` and `no`. Values accept `verdadero`, `falso` and `nulo`, and `constante`/`importar` are aliases too. Existing code using `let`, `fn` and `print(...)` continues to work. Try `cs run examples/simple.cs` or `cs run examples/espanol.cs`.
+You can also write `say`, `show`, `print` or `imprimir`; output parentheses are optional. Control flow also supports `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; logical operators can be written `y`, `o` and `no`. Values accept `verdadero`, `falso` and `nulo`, and `constante`/`importar` are aliases too. Existing code using `let`, `fn` and `print(...)` continues to work. Try `cs ejecutar examples/simple_style.cs` or `cs ejecutar examples/espanol.cs`.
 
 ## Quick start
 
@@ -60,9 +60,9 @@ Requires Rust stable.
 ```sh
 cd compiler
 cargo test
-cargo run -- new ../my-site
-cargo run -- build ../my-site
-cargo run -- dev ../my-site
+cargo run -- nuevo ../my-site
+cargo run -- construir ../my-site
+cargo run -- iniciar ../my-site
 ```
 
 Then open `http://127.0.0.1:3000` in your browser. Press Ctrl+C to stop the development server.
