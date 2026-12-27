@@ -22,6 +22,7 @@ fn canonical_command(command: &str) -> &str {
         "pagina" | "crear-web" => "build-web",
         "ayuda" | "help" | "--help" | "-h" => "help",
         "version" => "version",
+        "aprender" => "learn",
         _ => command,
     }
 }
@@ -30,6 +31,7 @@ fn usage() {
     eprintln!(
         "CS language toolchain 0.8.14\n\n\
          Uso recomendado:\n  cs ejecutar <archivo.cs> [argumentos...]\n  cs revisar <archivo.cs>\n  cs nuevo <carpeta>\n  cs construir [carpeta]\n  cs iniciar [carpeta]\n  cs pagina <archivo.cs> [salida.html]\n  cs intermedio <archivo.cs>\n  cs ayuda\n\n\
+         cs aprender  muestra una lección rápida de CS\n\n\
          Comandos compatibles: run, check, new, build, dev, build-web, ir y --version"
     );
 }
@@ -44,6 +46,21 @@ fn run_cli() -> Result<(), String> {
     let raw_command = args.get(1).map(String::as_str).unwrap_or("");
     let command = canonical_command(raw_command);
     match command {
+        "learn" => {
+            println!("CS EN 1 MINUTO\\n\\n\\
+                 dato nombre = \\"Ada\\"       # variable que puede cambiar\\n\\
+                 fijo saludo = \\"Hola\\"     # constante\\n\\
+                 funcion hablar(persona) {{\\n\\
+                     mostrar saludo + \\" \\" + persona\\n\\
+                 }}\\n\\
+                 si nombre == \\"Ada\\" {{\\n\\
+                     hablar(nombre)\\n\\
+                 }}\\n\\n\\
+                 Guarda el código en hola.cs y ejecuta: cs ejecutar hola.cs\\n\\
+                 Comprueba errores con: cs revisar hola.cs\\n\\n\\
+                 Aprende más: docs/GUIA_RAPIDA.md");
+            Ok(())
+        }
         "help" | "" => {
             usage();
             Ok(())
@@ -148,6 +165,7 @@ mod command_tests {
         assert_eq!(canonical_command("pagina"), "build-web");
         assert_eq!(canonical_command("intermedio"), "ir");
         assert_eq!(canonical_command("ayuda"), "help");
+        assert_eq!(canonical_command("aprender"), "learn");
     }
 
     #[test]
