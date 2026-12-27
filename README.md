@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.20 (directory modules and safer imports)
+## Current status — 0.8.21 (selective imports and visibility)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
@@ -16,7 +16,7 @@ Implemented:
 - Explicit variable, array, map, parameter and return type annotations
 - Inferred return types for unannotated functions, including function call chains and recursive functions with concrete base cases
 - Initial compiler IR lowering for expressions, collections, functions and control-flow statements
-- Relative `.cs` imports with aliases, nested namespaces, `./` paths, directory modules (`mod.cs`), cycle detection and project-folder isolation
+- Relative `.cs` imports with aliases, selective imports, `public`/`private` functions, nested namespaces, `./` paths, directory modules (`mod.cs`), cycle detection and project-folder isolation
 - Array and map literals, nested collections, indexed reads/writes, `for ... in` iteration and ascending/descending integer ranges
 - Anonymous expression functions with lexical value capture, named function references and direct function-value calls
 - Higher-order collection helpers: `map`, `filter`, `each` and `reduce` (English and Spanish aliases)
