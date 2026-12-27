@@ -519,6 +519,36 @@ try {
         }
     }
     #[test]
+    fn lowers_lambdas_invocations_and_callback_result_types() {
+        let source = r#"
+double = fn (value: number) => value * 2
+direct = (fn (value: number) => value + 1)(4)
+mapped = map([1, 2, 3], fn (value) => value * 2)
+filtered = filter([1, 2, 3], fn (value) => value > 1)
+"#;
+        let program = parser::parse(lexer::lex(source).unwrap()).unwrap();
+        let ir = lower(&program).unwrap();
+        assert!(matches!(
+            &ir.statements[0],
+            IrStatement::Assign { value, ty: IrType::Function(_, result), .. }
+                if matches!(&value.kind, IrExprKind::Lambda(_, _)) && **result == IrType::Number
+        ));
+        assert!(matches!(
+            &ir.statements[1],
+            IrStatement::Assign { value, ty: IrType::Number, .. }
+                if matches!(&value.kind, IrExprKind::Invoke(_, _))
+        ));
+        assert!(matches!(
+            &ir.statements[2],
+            IrStatement::Assign { ty: IrType::Array(inner), .. } if **inner == IrType::Number
+        ));
+        assert!(matches!(
+            &ir.statements[3],
+            IrStatement::Assign { ty: IrType::Array(inner), .. } if **inner == IrType::Number
+        ));
+    }
+
+    #[test]
     fn infers_file_and_argument_builtin_types_in_ir() {
         let source = r#"
 content = read_text("data.txt")
