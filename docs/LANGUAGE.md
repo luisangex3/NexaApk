@@ -1,4 +1,4 @@
-# CS language — 0.8.19
+# CS language — 0.8.20
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -65,7 +65,7 @@ import "helpers/text"
 mostrar twice(21)
 ```
 
-These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. You can still write the explicit form `import "math.cs"`. Imports are loaded once per namespace, recursively, and must stay inside the allowed source folder. Circular imports and imports inside functions or control-flow blocks are rejected.
+These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. A path may also begin with `./`. When the matching `.cs` file does not exist, CS checks whether the path is a directory containing `mod.cs`; this lets a folder act as a module. A direct file takes precedence when both `math.cs` and `math/mod.cs` exist. For example, `import "./math"` can load `math/mod.cs`. Imports are loaded once per namespace, recursively, and must stay inside the allowed source folder. Parent traversal (`../`), absolute paths, circular imports and imports inside functions or control-flow blocks are rejected.
 
 Use `as` (or `como`) to give a module its own namespace. Functions from that module are called with the alias and a dot; calls between functions inside the module are resolved in the same namespace:
 
