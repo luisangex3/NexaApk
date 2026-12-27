@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.12 (anonymous functions + callbacks + standard libraries)
+## Current status — 0.8.13 (beginner-friendly syntax + anonymous functions + callbacks)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
@@ -39,10 +39,10 @@ Implemented:
 
 ## A first program
 
-CS accepts both traditional keywords and friendlier Spanish/English alternatives:
+CS has one recommended beginner style. Use dato for variables, fijo for constants, funcion for functions and mostrar for output. Previous English and Spanish aliases remain supported for compatibility:
 
 ```cs
-var nombre = "Ada"
+dato nombre = "Ada"
 
 funcion saludar(persona: string) {
     mostrar "Hola, " + persona
@@ -98,7 +98,7 @@ In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `i
 - `cs ir <file.cs>` — validate and print the compiler's initial intermediate representation.
 - `cs build-web <file.cs> [output.html]` — generate a standalone HTML document.
 
-See [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AI_CODEGEN.md](docs/AI_CODEGEN.md).
+Start with [the beginner guide](docs/GUIA_RAPIDA.md). For the full reference, see [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AI_CODEGEN.md](docs/AI_CODEGEN.md).
 
 ## Performance roadmap
 
