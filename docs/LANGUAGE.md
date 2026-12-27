@@ -67,6 +67,16 @@ mostrar twice(21)
 
 These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. You can still write the explicit form `import "math.cs"`. Imports are loaded once, recursively, and must stay inside the allowed source folder. Circular imports and imports inside functions or control-flow blocks are rejected.
 
+Use `as` (or `como`) to give a module its own namespace. Functions from that module are called with the alias and a dot; calls between functions inside the module are resolved in the same namespace:
+
+```cs
+import "math" as mate
+
+mostrar mate.double(21)
+```
+
+The module above can define `double` by calling its own `add` function without repeating the alias. Unaliased imports preserve the existing shared-namespace behavior. The same module can be loaded under two different aliases.
+
 ## Variables and constants
 
 CS infers known expression types and supports explicit type annotations. Values without enough static information remain `any`:
