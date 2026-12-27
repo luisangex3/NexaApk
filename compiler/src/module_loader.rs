@@ -202,11 +202,11 @@ mod tests {
         fs::create_dir_all(root.join("src/math")).unwrap();
         fs::write(
             root.join("src/math/operations.cs"),
-            "fn add(a: number, b: number) -> number {\\n return a + b\\n}\\n",
+            "fn add(a: number, b: number) -> number {\n return a + b\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \"math/operations\"\\nprint(add(20, 22))\\n",
+            "import \"math/operations\"\nprint(add(20, 22))\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
