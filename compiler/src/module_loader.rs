@@ -93,7 +93,7 @@ fn visit(
                 let relative = validate_import_path(&import_path)?;
                 let parent = canonical.parent()
                     .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
-                let imported = resolve_import(parent, relative)?;
+                let imported = resolve_import(parent, &relative)?;
                 if let Err(error) = visit(&imported, root, namespace, loaded, active, function_origins, namespace_functions, output) {
                     active.pop();
                     return Err(error);
@@ -103,7 +103,7 @@ fn visit(
                 let relative = validate_import_path(&import_path)?;
                 let parent = canonical.parent()
                     .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
-                let imported = resolve_import(parent, relative)?;
+                let imported = resolve_import(parent, &relative)?;
                 let child_namespace = qualify(namespace, &alias);
                 if let Err(error) = visit(&imported, root, &child_namespace, loaded, active, function_origins, namespace_functions, output) {
                     active.pop();
@@ -133,14 +133,32 @@ fn visit(
     Ok(())
 }
 
-fn validate_import_path(path: &str) -> Result<&Path, String> {
+fn validate_import_path(path: &str) -> Result<PathBuf, String> {
     let relative = Path::new(path);
-    if relative.is_absolute() || relative.components().any(|part| {
-        !matches!(part, Component::Normal(_))
-    }) {
-        return Err(format!("import path '{path}' must be relative"));
+    if path.trim().is_empty() || relative.is_absolute() {
+        return Err(format!(
+            "import path '{path}' must be relative and cannot contain '..'"
+        ));
     }
-    Ok(relative)
+
+    // Allow the common './module' spelling while rejecting parent traversal,
+    // absolute paths, platform prefixes and paths that normalize to nothing.
+    let mut normalized = PathBuf::new();
+    for part in relative.components() {
+        match part {
+            Component::CurDir => {}
+            Component::Normal(value) => normalized.push(value),
+            _ => {
+                return Err(format!(
+                    "import path '{path}' must be relative and cannot contain '..'"
+                ));
+            }
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        return Err(format!("import path '{path}' must identify a file or module folder"));
+    }
+    Ok(normalized)
 }
 
 fn qualify(namespace: &str, name: &str) -> String {
@@ -244,7 +262,22 @@ fn resolve_import(parent: &Path, relative: &Path) -> Result<PathBuf, String> {
             "import '{}' has unsupported extension '.{extension}'; use .cs or omit the extension",
             relative.display()
         )),
-        None => Ok(parent.join(relative).with_extension("cs")),
+        None => {
+            // A sibling file wins when both "name.cs" and "name/mod.cs"
+            // exist. Otherwise a directory can act as a module through mod.cs.
+            let file_module = parent.join(relative).with_extension("cs");
+            if file_module.is_file() {
+                return Ok(file_module);
+            }
+
+            let directory_module = parent.join(relative).join("mod.cs");
+            if directory_module.is_file() {
+                return Ok(directory_module);
+            }
+
+            // Preserve the familiar "cannot resolve imported file" error path.
+            Ok(file_module)
+        }
     }
 }
 
@@ -383,6 +416,52 @@ mod tests {
             program.iter().filter(|item| matches!(item, Statement::Function(_))).count(),
             1
         );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn resolves_directory_modules_and_nested_relative_alias_imports() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src/math/operations")).unwrap();
+
+        fs::write(
+            root.join("src/math/operations/mod.cs"),
+            "fn times_two(value: number) -> number {\\n return value * 2\\n}\\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/math/mod.cs"),
+            "import \"./operations\" as operations\\nfn double(value: number) -> number {\\n return operations.times_two(value)\\n}\\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/main.cs"),
+            "import \"./math\" as math\\nprint(math.double(21))\\n",
+        ).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn prefers_file_modules_when_file_and_directory_share_a_name() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src/tools")).unwrap();
+        fs::write(
+            root.join("src/tools.cs"),
+            "fn selected() -> number {\\n return 1\\n}\\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/tools/mod.cs"),
+            "fn selected() -> number {\\n return 2\\n}\\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/main.cs"),
+            "import \"tools\"\\nprint(selected())\\n",
+        ).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["1"]);
         fs::remove_dir_all(root).unwrap();
     }
 
