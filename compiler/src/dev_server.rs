@@ -205,7 +205,8 @@ mod tests {
 
         let page = request(project.clone(), fingerprint.clone(), "/");
         assert!(page.starts_with("HTTP/1.1 200 OK"));
-        assert!(page.contains("Welcome to CS"));
+        assert!(page.contains("Bienvenido a CS"));
+        assert!(page.contains("Edita src/main.cs"));
         assert!(page.contains("/__cs_reload"));
 
         let css = request(project.clone(), fingerprint.clone(), "/styles/site.css");
