@@ -10,6 +10,7 @@ enum Type {
     Null,
     Array(Box<Type>),
     Map(Box<Type>),
+    Function(Vec<Type>, Box<Type>),
     Any,
     Unknown,
 }
@@ -23,6 +24,7 @@ impl Type {
             Type::Null => "null".into(),
             Type::Array(inner) => format!("array<{}>", inner.label()),
             Type::Map(inner) => format!("map<string, {}>", inner.label()),
+            Type::Function(params, result) => format!("function({}) -> {}", params.iter().map(Type::label).collect::<Vec<_>>().join(", "), result.label()),
             Type::Any => "any".into(),
             Type::Unknown => "unknown".into(),
         }
@@ -47,6 +49,10 @@ impl Type {
         }
         match self {
             Type::Array(inner) | Type::Map(inner) => inner.resolve_unknown(),
+            Type::Function(params, result) => {
+                for parameter in params { parameter.resolve_unknown(); }
+                result.resolve_unknown();
+            }
             _ => {}
         }
     }
@@ -58,6 +64,9 @@ impl Type {
         match (left, right) {
             (Type::Array(a), Type::Array(b)) => Type::Array(Box::new(Self::join(*a, *b))),
             (Type::Map(a), Type::Map(b)) => Type::Map(Box::new(Self::join(*a, *b))),
+            (Type::Function(a_params, a_result), Type::Function(b_params, b_result)) if a_params.len() == b_params.len() => {
+                Type::Function(a_params.into_iter().zip(b_params).map(|(a, b)| Self::join(a, b)).collect(), Box::new(Self::join(*a_result, *b_result)))
+            },
             _ => Type::Any,
         }
     }
@@ -69,6 +78,11 @@ impl Type {
             (Type::Any, _) | (_, Type::Any) => true,
             (Type::Array(found), Type::Array(expected)) => found.accepts_item(expected),
             (Type::Map(found), Type::Map(expected)) => found.accepts_item(expected),
+            (Type::Function(found_params, found_result), Type::Function(expected_params, expected_result)) => {
+                found_params.len() == expected_params.len()
+                    && found_params.iter().zip(expected_params).all(|(found, expected)| found.accepts(expected))
+                    && found_result.accepts(expected_result)
+            },
             _ => self == expected,
         }
     }
@@ -80,6 +94,11 @@ impl Type {
             (Type::Any, _) => false,
             (Type::Array(found), Type::Array(expected)) => found.accepts_item(expected),
             (Type::Map(found), Type::Map(expected)) => found.accepts_item(expected),
+            (Type::Function(found_params, found_result), Type::Function(expected_params, expected_result)) => {
+                found_params.len() == expected_params.len()
+                    && found_params.iter().zip(expected_params).all(|(found, expected)| found.accepts(expected))
+                    && found_result.accepts(expected_result)
+            },
             _ => self == expected,
         }
     }
@@ -436,7 +455,12 @@ fn infer(
         Expr::String(_) => Ok(Type::String),
         Expr::Bool(_) => Ok(Type::Bool),
         Expr::Null => Ok(Type::Null),
-        Expr::Variable(name) => environment.get(name),
+        Expr::Variable(name) => environment.get(name).or_else(|_| {
+            functions.get(name).map(|function| Type::Function(
+                function.params.iter().map(|parameter| parameter.annotation.as_ref().map(Type::from_name).unwrap_or(Type::Any)).collect(),
+                Box::new(function.return_type.as_ref().map(Type::from_name).or_else(|| inferred_returns.get(name).cloned()).unwrap_or(Type::Unknown)),
+            )).ok_or_else(|| format!("undefined variable '{name}'"))
+        }),
         Expr::Array(items) => {
             let mut item_type = Type::Any;
             for (index, item) in items.iter().enumerate() {
@@ -504,6 +528,34 @@ fn infer(
             infer_binary(&left_type, operator, &right_type)
         }
         Expr::Call(name, arguments) => infer_call(name, arguments, environment, functions, inferred_returns),
+        Expr::Lambda(parameters, body) => {
+            let mut local = environment.clone();
+            let parameter_types = parameters.iter().map(|parameter| {
+                parameter.annotation.as_ref().map(Type::from_name).unwrap_or(Type::Any)
+            }).collect::<Vec<_>>();
+            for (parameter, ty) in parameters.iter().zip(parameter_types.iter()) {
+                local.set_shadow(parameter.name.clone(), ty.clone());
+            }
+            let result = infer(body, &local, functions, inferred_returns)?;
+            Ok(Type::Function(parameter_types, Box::new(result)))
+        }
+        Expr::Invoke(callee, arguments) => {
+            let callee_type = infer(callee, environment, functions, inferred_returns)?;
+            let argument_types = arguments.iter().map(|argument| infer(argument, environment, functions, inferred_returns)).collect::<Result<Vec<_>, _>>()?;
+            match callee_type {
+                Type::Function(parameters, result) => {
+                    if parameters.len() != argument_types.len() {
+                        return Err(format!("function value expects {} argument(s), got {}", parameters.len(), argument_types.len()));
+                    }
+                    for (index, (actual, expected)) in argument_types.iter().zip(parameters.iter()).enumerate() {
+                        require_type(actual, expected, &format!("argument {} of function value", index + 1))?;
+                    }
+                    Ok(*result)
+                }
+                Type::Any | Type::Unknown => Ok(Type::Any),
+                other => Err(format!("value of type {} is not callable", other.label())),
+            }
+        }
     }
 }
 
@@ -566,6 +618,63 @@ fn infer_call(
     let argument_types = arguments.iter()
         .map(|argument| infer(argument, environment, functions, inferred_returns))
         .collect::<Result<Vec<_>, _>>()?;
+
+    // Higher-order collection helpers accept a function value as a callback.
+    let callback_kind = match name {
+        "map" | "mapear" => Some(("map", 2)),
+        "filter" | "filtrar" => Some(("filter", 2)),
+        "each" | "for_each" | "para_cada" => Some(("each", 2)),
+        "reduce" | "reducir" => Some(("reduce", 3)),
+        _ => None,
+    };
+    if let Some((kind, arity)) = callback_kind {
+        if argument_types.len() != arity {
+            return Err(format!("{name}() expects {arity} argument(s), got {}", argument_types.len()));
+        }
+        let item_type = match &argument_types[0] {
+            Type::Array(item) => (**item).clone(),
+            Type::Any | Type::Unknown => Type::Any,
+            other => return Err(format!("{name}() expects an array, found {}", other.label())),
+        };
+        let (callback_type, initial_type) = if kind == "reduce" {
+            (&argument_types[2], Some(&argument_types[1]))
+        } else {
+            (&argument_types[1], None)
+        };
+        let (parameters, callback_result) = match callback_type {
+            Type::Function(parameters, result) => (parameters, (**result).clone()),
+            Type::Any | Type::Unknown => {
+                return Ok(match kind {
+                    "map" => Type::Array(Box::new(Type::Any)),
+                    "filter" => argument_types[0].clone(),
+                    "each" => Type::Null,
+                    "reduce" => initial_type.cloned().unwrap_or(Type::Any),
+                    _ => unreachable!(),
+                });
+            }
+            other => return Err(format!("{name}() callback must be a function, found {}", other.label())),
+        };
+        let expected_arity = if kind == "reduce" { 2 } else { 1 };
+        if parameters.len() != expected_arity {
+            return Err(format!("{name}() callback expects {expected_arity} parameter(s), found {}", parameters.len()));
+        }
+        if kind == "reduce" {
+            require_type(initial_type.unwrap(), &parameters[0], "reduce() initial value")?;
+            require_type(&item_type, &parameters[1], "reduce() item")?;
+        } else {
+            require_type(&item_type, &parameters[0], &format!("{name}() callback item"))?;
+        }
+        if kind == "filter" {
+            require_type(&callback_result, &Type::Bool, "filter() callback result")?;
+        }
+        return Ok(match kind {
+            "map" => Type::Array(Box::new(callback_result)),
+            "filter" => argument_types[0].clone(),
+            "each" => Type::Null,
+            "reduce" => callback_result,
+            _ => unreachable!(),
+        });
+    }
 
     // User-defined functions shadow built-ins with the same name.
     if let Some(function) = functions.get(name) {
