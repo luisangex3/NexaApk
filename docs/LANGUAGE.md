@@ -1,4 +1,4 @@
-# CS language — 0.8.14
+# CS language — 0.8.17
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
