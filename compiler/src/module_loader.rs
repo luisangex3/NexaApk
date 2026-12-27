@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     fs,
     path::{Component, Path, PathBuf},
 };
@@ -32,10 +32,10 @@ pub fn load_within(entry: &Path, root: &Path) -> Result<Program, String> {
     // Until module namespaces and aliases are implemented, all imported
     // functions share one global namespace. Reject collisions instead of
     // silently allowing runtime registration to overwrite a declaration.
-    let mut function_sources = HashMap::new();
+    let mut function_names = HashSet::new();
     for statement in &output {
         if let Statement::Function(function) = statement {
-            if function_sources.insert(function.name.clone(), ()).is_some() {
+            if !function_names.insert(function.name.clone()) {
                 return Err(format!(
                     "duplicate function '{}' across the loaded program; use unique names until module aliases are supported",
                     function.name
@@ -176,7 +176,7 @@ mod tests {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(root.join("src/math.cs"), "fn add(a: number, b: number) -> number {\n return a + b\n}\n").unwrap();
-        fs::write(root.join("src/main.cs"), "import \"first\"\nimport \"second\"\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"math.cs\"\nimport \"math.cs\"\nprint(add(20, 22))\n").unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
         assert_eq!(program.iter().filter(|item| matches!(item, Statement::Function(_))).count(), 1);
@@ -201,7 +201,7 @@ mod tests {
         assert!(load_within(&root.join("src/a.cs"), &root).unwrap_err().contains("cyclic CS import"));
 
         fs::write(root.join("outside.cs"), "print(\"not allowed\")\n").unwrap();
-        fs::write(root.join("src/main.cs"), "import \"first\"\nimport \"second\"\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"../outside.cs\"\n").unwrap();
         assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("must be relative"));
         fs::remove_dir_all(root).unwrap();
     }
