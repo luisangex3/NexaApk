@@ -1,4 +1,4 @@
-# CS language — 0.8.17
+# CS language — 0.8.18
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -363,7 +363,7 @@ fn twice(value: number) -> number {
 }
 ```
 
-Imports are loaded once, recursively, before execution. Cyclic imports and files outside the allowed source folder are rejected. The first module system shares a project-wide namespace; aliases and package imports are planned later.
+Imports are loaded once, recursively, before execution. Cyclic imports and files outside the allowed source folder are rejected. The current module system shares a project-wide namespace. Duplicate function names across the loaded program are rejected instead of silently overwriting one another. Selective imports, aliases and package imports are planned later.
 
 ## HTML and projects
 
