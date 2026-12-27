@@ -47,18 +47,23 @@ fn run_cli() -> Result<(), String> {
     let command = canonical_command(raw_command);
     match command {
         "learn" => {
-            println!("CS EN 1 MINUTO\\n\\n\\
-                 dato nombre = \\"Ada\\"       # variable que puede cambiar\\n\\
-                 fijo saludo = \\"Hola\\"     # constante\\n\\
-                 funcion hablar(persona) {{\\n\\
-                     mostrar saludo + \\" \\" + persona\\n\\
-                 }}\\n\\
-                 si nombre == \\"Ada\\" {{\\n\\
-                     hablar(nombre)\\n\\
-                 }}\\n\\n\\
-                 Guarda el código en hola.cs y ejecuta: cs ejecutar hola.cs\\n\\
-                 Comprueba errores con: cs revisar hola.cs\\n\\n\\
-                 Aprende más: docs/GUIA_RAPIDA.md");
+            println!(r#"CS EN 1 MINUTO
+
+dato nombre = "Ada"       # variable que puede cambiar
+fijo saludo = "Hola"      # constante
+
+funcion hablar(persona) {
+    mostrar saludo + " " + persona
+}
+
+si nombre == "Ada" {
+    hablar(nombre)
+}
+
+Guarda el código en hola.cs y ejecuta: cs ejecutar hola.cs
+Comprueba errores con: cs revisar hola.cs
+
+Aprende más: docs/GUIA_RAPIDA.md"#);
             Ok(())
         }
         "help" | "" => {
