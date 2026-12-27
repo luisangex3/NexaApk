@@ -82,7 +82,7 @@ fn visit(
                 }
                 let parent = canonical.parent()
                     .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
-                let imported = parent.join(relative);
+                let imported = resolve_import(parent, relative)?;
                 if let Err(error) = visit(&imported, root, loaded, active, output) {
                     active.pop();
                     return Err(error);
@@ -94,6 +94,18 @@ fn visit(
     active.pop();
     loaded.insert(canonical);
     Ok(())
+}
+
+
+fn resolve_import(parent: &Path, relative: &Path) -> Result<PathBuf, String> {
+    match relative.extension().and_then(|value| value.to_str()) {
+        Some("cs") => Ok(parent.join(relative)),
+        Some(extension) => Err(format!(
+            "import '{}' has unsupported extension '.{extension}'; use .cs or omit the extension",
+            relative.display()
+        )),
+        None => Ok(parent.join(relative).with_extension("cs")),
+    }
 }
 
 fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), String> {
@@ -183,7 +195,28 @@ mod tests {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(root.join("src/helper.cs"), "fn helper() {\n return 1\n}\n").unwrap();
-        fs::write(root.join("src/main.cs"), "fn lazy() {\n import \"helper.cs\"\n}\n").unwrap();
+        fs::write(root.join("src/main.cs"), "fn lazy() {\n import \"helper.cs\"
+    #[test]
+    fn resolves_extensionless_nested_module_imports() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src/math")).unwrap();
+        fs::write(
+            root.join("src/math/operations.cs"),
+            "fn add(a: number, b: number) -> number {\\n return a + b\\n}\\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/main.cs"),
+            "import \"math/operations\"\\nprint(add(20, 22))\\n",
+        ).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        assert_eq!(
+            program.iter().filter(|item| matches!(item, Statement::Function(_))).count(),
+            1
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+\n}\n").unwrap();
         assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("top level"));
         fs::remove_dir_all(root).unwrap();
     }
