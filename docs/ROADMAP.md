@@ -154,6 +154,13 @@
 - [x] Closure capture, static callback checks and typed IR support
 - [x] Parser, runtime, type-checker and IR regression tests
 
+## 0.8.13 — Predictable module resolution
+- [x] Accept explicit imports such as `import "./math.cs"` and normalize harmless `./` segments
+- [x] Resolve extensionless imports in a deterministic order: `name.cs`, `name/mod.cs`, then `name/main.cs`
+- [x] Report ambiguous extensionless imports and recommend an explicit `.cs` path
+- [x] Preserve canonical-path validation, source-root isolation, cycle detection and duplicate-load prevention
+- [ ] Import aliases, visibility rules and package modules
+
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
