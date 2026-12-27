@@ -1,4 +1,4 @@
-# CS language — 0.8.18
+# CS language — 0.8.19
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -65,7 +65,7 @@ import "helpers/text"
 mostrar twice(21)
 ```
 
-These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. You can still write the explicit form `import "math.cs"`. Imports are loaded once, recursively, and must stay inside the allowed source folder. Circular imports and imports inside functions or control-flow blocks are rejected.
+These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. You can still write the explicit form `import "math.cs"`. Imports are loaded once per namespace, recursively, and must stay inside the allowed source folder. Circular imports and imports inside functions or control-flow blocks are rejected.
 
 Use `as` (or `como`) to give a module its own namespace. Functions from that module are called with the alias and a dot; calls between functions inside the module are resolved in the same namespace:
 
@@ -75,7 +75,7 @@ import "math" as mate
 mostrar mate.double(21)
 ```
 
-The module above can define `double` by calling its own `add` function without repeating the alias. Unaliased imports preserve the existing shared-namespace behavior. The same module can be loaded under two different aliases.
+The module above can define `double` by calling its own `add` function without repeating the alias. Ordinary imports inside an aliased module inherit that module's namespace, so helper functions remain accessible to it. Unaliased imports preserve the existing shared-namespace behavior. The same module can be loaded under two different aliases. Duplicate functions within one namespace are rejected with both source paths.
 
 ## Variables and constants
 
@@ -397,4 +397,4 @@ cs --version
 
 ## Current limitations
 
-CS 0.8 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system uses a shared namespace without aliases or packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
+CS 0.8 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system supports local aliases but not selective imports, visibility modifiers or external packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
