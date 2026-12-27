@@ -288,11 +288,11 @@ mod tests {
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(
             root.join("src/math.cs"),
-            "fn add(a: number, b: number) -> number {\\n return a + b\\n}\\n",
+            "fn add(a: number, b: number) -> number {\n return a + b\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \"./math.cs\"\\nimport \"math\"\\n",
+            "import \"./math.cs\"\nimport \"math\"\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
@@ -309,11 +309,11 @@ mod tests {
         fs::create_dir_all(root.join("src/strings")).unwrap();
         fs::write(
             root.join("src/strings/mod.cs"),
-            "fn normalize(value: string) -> string {\\n return trim(value)\\n}\\n",
+            "fn normalize(value: string) -> string {\n return trim(value)\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \"strings\"\\n",
+            "import \"strings\"\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
@@ -328,9 +328,9 @@ mod tests {
     fn rejects_ambiguous_extensionless_imports() {
         let root = temp_root();
         fs::create_dir_all(root.join("src/math")).unwrap();
-        fs::write(root.join("src/math.cs"), "fn from_file() {\\n return 1\\n}\\n").unwrap();
-        fs::write(root.join("src/math/mod.cs"), "fn from_module() {\\n return 2\\n}\\n").unwrap();
-        fs::write(root.join("src/main.cs"), "import \"math\"\\n").unwrap();
+        fs::write(root.join("src/math.cs"), "fn from_file() {\n return 1\n}\n").unwrap();
+        fs::write(root.join("src/math/mod.cs"), "fn from_module() {\n return 2\n}\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"math\"\n").unwrap();
 
         let error = load_within(&root.join("src/main.cs"), &root).unwrap_err();
         assert!(error.contains("ambiguous import"));
@@ -344,7 +344,7 @@ mod tests {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(root.join("src/helper.txt"), "not CS").unwrap();
-        fs::write(root.join("src/main.cs"), "import \"helper.txt\"\\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"helper.txt\"\n").unwrap();
 
         let error = load_within(&root.join("src/main.cs"), &root).unwrap_err();
         assert!(error.contains("must use the .cs extension"));
@@ -358,9 +358,9 @@ mod tests {
 
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(root.join("outside.cs"), "fn secret() {\\n return 1\\n}\\n").unwrap();
+        fs::write(root.join("outside.cs"), "fn secret() {\n return 1\n}\n").unwrap();
         symlink(root.join("outside.cs"), root.join("src/escape.cs")).unwrap();
-        fs::write(root.join("src/main.cs"), "import \"escape.cs\"\\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"escape.cs\"\n").unwrap();
 
         let error = load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err();
         assert!(error.contains("resolves outside the allowed source folder"));
