@@ -1,5 +1,14 @@
 # CS roadmap
 
+## 0.8.21 — Selective imports and function visibility
+- [x] Add `import { name, other } from "module"` and Spanish `importar { nombre } desde "modulo"`
+- [x] Import only the requested public functions into the current namespace
+- [x] Keep helper calls and recursive calls inside the imported module
+- [x] Add `public` / `publico` and `private` / `privado` function modifiers
+- [x] Preserve public-by-default behavior for existing source files
+- [x] Keep private helper functions callable internally but unavailable to module consumers
+- [x] Add parser, loader, runtime and type-checking regression tests
+
 ## 0.8.20 — Directory modules and safer import paths
 - [x] Resolve extensionless imports to sibling `.cs` files
 - [x] Resolve directory imports through `mod.cs`
