@@ -1140,6 +1140,7 @@ impl Runtime {
                 }
                 Statement::Import(path) => return Err(format!("unresolved import '{path}'")),
                 Statement::ImportAs { path, alias } => return Err(format!("unresolved import '{path}' as '{alias}'")),
+                Statement::ImportNames { path, names } => return Err(format!("unresolved selective import from '{path}': {}", names.join(", "))),
                 Statement::Function(_) => {}
                 Statement::Return(value) => return Ok(Flow::Return(self.evaluate(value)?)),
                 Statement::Throw(value) => {
