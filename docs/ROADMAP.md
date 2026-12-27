@@ -1,10 +1,12 @@
 # CS roadmap
 
-## 0.8.18 — Safer shared module namespace
-- [x] Detect duplicate top-level function names across the complete imported program
-- [x] Report collisions before runtime registration can overwrite a function
-- [x] Add module-loader regression coverage
-- [ ] Implement module aliases and selective imports with explicit namespace semantics
+## 0.8.19 — Module aliases and namespace resolution
+- [x] Add `as` / `como` aliases to module imports
+- [x] Resolve qualified calls such as `mate.sumar(...)` through the parser, type checker and runtime
+- [x] Namespace declarations and internal calls in aliased modules
+- [x] Keep unaliased imports compatible with the shared namespace
+- [x] Detect duplicate functions and report both source files
+- [ ] Add selective imports and public/private visibility rules
 
 
 ## 0.8.17 — Project metadata foundations
