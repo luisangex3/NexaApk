@@ -37,6 +37,7 @@ pub enum IrStatement {
     Assign { name: String, constant: bool, ty: IrType, value: IrExpr },
     IndexAssign { name: String, index: IrExpr, value: IrExpr },
     Import(String),
+    ImportAs { path: String, alias: String },
     Print(IrExpr),
     Function(IrFunction),
     Return(IrExpr),
@@ -108,6 +109,7 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
             name: name.clone(), index: lower_expr(index)?, value: lower_expr(value)?,
         },
         Statement::Import(path) => IrStatement::Import(path.clone()),
+        Statement::ImportAs { path, alias } => IrStatement::ImportAs { path: path.clone(), alias: alias.clone() },
         Statement::Print(value) => IrStatement::Print(lower_expr(value)?),
         Statement::Function(function) => IrStatement::Function(lower_function(function)?),
         Statement::Return(value) => IrStatement::Return(lower_expr(value)?),
@@ -331,7 +333,7 @@ fn propagate_block(
                 local.insert(name.clone(), item);
                 propagate_block(body, &mut local, functions);
             }
-            IrStatement::Import(_) | IrStatement::Break | IrStatement::Continue => {}
+            IrStatement::Import(_) | IrStatement::ImportAs { .. } | IrStatement::Break | IrStatement::Continue => {}
         }
     }
 }
