@@ -14,7 +14,7 @@ funcion saludar(persona) {
 saludar(nombre)
 ~~~
 
-Guárdalo como hola.cs y ejecútalo con cs run hola.cs.
+Guárdalo como hola.cs y ejecútalo con cs ejecutar hola.cs.
 
 ## 2. Las palabras principales
 
