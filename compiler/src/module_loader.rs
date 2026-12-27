@@ -275,6 +275,9 @@ fn visit_selective(
         }
         exported.name = visible_name.clone();
         function_origins.insert(visible_name, canonical.clone());
+        namespace_functions.entry(namespace.to_owned())
+            .or_default()
+            .insert(name.clone());
         output.push(Statement::Function(exported));
     }
     Ok(())
@@ -638,6 +641,32 @@ print(double(21))
             Statement::Function(function) if function.name == "subtract"
         )));
         assert_eq!(runtime::run(&program).unwrap(), vec!["42", "42"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn selective_imports_are_visible_inside_aliased_parent_modules() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/math_api.cs"), r#"
+public fn add(a: number, b: number) -> number {
+    return a + b
+}
+"#).unwrap();
+        fs::write(root.join("src/bundle.cs"), r#"
+import { add } from "math_api"
+public fn answer() -> number {
+    return add(20, 22)
+}
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import "bundle" as bundle
+print(bundle.answer())
+"#).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42"]);
         fs::remove_dir_all(root).unwrap();
     }
 
