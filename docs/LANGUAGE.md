@@ -37,6 +37,19 @@ These words are interchangeable:
 
 You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keywords are written without accents so they work with the current ASCII identifier rules. Control flow also accepts `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; values accept `verdadero`, `falso` and `nulo`. `y`, `o` and `no` work as the logical operators `&&`, `||` and `!`. `constante` and `importar` are aliases for `const` and `import`.
 
+## Modules and imports
+
+Split a program into reusable `.cs` files with a top-level import. The file extension is optional when importing a module:
+
+```cs
+import "math"
+import "helpers/text"
+
+mostrar twice(21)
+```
+
+These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. You can still write the explicit form `import "math.cs"`. Imports are loaded once, recursively, and must stay inside the allowed source folder. Circular imports and imports inside functions or control-flow blocks are rejected.
+
 ## Variables and constants
 
 CS infers known expression types and supports explicit type annotations. Values without enough static information remain `any`:
