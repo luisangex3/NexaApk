@@ -4,6 +4,7 @@ use crate::parser::{BinaryOp, Expr, Function, Program, Statement, UnaryOp};
 
 const MAX_LOOP_ITERATIONS: i64 = 1_000_000;
 const MAX_COLLECTION_ITEMS: usize = 1_000_000;
+const MAX_CALLABLES: usize = 100_000;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Value {
@@ -14,6 +15,7 @@ enum Value {
     Null,
     Array(Vec<Value>),
     Map(BTreeMap<String, Value>),
+    Function(u64),
 }
 
 impl std::fmt::Display for Value {
@@ -24,6 +26,7 @@ impl std::fmt::Display for Value {
             Value::String(value) => write!(f, "{value}"),
             Value::Bool(value) => write!(f, "{value}"),
             Value::Null => write!(f, "null"),
+            Value::Function(_) => write!(f, "<function>"),
             Value::Array(values) => {
                 write!(f, "[")?;
                 for (index, value) in values.iter().enumerate() {
@@ -73,7 +76,7 @@ struct Binding {
     constant: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Environment {
     scopes: Vec<HashMap<String, Binding>>,
 }
@@ -137,6 +140,19 @@ impl Environment {
 
 enum Flow { Continue, Break, LoopContinue, Return(Value) }
 
+#[derive(Clone)]
+enum CallableBody {
+    Expression(Expr),
+    Block(Vec<Statement>),
+}
+
+#[derive(Clone)]
+struct Callable {
+    params: Vec<crate::parser::Parameter>,
+    body: CallableBody,
+    captured: Environment,
+}
+
 pub fn run(program: &Program) -> Result<Vec<String>, String> {
     let workspace = std::env::current_dir()
         .map_err(|error| format!("cannot resolve current directory: {error}"))?;
@@ -155,6 +171,8 @@ pub fn run_in_workspace(program: &Program, workspace: &Path, arguments: &[String
         output: Vec::new(),
         workspace,
         arguments: arguments.to_vec(),
+        callables: HashMap::new(),
+        next_callable_id: 1,
     };
     runtime.execute(program)?;
     Ok(runtime.output)
@@ -325,6 +343,7 @@ fn to_json_value(value: &Value) -> Result<serde_json::Value, String> {
             }
             Ok(JsonValue::Object(object))
         }
+        Value::Function(_) => Err("function values cannot be serialized to JSON".into()),
     }
 }
 
@@ -807,6 +826,7 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
             Value::Null => "null",
             Value::Array(_) => "array",
             Value::Map(_) => "map",
+            Value::Function(_) => "function",
         }.to_owned()),
         _ => unreachable!(),
     };
@@ -834,6 +854,7 @@ fn collection_value_key(value: &Value) -> Result<String, String> {
             let encoded = parts.concat();
             format!("map:{}:{encoded}", parts.len())
         }
+        Value::Function(_) => return Err("function values cannot be used as collection keys".into()),
     })
 }
 
@@ -1076,6 +1097,8 @@ struct Runtime {
     output: Vec<String>,
     workspace: PathBuf,
     arguments: Vec<String>,
+    callables: HashMap<u64, Callable>,
+    next_callable_id: u64,
 }
 
 impl Runtime {
@@ -1266,7 +1289,20 @@ impl Runtime {
             Expr::String(value) => Ok(Value::String(value.clone())),
             Expr::Bool(value) => Ok(Value::Bool(*value)),
             Expr::Null => Ok(Value::Null),
-            Expr::Variable(name) => self.environment.get(name),
+            Expr::Variable(name) => match self.environment.get(name) {
+                Ok(value) => Ok(value),
+                Err(error) => {
+                    if let Some(function) = self.functions.get(name).cloned() {
+                        self.store_callable(
+                            function.params,
+                            CallableBody::Block(function.body),
+                            self.environment.clone(),
+                        )
+                    } else {
+                        Err(error)
+                    }
+                }
+            },
             Expr::Array(items) => {
                 let values = items.iter().map(|item| self.evaluate(item))
                     .collect::<Result<Vec<_>, _>>()?;
@@ -1302,6 +1338,17 @@ impl Runtime {
                 }
             }
             Expr::Call(name, args) => self.call(name, args),
+            Expr::Invoke(callee, args) => {
+                let callable = self.evaluate(callee)?;
+                let mut values = Vec::with_capacity(args.len());
+                for arg in args { values.push(self.evaluate(arg)?); }
+                self.invoke_callable(callable, values)
+            }
+            Expr::Lambda(params, body) => self.store_callable(
+                params.clone(),
+                CallableBody::Expression((**body).clone()),
+                self.environment.clone(),
+            ),
             Expr::Unary(operator, value) => {
                 let value = self.evaluate(value)?;
                 match (operator, value) {
@@ -1365,6 +1412,13 @@ impl Runtime {
             self.environment.pop();
             return result;
         }
+        if let Ok(value) = self.environment.get(name) {
+            if matches!(value, Value::Function(_)) {
+                return self.invoke_callable(value, values);
+            }
+            return Err(format!("value '{name}' is not callable"));
+        }
+        if let Some(value) = self.callback_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = math_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = json_builtin(name, &values)? { return Ok(value); }
@@ -1407,6 +1461,113 @@ impl Runtime {
         }
         if let Some(value) = builtin(name, values.clone())? { return Ok(value); }
         Err(format!("undefined function '{name}'"))
+    }
+
+    fn store_callable(
+        &mut self,
+        params: Vec<crate::parser::Parameter>,
+        body: CallableBody,
+        captured: Environment,
+    ) -> Result<Value, String> {
+        if self.callables.len() >= MAX_CALLABLES {
+            return Err("program exceeded the safety limit of 100,000 function values".into());
+        }
+        let id = self.next_callable_id;
+        self.next_callable_id = self.next_callable_id.checked_add(1)
+            .ok_or_else(|| "function value identifier overflow".to_owned())?;
+        self.callables.insert(id, Callable { params, body, captured });
+        Ok(Value::Function(id))
+    }
+
+    fn invoke_callable(&mut self, value: Value, arguments: Vec<Value>) -> Result<Value, String> {
+        let id = match value {
+            Value::Function(id) => id,
+            _ => return Err("value is not callable; expected a function".into()),
+        };
+        let callable = self.callables.get(&id).cloned()
+            .ok_or_else(|| "function value is no longer available".to_owned())?;
+        if arguments.len() != callable.params.len() {
+            return Err(format!("function expects {} argument(s), got {}", callable.params.len(), arguments.len()));
+        }
+
+        let previous = std::mem::replace(&mut self.environment, callable.captured);
+        self.environment.push();
+        let result = (|| {
+            for (parameter, value) in callable.params.iter().zip(arguments.into_iter()) {
+                self.environment.define(parameter.name.clone(), value, false)?;
+            }
+            match &callable.body {
+                CallableBody::Expression(expression) => self.evaluate(expression),
+                CallableBody::Block(body) => match self.execute_statements(body)? {
+                    Flow::Continue => Ok(Value::Null),
+                    Flow::Return(value) => Ok(value),
+                    Flow::Break => Err("'break' cannot escape a function".into()),
+                    Flow::LoopContinue => Err("'continue' cannot escape a function".into()),
+                },
+            }
+        })();
+        self.environment.pop();
+        self.environment = previous;
+        result
+    }
+
+    fn callback_builtin(&mut self, name: &str, args: &[Value]) -> Result<Option<Value>, String> {
+        let normalized = match name {
+            "map" | "mapear" => "map",
+            "filter" | "filtrar" => "filter",
+            "each" | "for_each" | "para_cada" => "each",
+            "reduce" | "reducir" => "reduce",
+            _ => return Ok(None),
+        };
+        let expected = if normalized == "reduce" { 3 } else { 2 };
+        if args.len() != expected {
+            return Err(format!("{name}() expects {expected} argument(s), got {}", args.len()));
+        }
+        let items = match &args[0] {
+            Value::Array(items) => items.clone(),
+            _ => return Err(format!("{name}() expects an array as its first argument")),
+        };
+        if items.len() > MAX_COLLECTION_ITEMS {
+            return Err(format!("{name}() input exceeds the collection safety limit"));
+        }
+        let callback = args[expected - 1].clone();
+        if !matches!(callback, Value::Function(_)) {
+            return Err(format!("{name}() callback must be a function"));
+        }
+        match normalized {
+            "map" => {
+                let mut mapped = Vec::with_capacity(items.len());
+                for item in items {
+                    mapped.push(self.invoke_callable(callback.clone(), vec![item])?);
+                }
+                Ok(Some(Value::Array(mapped)))
+            }
+            "filter" => {
+                let mut filtered = Vec::with_capacity(items.len());
+                for item in items {
+                    match self.invoke_callable(callback.clone(), vec![item.clone()])? {
+                        Value::Bool(true) => filtered.push(item),
+                        Value::Bool(false) => {}
+                        _ => return Err("filter() callback must return a boolean".into()),
+                    }
+                }
+                Ok(Some(Value::Array(filtered)))
+            }
+            "each" => {
+                for item in items {
+                    self.invoke_callable(callback.clone(), vec![item])?;
+                }
+                Ok(Some(Value::Null))
+            }
+            "reduce" => {
+                let mut accumulator = args[1].clone();
+                for item in items {
+                    accumulator = self.invoke_callable(callback.clone(), vec![accumulator, item])?;
+                }
+                Ok(Some(accumulator))
+            }
+            _ => unreachable!(),
+        }
     }
 
     fn binary_operation(left: Value, operator: &BinaryOp, right: Value) -> Result<Value, String> {
@@ -1699,6 +1860,37 @@ for value in range(5) {
 print(count)
 "#;
         assert_eq!(execute(source).unwrap(), vec!["2", "2"]);
+    }
+
+    #[test]
+    fn anonymous_functions_and_callbacks_support_named_and_inline_functions() {
+        let source = r#"
+fn double(value: number) -> number {
+    return value * 2
+}
+fn announce(value) {
+    print(value)
+}
+triple = fn (value: number) => value * 3
+numbers = [1, 2, 3, 4]
+print(triple(5))
+print(map(numbers, fn (value) => value * 2))
+print(map(numbers, double))
+print(filter(numbers, fn (value) => value > 2))
+print(reduce(numbers, 0, fn (total, value) => total + value))
+each([7, 8], announce)
+print(type(triple))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "15", "[2, 4, 6, 8]", "[2, 4, 6, 8]", "[3, 4]", "10", "7", "8", "function"
+        ]);
+    }
+
+    #[test]
+    fn callbacks_reject_invalid_values_and_signatures() {
+        assert_eq!(execute("print(map([1], 42))").unwrap_err(), "map() callback must be a function");
+        assert_eq!(execute("print(filter([1], fn (value) => value + 1))").unwrap_err(), "filter() callback must return a boolean");
+        assert!(execute("print(map([1], fn () => 2))").unwrap_err().contains("expects 0 argument(s)"));
     }
 
     #[test]

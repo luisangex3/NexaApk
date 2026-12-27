@@ -146,6 +146,14 @@
 - [x] Type-checking, module validation and typed IR support
 - [x] Parser, runtime, type-checker and IR regression tests
 
+## 0.8.12 — Anonymous functions and callbacks
+- [x] Expression lambdas with optional parameter annotations
+- [x] Function values can be stored, called and passed as arguments
+- [x] Named functions can be used as callbacks
+- [x] `map`, `filter`, `each` and `reduce` with Spanish aliases
+- [x] Closure capture, static callback checks and typed IR support
+- [x] Parser, runtime, type-checker and IR regression tests
+
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency

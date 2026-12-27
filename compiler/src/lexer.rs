@@ -5,6 +5,7 @@ pub enum TokenKind {
     Decimal(f64),
     String(String),
     Print, Fn, Return, If, Else, While, For, In, Break, Continue, Try, Catch, Throw, Finally, True, False, Null, Let, Const, Import,
+    FatArrow,
     Plus, Minus, Star, Slash, Percent,
     Equal, EqualEqual, Bang, BangEqual, Less, LessEqual, Greater, GreaterEqual, Arrow,
     AndAnd, OrOr,
@@ -152,6 +153,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
 
         let next = chars.get(i + 1).copied();
         let (kind, width) = match (c, next) {
+            ('=', Some('>')) => (TokenKind::FatArrow, 2),
             ('-', Some('>')) => (TokenKind::Arrow, 2),
             ('=', Some('=')) => (TokenKind::EqualEqual, 2),
             ('!', Some('=')) => (TokenKind::BangEqual, 2),
