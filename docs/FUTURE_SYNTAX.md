@@ -1,6 +1,6 @@
 # CS web, server and bot syntax — design preview
 
-**Status: design proposal only.** The constructs below are examples of the intended developer experience. They are not supported by CS 0.2 yet and will not run with the current CLI.
+**Status: future design proposal only (CS 0.8.13).** The constructs below describe a possible future developer experience. They are not part of the current grammar or standard library and will not run with the current CLI.
 
 The goal is to keep application code readable and avoid forcing users to manually wire dozens of low-level components.
 
