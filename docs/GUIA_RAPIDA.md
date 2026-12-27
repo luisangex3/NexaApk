@@ -1,6 +1,6 @@
 # Guía rápida para aprender CS
 
-CS está pensado para que el código se lea de forma clara. Los archivos del lenguaje usan la extensión .cs.
+CS está pensado para que el código se lea de forma clara. Los archivos del lenguaje usan la extensión .cs. También puedes usar comandos de terminal en español.
 
 ## 1. Tu primer programa
 
@@ -97,12 +97,14 @@ Una función permite guardar una tarea con nombre y reutilizarla. Los tipos de p
 ## 7. Comprobar antes de ejecutar
 
 ~~~sh
-cs check hola.cs
-cs run hola.cs
+cs revisar hola.cs
+cs ejecutar hola.cs
 ~~~
 
-- cs check comprueba la sintaxis y los tipos que puede inferir sin ejecutar el programa.
-- cs run ejecuta el archivo.
+- cs revisar comprueba la sintaxis y los tipos que puede inferir sin ejecutar el programa.
+- cs ejecutar ejecuta el archivo.
+
+También funcionan los comandos originales en inglés: cs check y cs run.
 
 ## El estilo recomendado de CS
 
