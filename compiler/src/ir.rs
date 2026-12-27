@@ -9,6 +9,7 @@ pub enum IrType {
     Null,
     Array(Box<IrType>),
     Map(Box<IrType>),
+    Function(Vec<IrType>, Box<IrType>),
     Any,
 }
 
@@ -78,6 +79,8 @@ pub enum IrExprKind {
     Unary(UnaryOp, Box<IrExpr>),
     Binary(Box<IrExpr>, BinaryOp, Box<IrExpr>),
     Call(String, Vec<IrExpr>),
+    Invoke(Box<IrExpr>, Vec<IrExpr>),
+    Lambda(Vec<(String, IrType)>, Box<IrExpr>),
 }
 
 /// Lowers the parser AST into an explicit typed IR. This is deliberately a
@@ -188,6 +191,22 @@ fn lower_expr(expression: &Expr) -> Result<IrExpr, String> {
             IrExprKind::Call(name.clone(), arguments.iter().map(lower_expr).collect::<Result<Vec<_>, _>>()?),
             IrType::Any,
         ),
+        Expr::Invoke(callee, arguments) => (
+            IrExprKind::Invoke(
+                Box::new(lower_expr(callee)?),
+                arguments.iter().map(lower_expr).collect::<Result<Vec<_>, _>>()?,
+            ),
+            IrType::Any,
+        ),
+        Expr::Lambda(parameters, body) => {
+            let parameters = parameters.iter().map(|parameter| (
+                parameter.name.clone(),
+                parameter.annotation.as_ref().map(IrType::from).unwrap_or(IrType::Any),
+            )).collect::<Vec<_>>();
+            let body = Box::new(lower_expr(body)?);
+            let ty = IrType::Function(parameters.iter().map(|(_, ty)| ty.clone()).collect(), Box::new(body.ty.clone()));
+            (IrExprKind::Lambda(parameters, body), ty)
+        },
     };
     Ok(IrExpr { kind, ty })
 }
@@ -354,9 +373,40 @@ fn propagate_expr(
             propagate_expr(left, variables, functions);
             propagate_expr(right, variables, functions);
         }
+        IrExprKind::Lambda(parameters, body) => {
+            let mut local = variables.clone();
+            for (name, ty) in parameters.iter() {
+                local.insert(name.clone(), ty.clone());
+            }
+            propagate_expr(body, &local, functions);
+            expression.ty = IrType::Function(
+                parameters.iter().map(|(_, ty)| ty.clone()).collect(),
+                Box::new(body.ty.clone()),
+            );
+        }
+        IrExprKind::Invoke(callee, arguments) => {
+            propagate_expr(callee, variables, functions);
+            for argument in arguments.iter_mut() {
+                propagate_expr(argument, variables, functions);
+            }
+            expression.ty = match &callee.ty {
+                IrType::Function(_, result) => (**result).clone(),
+                _ => IrType::Any,
+            };
+        }
         IrExprKind::Call(name, arguments) => {
             for argument in arguments.iter_mut() { propagate_expr(argument, variables, functions); }
             expression.ty = functions.get(name).cloned().unwrap_or_else(|| match name.as_str() {
+                "map" | "mapear" => match arguments.get(1).map(|value| &value.ty) {
+                    Some(IrType::Function(_, result)) => IrType::Array(result.clone()),
+                    _ => IrType::Array(Box::new(IrType::Any)),
+                },
+                "filter" | "filtrar" => arguments.first().map(|value| value.ty.clone()).unwrap_or(IrType::Array(Box::new(IrType::Any))),
+                "each" | "for_each" | "para_cada" => IrType::Null,
+                "reduce" | "reducir" => match arguments.get(2).map(|value| &value.ty) {
+                    Some(IrType::Function(_, result)) => (**result).clone(),
+                    _ => IrType::Any,
+                },
                 "len" | "sum" | "suma" | "average" | "promedio" => IrType::Number,
                 "range" => IrType::Array(Box::new(IrType::Number)),
                 "reverse" | "invertir" | "slice" | "subarreglo" | "sort" | "ordenar" | "unique" | "unicos" =>
