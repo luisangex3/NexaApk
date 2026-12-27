@@ -825,6 +825,7 @@ fn collection_builtin(name: &str, args: &[Value]) -> Result<Option<Value>, Strin
             Value::Null => "null",
             Value::Array(_) => "array",
             Value::Map(_) => "map",
+            Value::Function(_) => "function",
         }.to_owned()),
         _ => unreachable!(),
     };
@@ -1409,6 +1410,12 @@ impl Runtime {
             self.environment.pop();
             return result;
         }
+        if let Ok(value) = self.environment.get(name) {
+            if matches!(value, Value::Function(_)) {
+                return self.invoke_callable(value, values);
+            }
+            return Err(format!("value '{name}' is not callable"));
+        }
         if let Some(value) = self.callback_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = string_builtin(name, &values)? { return Ok(value); }
         if let Some(value) = math_builtin(name, &values)? { return Ok(value); }
@@ -1848,6 +1855,34 @@ for value in range(5) {
 print(count)
 "#;
         assert_eq!(execute(source).unwrap(), vec!["2", "2"]);
+    }
+
+    #[test]
+    fn anonymous_functions_and_callbacks_support_named_and_inline_functions() {
+        let source = r#"
+fn double(value: number) -> number {
+    return value * 2
+}
+triple = fn (value: number) => value * 3
+numbers = [1, 2, 3, 4]
+print(triple(5))
+print(map(numbers, fn (value) => value * 2))
+print(map(numbers, double))
+print(filter(numbers, fn (value) => value > 2))
+print(reduce(numbers, 0, fn (total, value) => total + value))
+each([7, 8], fn (value) => print(value))
+print(type(triple))
+"#;
+        assert_eq!(execute(source).unwrap(), vec![
+            "15", "[2, 4, 6, 8]", "[2, 4, 6, 8]", "[3, 4]", "10", "7", "8", "function"
+        ]);
+    }
+
+    #[test]
+    fn callbacks_reject_invalid_values_and_signatures() {
+        assert_eq!(execute("print(map([1], 42))").unwrap_err(), "map() callback must be a function");
+        assert_eq!(execute("print(filter([1], fn (value) => value + 1))").unwrap_err(), "filter() callback must return a boolean");
+        assert!(execute("print(map([1], fn () => 2))").unwrap_err().contains("expects 1 argument(s)"));
     }
 
     #[test]
