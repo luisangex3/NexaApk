@@ -2,7 +2,7 @@ name: CS language checks
 
 on:
   push:
-    branches: [main, cs-language, feature/cs-decimal-numbers, feature/cs-string-library, feature/cs-range-iterator, feature/cs-collections-0-8-8, feature/cs-error-handling, feature/cs-throw, feature/cs-finally]
+    branches: [main, cs-language, feature/cs-decimal-numbers, feature/cs-string-library, feature/cs-range-iterator, feature/cs-collections-0-8-8, feature/cs-error-handling, feature/cs-throw, feature/cs-finally, feature/cs-lambdas-callbacks]
     paths:
       - "compiler/**"
       - "examples/**"
@@ -58,6 +58,8 @@ jobs:
           test "$(cargo run --quiet -- run ../examples/error_handling.cs)" = "$(printf 'Could not load profile.\ntrue\nProgram continues after recovery.')"
           test "$(cargo run --quiet -- run ../examples/throw.cs)" = "$(printf 'Caught: custom failure\nNumber error: 42\nProgram continues')"
           test "$(cargo run --quiet -- run ../examples/finally.cs)" = "$(printf 'work\nsuccess cleanup\ncaught custom failure\nerror cleanup')"
+          test "$(cargo run --quiet -- run ../examples/callbacks.cs)" = "$(printf '15\n[2, 4, 6, 8]\n[2, 4, 6, 8]\n[3, 4]\n10\n7\n8\nfunction')"
+          cargo run --quiet -- check ../examples/callbacks.cs
           cargo run --quiet -- check ../examples/throw.cs
           cargo run --quiet -- check ../examples/finally.cs
           cargo run --quiet -- check ../examples/error_handling.cs
