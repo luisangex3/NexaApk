@@ -154,6 +154,14 @@
 - [x] Closure capture, static callback checks and typed IR support
 - [x] Parser, runtime, type-checker and IR regression tests
 
+## 0.8.14 — Spanish command-line experience
+- [x] Spanish aliases for executing and checking source files
+- [x] Spanish aliases for creating, building and serving projects
+- [x] Spanish aliases for standalone web builds and IR inspection
+- [x] Keep all original English CLI commands working
+- [x] Generate new website projects using the recommended CS syntax
+- [x] Add command-mapping tests and real command checks in CI
+
 ## 0.8.13 — Beginner-friendly syntax
 - [x] dato as the recommended alias for mutable variables
 - [x] fijo as the recommended alias for constants
