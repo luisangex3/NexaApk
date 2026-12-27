@@ -551,8 +551,8 @@ items = map([1, 2], fn (item) => item + 1)
         ));
         assert!(matches!(
             &program[1],
-            Statement::Assign { value: Expr::Invoke(callee, args), .. }
-                if matches!(callee.as_ref(), Expr::Variable(name) if name == "double") && args.len() == 1
+            Statement::Assign { value: Expr::Call(name, args), .. }
+                if name == "double" && args.len() == 1
         ));
         assert!(matches!(
             &program[2],
