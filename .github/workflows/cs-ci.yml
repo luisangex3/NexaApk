@@ -36,6 +36,7 @@ jobs:
           cargo run --quiet -- check ../examples/espanol.cs
           test "$(cargo run --quiet -- run ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
           cargo run --quiet -- check ../examples/simple_style.cs
+          mkdir -p ../dist
           cargo run --quiet -- aprender > ../dist/cs-aprender.txt
           grep -q "CS EN 1 MINUTO" ../dist/cs-aprender.txt
           grep -q "cs ejecutar hola.cs" ../dist/cs-aprender.txt
