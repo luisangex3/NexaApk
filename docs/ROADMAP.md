@@ -1,5 +1,12 @@
 # CS roadmap
 
+## 0.8.16 — Toolchain reliability
+- [x] Fix the beginner lesson output check so CI creates its output folder first
+- [x] Keep the CLI version, Cargo package version and documentation aligned
+- [ ] Add stable module/package metadata before implementing third-party dependencies
+- [ ] Define portable target interfaces for web, native desktop, Android and game runtimes
+
+
 ## 0.8.15 — First-run learning experience
 - [x] Add `cs aprender` with a short, runnable Spanish-language lesson
 - [x] Explain variables, constants, functions, output and conditions
