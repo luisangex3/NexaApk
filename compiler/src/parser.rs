@@ -51,6 +51,8 @@ pub struct Function {
     pub params: Vec<Parameter>,
     pub return_type: Option<TypeName>,
     pub body: Vec<Statement>,
+    /// Existing functions stay public by default for backwards compatibility.
+    pub is_public: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -64,6 +66,7 @@ pub enum Statement {
     IndexAssign { name: String, index: Expr, value: Expr },
     Import(String),
     ImportAs { path: String, alias: String },
+    ImportNames { path: String, names: Vec<String> },
     Print(Expr),
     Function(Function),
     Return(Expr),
@@ -104,6 +107,36 @@ impl Parser {
 
     fn statement(&mut self) -> Result<Statement, String> {
         if self.matches(&TokenKind::Import) {
+            if self.matches(&TokenKind::LeftBrace) {
+                let mut names = Vec::new();
+                self.skip_newlines();
+                if !self.check(&TokenKind::RightBrace) {
+                    loop {
+                        let name = self.identifier("expected a function name inside selective import")?;
+                        if names.contains(&name) {
+                            return self.error("a function can only appear once in a selective import");
+                        }
+                        names.push(name);
+                        self.skip_newlines();
+                        if !self.matches(&TokenKind::Comma) { break; }
+                        self.skip_newlines();
+                    }
+                }
+                self.consume(&TokenKind::RightBrace, "expected '}' after selective import names")?;
+                self.consume(&TokenKind::From, "expected 'from' (or 'desde') after selective import names")?;
+                let path = match self.advance().kind.clone() {
+                    TokenKind::String(path) => {
+                        if path.trim().is_empty() { return self.error("import path cannot be empty"); }
+                        path
+                    }
+                    _ => return self.error("expected a quoted module path after 'from'"),
+                };
+                if names.is_empty() {
+                    return self.error("selective import must name at least one function");
+                }
+                return Ok(Statement::ImportNames { path, names });
+            }
+
             let path = match self.advance().kind.clone() {
                 TokenKind::String(path) => {
                     if path.trim().is_empty() { return self.error("import path cannot be empty"); }
@@ -129,7 +162,15 @@ impl Parser {
             };
             return Ok(Statement::Print(value));
         }
-        if self.matches(&TokenKind::Fn) { return self.function(); }
+        if self.matches(&TokenKind::Public) {
+            self.consume(&TokenKind::Fn, "expected 'fn' after public")?;
+            return self.function(true);
+        }
+        if self.matches(&TokenKind::Private) {
+            self.consume(&TokenKind::Fn, "expected 'fn' after private")?;
+            return self.function(false);
+        }
+        if self.matches(&TokenKind::Fn) { return self.function(true); }
         if self.matches(&TokenKind::Return) {
             let value = if self.check(&TokenKind::Newline) || self.check(&TokenKind::RightBrace) || self.is_at_end() {
                 Expr::Null
@@ -247,7 +288,7 @@ impl Parser {
         }
     }
 
-    fn function(&mut self) -> Result<Statement, String> {
+    fn function(&mut self, is_public: bool) -> Result<Statement, String> {
         let name = self.identifier("expected a function name after fn")?;
         self.consume(&TokenKind::LeftParen, "expected '(' after function name")?;
         let mut params = Vec::new();
@@ -274,7 +315,7 @@ impl Parser {
             None
         };
         let body = self.block()?;
-        Ok(Statement::Function(Function { name, params, return_type, body }))
+        Ok(Statement::Function(Function { name, params, return_type, body, is_public }))
     }
 
     fn try_statement(&mut self) -> Result<Statement, String> {
@@ -770,6 +811,32 @@ importar "utilidades.cs"
         assert!(matches!(&program[4], Statement::Function(function)
             if function.name == "doble" && function.body.iter().any(|s| matches!(s, Statement::Return(_)))));
         assert!(matches!(&program[5], Statement::Import(path) if path == "utilidades.cs"));
+    }
+
+    #[test]
+    fn parses_selective_imports_in_english_and_spanish() {
+        let source = r#"
+import { add, subtract } from "math"
+importar { sumar, restar } desde "matematicas"
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::ImportNames { path, names }
+            if path == "math" && names == &vec!["add".to_owned(), "subtract".to_owned()]));
+        assert!(matches!(&program[1], Statement::ImportNames { path, names }
+            if path == "matematicas" && names == &vec!["sumar".to_owned(), "restar".to_owned()]));
+    }
+
+    #[test]
+    fn parses_public_and_private_function_visibility() {
+        let source = r#"
+public fn visible() { return 1 }
+private funcion internal() { retornar 2 }
+fn legacy() { return 3 }
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::Function(function) if function.is_public));
+        assert!(matches!(&program[1], Statement::Function(function) if !function.is_public));
+        assert!(matches!(&program[2], Statement::Function(function) if function.is_public));
     }
 
     #[test]
