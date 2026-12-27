@@ -343,6 +343,7 @@ fn to_json_value(value: &Value) -> Result<serde_json::Value, String> {
             }
             Ok(JsonValue::Object(object))
         }
+        Value::Function(_) => Err("function values cannot be serialized to JSON".into()),
     }
 }
 
@@ -853,6 +854,7 @@ fn collection_value_key(value: &Value) -> Result<String, String> {
             let encoded = parts.concat();
             format!("map:{}:{encoded}", parts.len())
         }
+        Value::Function(_) => return Err("function values cannot be used as collection keys".into()),
     })
 }
 
