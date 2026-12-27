@@ -41,6 +41,8 @@ pub enum Expr {
     Unary(UnaryOp, Box<Expr>),
     Binary(Box<Expr>, BinaryOp, Box<Expr>),
     Call(String, Vec<Expr>),
+    Invoke(Box<Expr>, Vec<Expr>),
+    Lambda(Vec<Parameter>, Box<Expr>),
 }
 
 #[derive(Debug, Clone)]
@@ -408,6 +410,46 @@ impl Parser {
         Ok(Expr::Map(entries))
     }
 
+    fn lambda_expression(&mut self) -> Result<Expr, String> {
+        self.consume(&TokenKind::LeftParen, "expected '(' after fn in anonymous function")?;
+        let mut params = Vec::new();
+        if !self.check(&TokenKind::RightParen) {
+            loop {
+                let name = self.identifier("expected a parameter name in anonymous function")?;
+                if params.iter().any(|param: &Parameter| param.name == name) {
+                    return self.error("duplicate anonymous function parameter");
+                }
+                let annotation = if self.matches(&TokenKind::Colon) {
+                    Some(self.type_annotation()?)
+                } else {
+                    None
+                };
+                params.push(Parameter { name, annotation });
+                if !self.matches(&TokenKind::Comma) { break; }
+                self.skip_newlines();
+            }
+        }
+        self.consume(&TokenKind::RightParen, "expected ')' after anonymous function parameters")?;
+        self.consume(&TokenKind::FatArrow, "expected '=>' after anonymous function parameters")?;
+        let body = self.expression()?;
+        Ok(Expr::Lambda(params, Box::new(body)))
+    }
+
+    fn arguments(&mut self) -> Result<Vec<Expr>, String> {
+        let mut args = Vec::new();
+        self.skip_newlines();
+        if !self.check(&TokenKind::RightParen) {
+            loop {
+                args.push(self.expression()?);
+                self.skip_newlines();
+                if !self.matches(&TokenKind::Comma) { break; }
+                self.skip_newlines();
+            }
+        }
+        self.consume(&TokenKind::RightParen, "expected ')' after function arguments")?;
+        Ok(args)
+    }
+
     fn primary(&mut self) -> Result<Expr, String> {
         self.skip_newlines();
         let token = self.advance().clone();
@@ -418,24 +460,8 @@ impl Parser {
             TokenKind::True => Expr::Bool(true),
             TokenKind::False => Expr::Bool(false),
             TokenKind::Null => Expr::Null,
-            TokenKind::Identifier(name) => {
-                if self.matches(&TokenKind::LeftParen) {
-                    let mut args = Vec::new();
-                    self.skip_newlines();
-                    if !self.check(&TokenKind::RightParen) {
-                        loop {
-                            args.push(self.expression()?);
-                            self.skip_newlines();
-                            if !self.matches(&TokenKind::Comma) { break; }
-                            self.skip_newlines();
-                        }
-                    }
-                    self.consume(&TokenKind::RightParen, "expected ')' after function arguments")?;
-                    Expr::Call(name, args)
-                } else {
-                    Expr::Variable(name)
-                }
-            }
+            TokenKind::Identifier(name) => Expr::Variable(name),
+            TokenKind::Fn => self.lambda_expression()?,
             TokenKind::LeftParen => {
                 self.skip_newlines();
                 let value = self.expression()?;
@@ -448,10 +474,20 @@ impl Parser {
             _ => return Err(format!("line {}, column {}: expected an expression", token.line, token.column)),
         };
 
-        while self.matches(&TokenKind::LeftBracket) {
-            let index = self.expression()?;
-            self.consume(&TokenKind::RightBracket, "expected ']' after index")?;
-            expr = Expr::Index(Box::new(expr), Box::new(index));
+        loop {
+            if self.matches(&TokenKind::LeftParen) {
+                let args = self.arguments()?;
+                expr = match expr {
+                    Expr::Variable(name) => Expr::Call(name, args),
+                    other => Expr::Invoke(Box::new(other), args),
+                };
+            } else if self.matches(&TokenKind::LeftBracket) {
+                let index = self.expression()?;
+                self.consume(&TokenKind::RightBracket, "expected ']' after index")?;
+                expr = Expr::Index(Box::new(expr), Box::new(index));
+            } else {
+                break;
+            }
         }
         Ok(expr)
     }
@@ -500,6 +536,30 @@ impl Parser {
 mod friendly_syntax_tests {
     use super::{parse, Expr, Statement};
     use crate::lexer;
+
+    #[test]
+    fn parses_expression_lambdas_and_function_invocation() {
+        let program = parse(lexer::lex(r#"
+double = fn (value: number) => value * 2
+result = double(21)
+items = map([1, 2], fn (item) => item + 1)
+"#).unwrap()).unwrap();
+        assert!(matches!(
+            &program[0],
+            Statement::Assign { value: Expr::Lambda(params, body), .. }
+                if params.len() == 1 && matches!(body.as_ref(), Expr::Binary(_, _, _))
+        ));
+        assert!(matches!(
+            &program[1],
+            Statement::Assign { value: Expr::Invoke(callee, args), .. }
+                if matches!(callee.as_ref(), Expr::Variable(name) if name == "double") && args.len() == 1
+        ));
+        assert!(matches!(
+            &program[2],
+            Statement::Assign { value: Expr::Call(name, args), .. }
+                if name == "map" && matches!(args.get(1), Some(Expr::Lambda(_, _)))
+        ));
+    }
 
     #[test]
     fn parses_friendly_spanish_and_english_keywords() {
