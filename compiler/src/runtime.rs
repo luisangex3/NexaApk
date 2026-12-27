@@ -1529,6 +1529,9 @@ impl Runtime {
             return Err(format!("{name}() input exceeds the collection safety limit"));
         }
         let callback = args[expected - 1].clone();
+        if !matches!(callback, Value::Function(_)) {
+            return Err(format!("{name}() callback must be a function"));
+        }
         match normalized {
             "map" => {
                 let mut mapped = Vec::with_capacity(items.len());
