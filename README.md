@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.13 (beginner-friendly syntax + anonymous functions + callbacks)
+## Current status — 0.8.14 (Spanish CLI + beginner-friendly syntax)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
@@ -91,12 +91,14 @@ In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `i
 
 ## Commands
 
-- `cs new <folder>` — create a project template.
-- `cs build [folder]` — compile the configured entry file and copy static assets.
-- `cs dev [folder]` — build and serve the project at `127.0.0.1:<port>`; source and asset changes trigger rebuilds and browser refresh.
-- `cs run <file.cs>` and `cs check <file.cs>` — run or validate a source file.
-- `cs ir <file.cs>` — validate and print the compiler's initial intermediate representation.
-- `cs build-web <file.cs> [output.html]` — generate a standalone HTML document.
+The recommended Spanish commands are `cs ejecutar`, `cs revisar`, `cs nuevo`, `cs construir`, `cs iniciar`, `cs pagina` and `cs intermedio`. The original English commands (`run`, `check`, `new`, `build`, `dev`, `build-web` and `ir`) remain available.
+
+- `cs nuevo <folder>` (or `cs new`) — create a project template.
+- `cs construir [folder]` (or `cs build`) — compile the configured entry file and copy static assets.
+- `cs iniciar [folder]` (or `cs dev`) — build and serve the project at `127.0.0.1:<port>`; source and asset changes trigger rebuilds and browser refresh.
+- `cs ejecutar <file.cs>` and `cs revisar <file.cs>` (or `run` / `check`) — run or validate a source file.
+- `cs intermedio <file.cs>` (or `cs ir`) — validate and print the compiler's initial intermediate representation.
+- `cs pagina <file.cs> [output.html]` (or `cs build-web`) — generate a standalone HTML document.
 
 Start with [the beginner guide](docs/GUIA_RAPIDA.md). For the full reference, see [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AI_CODEGEN.md](docs/AI_CODEGEN.md).
 
