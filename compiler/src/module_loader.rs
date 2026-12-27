@@ -195,7 +195,12 @@ mod tests {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(root.join("src/helper.cs"), "fn helper() {\n return 1\n}\n").unwrap();
-        fs::write(root.join("src/main.cs"), "fn lazy() {\n import \"helper.cs\"
+        fs::write(root.join("src/main.cs"), "fn lazy() {\n import \"helper.cs\"\n}\n").unwrap();
+        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("top level"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+
     #[test]
     fn resolves_extensionless_nested_module_imports() {
         let root = temp_root();
@@ -216,10 +221,5 @@ mod tests {
         );
         fs::remove_dir_all(root).unwrap();
     }
-\n}\n").unwrap();
-        assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("top level"));
-        fs::remove_dir_all(root).unwrap();
-    }
-
 
 }
