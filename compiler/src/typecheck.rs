@@ -701,6 +701,23 @@ fn infer_call(
             .unwrap_or(Type::Unknown));
     }
 
+    // Function-valued variables can be invoked with the same concise syntax
+    // as named functions: transform(value).
+    if let Some(value_type) = environment.variables.get(name) {
+        match value_type {
+            Type::Function(parameters, result) => {
+                if parameters.len() != argument_types.len() {
+                    return Err(format!("function value '{name}' expects {} argument(s), got {}", parameters.len(), argument_types.len()));
+                }
+                for (index, (actual, expected)) in argument_types.iter().zip(parameters.iter()).enumerate() {
+                    require_type(actual, expected, &format!("argument {} of function value '{name}'", index + 1))?;
+                }
+                return Ok((**result).clone());
+            }
+            other => return Err(format!("value '{name}' of type {} is not callable", other.label())),
+        }
+    }
+
     let (minimum, maximum, result) = match name {
         "page" => (2, 2, Type::String),
         "text" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" |
@@ -975,6 +992,25 @@ mod tests {
 
     fn check_source(source: &str) -> Result<(), String> {
         check(&parser::parse(lexer::lex(source)? )?)
+    }
+
+    #[test]
+    fn type_checks_lambdas_function_references_and_callbacks() {
+        assert!(check_source(r#"
+fn double(value: number) -> number {
+    return value * 2
+}
+triple = fn (value: number) => value * 3
+numbers = [1, 2, 3]
+let doubled: array<number> = map(numbers, double)
+let tripled: array<number> = map(numbers, triple)
+let filtered: array<number> = filter(numbers, fn (value) => value > 1)
+let total: number = reduce(numbers, 0, fn (acc, value) => acc + value)
+triple(4)
+"#).is_ok());
+        assert!(check_source("let values = map([1], 42)").unwrap_err().contains("callback must be a function"));
+        assert!(check_source("let values = filter([1], fn (value) => value + 1)").unwrap_err().contains("filter() callback result"));
+        assert!(check_source("let value = map([1], fn () => 2)").unwrap_err().contains("expects 1 parameter"));
     }
 
     #[test]
