@@ -1,5 +1,15 @@
 # CS roadmap
 
+## 0.8.20 — Directory modules and safer import paths
+- [x] Resolve extensionless imports to sibling `.cs` files
+- [x] Resolve directory imports through `mod.cs`
+- [x] Support explicit `./` paths while rejecting `../`, absolute paths and root prefixes
+- [x] Keep nested relative imports inside aliased module namespaces
+- [x] Define deterministic precedence: sibling file before directory module
+- [x] Add runtime, type-checker and import-resolution regression coverage
+- [ ] Add selective imports and public/private visibility rules
+- [ ] Define package metadata and dependency resolution before external packages
+
 ## 0.8.19 — Module aliases and namespace resolution
 - [x] Add `as` / `como` aliases to module imports
 - [x] Resolve qualified calls such as `mate.sumar(...)` through the parser, type checker and runtime
