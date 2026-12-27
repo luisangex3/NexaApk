@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.15 (built-in beginner lesson)
+## Current status — 0.8.16 (toolchain reliability and multi-target foundations)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
