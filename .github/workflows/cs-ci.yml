@@ -40,7 +40,7 @@ jobs:
           cargo run --quiet -- aprender > ../dist/cs-aprender.txt
           grep -q "CS EN 1 MINUTO" ../dist/cs-aprender.txt
           grep -q "cs ejecutar hola.cs" ../dist/cs-aprender.txt
-          test "$(cargo run --quiet -- --version)" = "cs 0.8.20 (directory modules + safe imports)"
+          test "$(cargo run --quiet -- --version)" = "cs 0.8.21 (selective imports + visibility)"
           test "$(cargo run --quiet -- ejecutar ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
           test "$(cargo run --quiet -- revisar ../examples/simple_style.cs)" = "CS: ../examples/simple_style.cs is valid (types inferred)"
           cargo run --quiet -- nuevo ../dist/cli-alias-site
@@ -94,6 +94,8 @@ jobs:
           cargo run --quiet -- check ../examples/modules/alias_main.cs
           test "$(cargo run --quiet -- run ../examples/modules/packages_main.cs)" = "42"
           cargo run --quiet -- check ../examples/modules/packages_main.cs
+          test "$(cargo run --quiet -- run ../examples/modules/selective_main.cs)" = "$(printf '42\\n42')"
+          cargo run --quiet -- check ../examples/modules/selective_main.cs
           test "$(cargo run --quiet -- run ../examples/inferred.cs)" = "$(printf '42\nCS says: Hello\n15')"
           test "$(cargo run --quiet -- check ../examples/inferred.cs)" = "CS: ../examples/inferred.cs is valid (types inferred)"
           test "$(cargo run --quiet -- check ../examples/typed.cs)" = "CS: ../examples/typed.cs is valid (types inferred)"
