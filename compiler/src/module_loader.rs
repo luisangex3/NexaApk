@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs,
     path::{Component, Path, PathBuf},
 };
@@ -28,6 +28,21 @@ pub fn load_within(entry: &Path, root: &Path) -> Result<Program, String> {
     let mut active = Vec::new();
     let mut output = Vec::new();
     visit(&entry, &root, &mut loaded, &mut active, &mut output)?;
+
+    // Until module namespaces and aliases are implemented, all imported
+    // functions share one global namespace. Reject collisions instead of
+    // silently allowing runtime registration to overwrite a declaration.
+    let mut function_sources = HashMap::new();
+    for statement in &output {
+        if let Statement::Function(function) = statement {
+            if function_sources.insert(function.name.clone(), ()).is_some() {
+                return Err(format!(
+                    "duplicate function '{}' across the loaded program; use unique names until module aliases are supported",
+                    function.name
+                ));
+            }
+        }
+    }
     Ok(output)
 }
 
@@ -200,6 +215,19 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+
+    #[test]
+    fn rejects_duplicate_function_names_across_imported_modules() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/first.cs"), "fn greet() {\\n return 1\\n}\\n").unwrap();
+        fs::write(root.join("src/second.cs"), "fn greet() {\\n return 2\\n}\\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \\"first\\"\\nimport \\"second\\"\\n").unwrap();
+
+        let error = load_within(&root.join("src/main.cs"), &root).unwrap_err();
+        assert!(error.contains("duplicate function 'greet'"));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn resolves_extensionless_nested_module_imports() {
