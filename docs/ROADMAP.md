@@ -154,6 +154,13 @@
 - [x] Closure capture, static callback checks and typed IR support
 - [x] Parser, runtime, type-checker and IR regression tests
 
+## 0.8.13 — Beginner-friendly syntax
+- [x] dato as the recommended alias for mutable variables
+- [x] fijo as the recommended alias for constants
+- [x] A consistent beginner style using funcion, mostrar, si, sino, mientras, para and retornar
+- [x] A Spanish quick-start guide and runnable example
+- [x] CI coverage for the recommended syntax
+
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server
 - [ ] Async I/O and structured concurrency
