@@ -245,23 +245,23 @@ pub fn init_project(path: &str) -> Result<(), String> {
         name.replace('"', "")
     );
     let source = r#"# Your first CS Web project.
-const title = "My CS website"
+fijo title = "Mi sitio con CS"
 
-content = main(
+dato content = main(
     stylesheet("/styles/site.css") +
     header(classed("section", "hero",
-        h1("Welcome to CS") +
-        p("Edit src/main.cs and see your website update.")
+        h1("Bienvenido a CS") +
+        p("Edita src/main.cs y mira cómo cambia tu sitio.")
     )) +
     section(
-        h2("Your first page") +
-        p("HTML, CSS and static assets are built with CS.") +
-        img("/images/cs-mark.svg", "CS project mark")
+        h2("Tu primera página") +
+        p("CS construye HTML, estilos y archivos estáticos.") +
+        img("/images/cs-mark.svg", "Marca de CS")
     ) +
-    footer(p("Built with CS"))
+    footer(p("Creado con CS"))
 )
 
-print(page(title, content))
+mostrar page(title, content)
 "#;
     let css = r#"body {
     margin: 0;
@@ -309,6 +309,10 @@ mod tests {
         let html = fs::read_to_string(index).unwrap();
         assert!(html.contains("<link rel=\"stylesheet\""));
         assert!(html.contains("/images/cs-mark.svg"));
+        let source = fs::read_to_string(path.join("src/main.cs")).unwrap();
+        assert!(source.contains("fijo title"));
+        assert!(source.contains("mostrar page(title, content)"));
+        assert!(source.contains("h1(\"Bienvenido a CS\")"));
         fs::remove_dir_all(path).unwrap();
     }
 }
