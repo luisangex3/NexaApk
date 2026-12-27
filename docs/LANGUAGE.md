@@ -1,10 +1,26 @@
-# CS language — 0.8.10
+# CS language — 0.8.13
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
 ## Comments and statements
 
 Use `# comment` or `// comment`. Newlines or semicolons separate statements. Braces group blocks.
+
+## Modules and imports
+
+Imports are written at the top level and are resolved relative to the file that declares them:
+
+```cs
+import "./math.cs"   # explicit file path
+import "math"        # resolves math.cs
+import "strings"     # resolves strings/mod.cs or strings/main.cs
+```
+
+For an import without an extension, CS checks these candidates in order: `name.cs`, `name/mod.cs`, and `name/main.cs`. If more than one candidate exists, CS reports an ambiguous import; use an explicit `.cs` path to select the intended file. A harmless leading `./` is accepted.
+
+Absolute paths and parent traversal (`..`) are rejected. Imported files are canonicalized and must remain inside the allowed source folder, including when symbolic links are involved. Each source file is loaded once, and cyclic imports are rejected. Imports inside functions or control-flow blocks are not supported.
+
+Imports currently share declarations in one program; namespace aliases and visibility/export rules are future work.
 
 ## Friendly syntax (beginner mode)
 
