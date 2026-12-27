@@ -4,6 +4,8 @@
 - [x] Add `as` / `como` aliases to module imports
 - [x] Resolve qualified calls such as `mate.sumar(...)` through the parser, type checker and runtime
 - [x] Namespace declarations and internal calls in aliased modules
+- [x] Keep nested imports inside an aliased module in the same namespace
+- [x] Verify aliased calls end-to-end through the runtime
 - [x] Keep unaliased imports compatible with the shared namespace
 - [x] Detect duplicate functions and report both source files
 - [ ] Add selective imports and public/private visibility rules
