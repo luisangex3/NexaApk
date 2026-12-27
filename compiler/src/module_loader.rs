@@ -283,11 +283,19 @@ fn contains_import(statements: &[Statement]) -> bool {
 mod tests {
     use super::load_within;
     use crate::{lexer, parser::{parse, Expr, Statement}};
-    use std::{fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
     fn temp_root() -> PathBuf {
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        std::env::temp_dir().join(format!("cs-modules-{}-{nonce}", std::process::id()))
+        let sequence = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("cs-modules-{}-{nonce}-{sequence}", std::process::id()))
     }
 
     #[test]
