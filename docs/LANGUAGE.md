@@ -37,6 +37,23 @@ These words are interchangeable:
 
 You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keywords are written without accents so they work with the current ASCII identifier rules. Control flow also accepts `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; values accept `verdadero`, `falso` and `nulo`. `y`, `o` and `no` work as the logical operators `&&`, `||` and `!`. `constante` and `importar` are aliases for `const` and `import`.
 
+## Project manifest
+
+Every CS Web project has a `cs.toml` manifest. The `[project]` section accepts:
+
+```toml
+[project]
+name = "my-game-tools"
+version = "1.2.0"
+description = "Reusable tools written in CS"
+entry = "src/main.cs"
+output = "dist"
+public = "public"
+port = 3000
+```
+
+`name` defaults to the folder name, `version` defaults to `0.1.0`, and `description` is optional. Versions currently use the numeric `MAJOR.MINOR.PATCH` form. Entry, output and public paths must be safe relative paths. This is project metadata only: dependency declarations and package installation are not implemented yet.
+
 ## Modules and imports
 
 Split a program into reusable `.cs` files with a top-level import. The file extension is optional when importing a module:
