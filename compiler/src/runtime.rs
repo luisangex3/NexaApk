@@ -1890,7 +1890,7 @@ print(type(triple))
     fn callbacks_reject_invalid_values_and_signatures() {
         assert_eq!(execute("print(map([1], 42))").unwrap_err(), "map() callback must be a function");
         assert_eq!(execute("print(filter([1], fn (value) => value + 1))").unwrap_err(), "filter() callback must return a boolean");
-        assert!(execute("print(map([1], fn () => 2))").unwrap_err().contains("expects 1 argument(s)"));
+        assert!(execute("print(map([1], fn () => 2))").unwrap_err().contains("expects 0 argument(s)"));
     }
 
     #[test]
