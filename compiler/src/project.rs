@@ -28,6 +28,16 @@ fn safe_relative(value: &str, label: &str) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
+fn valid_project_version(version: &str) -> bool {
+    let parts = version.split('.').collect::<Vec<_>>();
+    parts.len() == 3 && parts.iter().all(|part| {
+        !part.is_empty()
+            && part.bytes().all(|byte| byte.is_ascii_digit())
+            && (part == &"0" || !part.starts_with('0'))
+            && part.parse::<u64>().is_ok()
+    })
+}
+
 fn read_config(root: &Path) -> Result<(String, String, String, String, String, String, u16), String> {
     let config_path = root.join("cs.toml");
     let source = fs::read_to_string(&config_path)
@@ -68,8 +78,7 @@ fn read_config(root: &Path) -> Result<(String, String, String, String, String, S
             "name" => name = string_value()?,
             "version" => {
                 version = string_value()?;
-                let parts = version.split('.').collect::<Vec<_>>();
-                if parts.len() != 3 || parts.iter().any(|part| part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit())) {
+                if !valid_project_version(&version) {
                     return Err(format!("{}:{}: version must use MAJOR.MINOR.PATCH (for example 1.2.3)", config_path.display(), index + 1));
                 }
             }
@@ -307,6 +316,14 @@ mod tests {
     fn temp_project_path() -> PathBuf {
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         std::env::temp_dir().join(format!("cs-project-test-{}-{nonce}", std::process::id()))
+    }
+
+    #[test]
+    fn project_versions_reject_leading_zeroes_and_overflow() {
+        assert!(!valid_project_version("01.2.3"));
+        assert!(!valid_project_version("1.2.18446744073709551616"));
+        assert!(valid_project_version("0.0.1"));
+        assert!(valid_project_version("12.34.56"));
     }
 
     #[test]
