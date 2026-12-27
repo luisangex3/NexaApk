@@ -81,6 +81,33 @@ mientras cuenta < 3 {
 }
 ~~~
 
+## 6. Módulos: separar tu código
+
+Puedes guardar funciones en otros archivos y reutilizarlas:
+
+~~~text
+mi_proyecto/
+├── main.cs
+└── math.cs
+~~~
+
+En `math.cs`:
+
+~~~cs
+funcion duplicar(numero) {
+    retornar numero * 2
+}
+~~~
+
+En `main.cs`:
+
+~~~cs
+import "math"
+mostrar duplicar(21)
+~~~
+
+La extensión `.cs` es opcional en la importación. También puedes usar rutas como `import "utilidades/texto"`. Los módulos se resuelven desde la carpeta del archivo que los importa.
+
 ## 6. Funciones
 
 ~~~cs
