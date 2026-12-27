@@ -158,7 +158,7 @@ Las formas antiguas como let, var, const, fn y print siguen disponibles para no 
 
 ### Seguridad de nombres entre módulos
 
-Por ahora, los módulos comparten un espacio de nombres. Si dos archivos importados declaran una función con el mismo nombre, CS detiene la carga y muestra un error claro en lugar de reemplazar silenciosamente una función. Los alias y las importaciones selectivas se implementarán cuando exista resolución de espacios de nombres.
+Los imports sin alias comparten un espacio de nombres. Si dos archivos declaran una función con el mismo nombre dentro del mismo espacio, CS detiene la carga y muestra un error claro en lugar de reemplazar silenciosamente una función. Los alias permiten separar módulos y evitar esas colisiones.
 
 
 ### Alias de módulos
@@ -170,4 +170,4 @@ importar "matematicas" como mate
 mostrar mate.sumar(20, 22)
 ~~~
 
-Dentro del módulo, sus propias funciones también pueden llamarse entre sí sin escribir el alias. Los imports sin alias siguen usando el espacio de nombres compartido de antes.
+Dentro del módulo, sus propias funciones y las funciones de sus imports internos también se resuelven dentro del alias. Los imports sin alias siguen usando el espacio de nombres compartido de antes. Las importaciones selectivas y la visibilidad pública/privada todavía no están implementadas.
