@@ -608,6 +608,92 @@ mod tests {
     }
 
     #[test]
+    fn selective_imports_expose_only_requested_public_functions() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/math.cs"), r#"
+public fn add(a: number, b: number) -> number {
+    return a + b
+}
+private fn twice(value: number) -> number {
+    return value * 2
+}
+public fn double(value: number) -> number {
+    return twice(value)
+}
+public fn subtract(a: number, b: number) -> number {
+    return a - b
+}
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import { add, double } from "math"
+print(add(20, 22))
+print(double(21))
+"#).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert!(!program.iter().any(|statement| matches!(
+            statement,
+            Statement::Function(function) if function.name == "subtract"
+        )));
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42", "42"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rejects_selective_imports_of_private_functions() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/library.cs"), r#"
+private fn secret() -> number {
+    return 42
+}
+public fn visible() -> number {
+    return secret()
+}
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import { secret } from "library"
+print(secret())
+"#).unwrap();
+
+        let error = load_within(&root.join("src/main.cs"), &root).unwrap_err();
+        assert!(error.contains("function 'secret' is private"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn private_helpers_work_inside_aliased_modules_but_are_not_exposed() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/library.cs"), r#"
+private fn secret() -> number {
+    return 42
+}
+public fn visible() -> number {
+    return secret()
+}
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import "library" as lib
+print(lib.visible())
+"#).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42"]);
+
+        fs::write(root.join("src/main.cs"), r#"
+import "library" as lib
+print(lib.secret())
+"#).unwrap();
+        let hidden_call = load_within(&root.join("src/main.cs"), &root).unwrap();
+        assert!(typecheck::check(&hidden_call).unwrap_err().contains("undefined function 'lib.secret'"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn aliases_namespace_declarations_and_internal_function_calls() {
         let root = temp_root();
         fs::create_dir_all(root.join("src/math")).unwrap();
