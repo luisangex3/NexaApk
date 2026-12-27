@@ -349,7 +349,7 @@ fn check_statements(
                     )),
                 }
             }
-            Statement::Import(_) | Statement::ImportAs { .. } | Statement::Function(_) => {}
+            Statement::Import(_) | Statement::ImportAs { .. } | Statement::ImportNames { .. } | Statement::Function(_) => {}
             Statement::Print(value) | Statement::Expression(value) | Statement::Throw(value) => {
                 infer(value, environment, functions, inferred_returns)?;
             }
