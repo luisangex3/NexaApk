@@ -75,16 +75,28 @@ fn visit(
         .map_err(|error| format!("{}: {error}", canonical.display()))?;
     reject_nested_imports(&program, &canonical)?;
 
-    let local_functions = program.iter().filter_map(|statement| {
+    let mut local_functions = HashMap::new();
+    let mut public_names = HashSet::new();
+    for statement in &program {
         if let Statement::Function(function) = statement {
-            Some(function.name.clone())
-        } else {
-            None
+            let resolved = if function.is_public {
+                if namespace.is_empty() {
+                    function.name.clone()
+                } else {
+                    qualify(namespace, &function.name)
+                }
+            } else {
+                private_symbol(&canonical, namespace, &function.name)
+            };
+            local_functions.insert(function.name.clone(), resolved);
+            if function.is_public {
+                public_names.insert(function.name.clone());
+            }
         }
-    }).collect::<HashSet<_>>();
+    }
     namespace_functions.entry(namespace.to_owned())
         .or_default()
-        .extend(local_functions.iter().cloned());
+        .extend(public_names);
 
     active.push(canonical.clone());
     for statement in program {
@@ -110,9 +122,22 @@ fn visit(
                     return Err(error);
                 }
             }
+            Statement::ImportNames { path: import_path, names } => {
+                let relative = validate_import_path(&import_path)?;
+                let parent = canonical.parent()
+                    .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
+                let imported = resolve_import(parent, &relative)?;
+                if let Err(error) = visit_selective(
+                    &imported, root, namespace, &names, loaded, active,
+                    function_origins, namespace_functions, output,
+                ) {
+                    active.pop();
+                    return Err(error);
+                }
+            }
             mut other => {
-                let visible_functions = namespace_functions.get(namespace).unwrap_or(&local_functions);
-                apply_namespace(&mut other, namespace, visible_functions);
+                let visible_functions = namespace_functions.get(namespace).cloned().unwrap_or_default();
+                apply_namespace(&mut other, namespace, &local_functions, &visible_functions);
                 if let Statement::Function(function) = &other {
                     if let Some(previous) = function_origins.get(&function.name) {
                         let previous = previous.strip_prefix(root).unwrap_or(previous).display();
@@ -161,6 +186,100 @@ fn validate_import_path(path: &str) -> Result<PathBuf, String> {
     Ok(normalized)
 }
 
+fn private_symbol(path: &Path, namespace: &str, name: &str) -> String {
+    // NUL cannot be written in CS source identifiers, so private functions
+    // remain callable by code in their own module but cannot be named externally.
+    format!("\0cs-private:{}:{}:{}", path.display(), namespace, name)
+}
+
+fn visit_selective(
+    path: &Path,
+    root: &Path,
+    namespace: &str,
+    names: &[String],
+    loaded: &mut HashSet<(PathBuf, String)>,
+    active: &mut Vec<PathBuf>,
+    function_origins: &mut HashMap<String, PathBuf>,
+    namespace_functions: &mut HashMap<String, HashSet<String>>,
+    output: &mut Program,
+) -> Result<(), String> {
+    let canonical = fs::canonicalize(path)
+        .map_err(|error| format!("cannot resolve imported module '{}': {error}", path.display()))?;
+    if !canonical.starts_with(root) {
+        return Err("selective import resolves outside the allowed source folder".into());
+    }
+    if canonical.extension().and_then(|value| value.to_str()) != Some("cs") {
+        return Err(format!("import '{}' must use the .cs extension", canonical.display()));
+    }
+
+    let source = fs::read_to_string(&canonical)
+        .map_err(|error| format!("cannot read '{}': {error}", canonical.display()))?;
+    let tokens = lexer::lex(&source)
+        .map_err(|error| format!("{}: {error}", canonical.display()))?;
+    let declarations = parser::parse(tokens)
+        .map_err(|error| format!("{}: {error}", canonical.display()))?;
+
+    let functions = declarations.iter().filter_map(|statement| {
+        if let Statement::Function(function) = statement {
+            Some((function.name.as_str(), function.is_public))
+        } else {
+            None
+        }
+    }).collect::<HashMap<_, _>>();
+
+    for name in names {
+        match functions.get(name.as_str()) {
+            Some(true) => {}
+            Some(false) => {
+                return Err(format!(
+                    "function '{name}' is private and cannot be imported selectively from '{}'",
+                    canonical.display()
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "module '{}' does not export a function named '{name}'",
+                    canonical.display()
+                ));
+            }
+        }
+    }
+
+    // Load the module into an internal namespace first. Its private helpers
+    // and internal calls stay available to exported functions; only selected
+    // public names are copied into the caller namespace.
+    let module_namespace = format!("\0cs-selective:{}:{}", namespace, canonical.display());
+    visit(
+        &canonical, root, &module_namespace, loaded, active,
+        function_origins, namespace_functions, output,
+    )?;
+
+    for name in names {
+        let internal_name = qualify(&module_namespace, name);
+        let mut exported = output.iter().find_map(|statement| match statement {
+            Statement::Function(function) if function.name == internal_name => Some(function.clone()),
+            _ => None,
+        }).ok_or_else(|| format!(
+            "function '{name}' could not be loaded from '{}'",
+            canonical.display()
+        ))?;
+
+        let visible_name = qualify(namespace, name);
+        if let Some(previous) = function_origins.get(&visible_name) {
+            let previous = previous.strip_prefix(root).unwrap_or(previous).display();
+            let current = canonical.strip_prefix(root).unwrap_or(&canonical).display();
+            return Err(format!(
+                "selective import '{name}' conflicts with a function already declared in '{}' (module '{}')",
+                previous, current
+            ));
+        }
+        exported.name = visible_name.clone();
+        function_origins.insert(visible_name, canonical.clone());
+        output.push(Statement::Function(exported));
+    }
+    Ok(())
+}
+
 fn qualify(namespace: &str, name: &str) -> String {
     if namespace.is_empty() {
         name.to_owned()
@@ -169,56 +288,73 @@ fn qualify(namespace: &str, name: &str) -> String {
     }
 }
 
-fn apply_namespace(statement: &mut Statement, namespace: &str, local_functions: &HashSet<String>) {
-    if namespace.is_empty() {
-        return;
-    }
+fn apply_namespace(
+    statement: &mut Statement,
+    namespace: &str,
+    local_functions: &HashMap<String, String>,
+    namespace_functions: &HashSet<String>,
+) {
     match statement {
         Statement::Function(function) => {
-            function.name = qualify(namespace, &function.name);
-            apply_namespace_block(&mut function.body, namespace, local_functions);
+            if let Some(resolved) = local_functions.get(&function.name) {
+                function.name = resolved.clone();
+            }
+            apply_namespace_block(&mut function.body, namespace, local_functions, namespace_functions);
         }
         Statement::Assign { value, .. } | Statement::Print(value)
         | Statement::Return(value) | Statement::Throw(value)
-        | Statement::Expression(value) => apply_namespace_expr(value, namespace, local_functions),
+        | Statement::Expression(value) => apply_namespace_expr(value, namespace, local_functions, namespace_functions),
         Statement::IndexAssign { index, value, .. } => {
-            apply_namespace_expr(index, namespace, local_functions);
-            apply_namespace_expr(value, namespace, local_functions);
+            apply_namespace_expr(index, namespace, local_functions, namespace_functions);
+            apply_namespace_expr(value, namespace, local_functions, namespace_functions);
         }
         Statement::TryCatch { body, catch_body, finally_body, .. } => {
-            apply_namespace_block(body, namespace, local_functions);
-            apply_namespace_block(catch_body, namespace, local_functions);
+            apply_namespace_block(body, namespace, local_functions, namespace_functions);
+            apply_namespace_block(catch_body, namespace, local_functions, namespace_functions);
             if let Some(finally_body) = finally_body {
-                apply_namespace_block(finally_body, namespace, local_functions);
+                apply_namespace_block(finally_body, namespace, local_functions, namespace_functions);
             }
         }
         Statement::If { condition, then_body, else_body } => {
-            apply_namespace_expr(condition, namespace, local_functions);
-            apply_namespace_block(then_body, namespace, local_functions);
-            apply_namespace_block(else_body, namespace, local_functions);
+            apply_namespace_expr(condition, namespace, local_functions, namespace_functions);
+            apply_namespace_block(then_body, namespace, local_functions, namespace_functions);
+            apply_namespace_block(else_body, namespace, local_functions, namespace_functions);
         }
         Statement::While { condition, body } => {
-            apply_namespace_expr(condition, namespace, local_functions);
-            apply_namespace_block(body, namespace, local_functions);
+            apply_namespace_expr(condition, namespace, local_functions, namespace_functions);
+            apply_namespace_block(body, namespace, local_functions, namespace_functions);
         }
         Statement::For { end, body, .. } => {
-            apply_namespace_expr(end, namespace, local_functions);
-            apply_namespace_block(body, namespace, local_functions);
+            apply_namespace_expr(end, namespace, local_functions, namespace_functions);
+            apply_namespace_block(body, namespace, local_functions, namespace_functions);
         }
-        Statement::Import(_) | Statement::ImportAs { .. } | Statement::Break | Statement::Continue => {}
+        Statement::Import(_) | Statement::ImportAs { .. } | Statement::ImportNames { .. }
+        | Statement::Break | Statement::Continue => {}
     }
 }
 
-fn apply_namespace_block(statements: &mut [Statement], namespace: &str, local_functions: &HashSet<String>) {
+fn apply_namespace_block(
+    statements: &mut [Statement],
+    namespace: &str,
+    local_functions: &HashMap<String, String>,
+    namespace_functions: &HashSet<String>,
+) {
     for statement in statements {
-        apply_namespace(statement, namespace, local_functions);
+        apply_namespace(statement, namespace, local_functions, namespace_functions);
     }
 }
 
-fn apply_namespace_expr(expression: &mut Expr, namespace: &str, local_functions: &HashSet<String>) {
+fn apply_namespace_expr(
+    expression: &mut Expr,
+    namespace: &str,
+    local_functions: &HashMap<String, String>,
+    namespace_functions: &HashSet<String>,
+) {
     match expression {
         Expr::Variable(name) => {
-            if local_functions.contains(name) || name.contains('.') {
+            if let Some(resolved) = local_functions.get(name) {
+                *name = resolved.clone();
+            } else if !namespace.is_empty() && (namespace_functions.contains(name) || name.contains('.')) {
                 *name = qualify(namespace, name);
             }
         }
@@ -241,16 +377,22 @@ fn apply_namespace_expr(expression: &mut Expr, namespace: &str, local_functions:
             apply_namespace_expr(right, namespace, local_functions);
         }
         Expr::Call(name, arguments) => {
-            if local_functions.contains(name) || name.contains('.') {
+            if let Some(resolved) = local_functions.get(name) {
+                *name = resolved.clone();
+            } else if !namespace.is_empty() && (namespace_functions.contains(name) || name.contains('.')) {
                 *name = qualify(namespace, name);
             }
-            for argument in arguments { apply_namespace_expr(argument, namespace, local_functions); }
+            for argument in arguments {
+                apply_namespace_expr(argument, namespace, local_functions, namespace_functions);
+            }
         }
         Expr::Invoke(callee, arguments) => {
-            apply_namespace_expr(callee, namespace, local_functions);
-            for argument in arguments { apply_namespace_expr(argument, namespace, local_functions); }
+            apply_namespace_expr(callee, namespace, local_functions, namespace_functions);
+            for argument in arguments {
+                apply_namespace_expr(argument, namespace, local_functions, namespace_functions);
+            }
         }
-        Expr::Lambda(_, body) => apply_namespace_expr(body, namespace, local_functions),
+        Expr::Lambda(_, body) => apply_namespace_expr(body, namespace, local_functions, namespace_functions),
         Expr::Number(_) | Expr::Decimal(_) | Expr::String(_) | Expr::Bool(_) | Expr::Null => {}
     }
 }
@@ -284,7 +426,7 @@ fn resolve_import(parent: &Path, relative: &Path) -> Result<PathBuf, String> {
 fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), String> {
     for statement in program {
         let nested_import = match statement {
-            Statement::Import(_) | Statement::ImportAs { .. } => false,
+            Statement::Import(_) | Statement::ImportAs { .. } | Statement::ImportNames { .. } => false,
             Statement::Function(function) => contains_import(&function.body),
             Statement::If { then_body, else_body, .. } => {
                 contains_import(then_body) || contains_import(else_body)
@@ -305,7 +447,7 @@ fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), Strin
 
 fn contains_import(statements: &[Statement]) -> bool {
     statements.iter().any(|statement| match statement {
-        Statement::Import(_) | Statement::ImportAs { .. } => true,
+        Statement::Import(_) | Statement::ImportAs { .. } | Statement::ImportNames { .. } => true,
         Statement::Function(function) => contains_import(&function.body),
         Statement::If { then_body, else_body, .. } =>
             contains_import(then_body) || contains_import(else_body),
