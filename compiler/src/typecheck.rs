@@ -1009,7 +1009,7 @@ let total: number = reduce(numbers, 0, fn (acc, value) => acc + value)
 triple(4)
 "#).is_ok());
         assert!(check_source("let values = map([1], 42)").unwrap_err().contains("callback must be a function"));
-        assert!(check_source('let values = filter([1], fn (value) => "invalid")').unwrap_err().contains("filter() callback result"));
+        assert!(check_source("let values = filter([1], fn (value) => \"invalid\")").unwrap_err().contains("filter() callback result"));
         assert!(check_source("let value = map([1], fn () => 2)").unwrap_err().contains("expects 1 parameter"));
     }
 
