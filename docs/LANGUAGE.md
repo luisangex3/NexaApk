@@ -1,4 +1,4 @@
-# CS language — 0.8.20
+# CS language — 0.8.21
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -76,6 +76,31 @@ mostrar mate.double(21)
 ```
 
 The module above can define `double` by calling its own `add` function without repeating the alias. Ordinary imports inside an aliased module inherit that module's namespace, so helper functions remain accessible to it. Unaliased imports preserve the existing shared-namespace behavior. The same module can be loaded under two different aliases. Duplicate functions within one namespace are rejected with both source paths.
+
+Import only the functions a file needs with a selective import:
+
+```cs
+importar { sumar, doble } desde "matematicas"
+
+mostrar sumar(20, 22)
+mostrar doble(21)
+```
+
+Selective imports accept public functions declared by the target module. They do not make unselected functions available in the importing file. The imported function keeps its internal references to helpers in its own module.
+
+Function visibility is explicit with `public` / `publico` and `private` / `privado`:
+
+```cs
+publico funcion doble(valor: number) -> number {
+    retornar duplicar(valor)
+}
+
+privado funcion duplicar(valor: number) -> number {
+    retornar valor * 2
+}
+```
+
+Functions without a visibility modifier remain public for compatibility with existing CS projects. Private functions can be called by other functions in the same source module, but cannot be imported selectively or referenced through a module alias.
 
 ## Variables and constants
 
