@@ -1,5 +1,11 @@
 # CS roadmap
 
+## 0.8.15 — First-run learning experience
+- [x] Add `cs aprender` with a short, runnable Spanish-language lesson
+- [x] Explain variables, constants, functions, output and conditions
+- [x] Show the next command to run and where to find the full guide
+- [x] Add a command alias test
+
 ## 0.2 — Simple language core
 - [x] Lexer and parser
 - [x] Variables and constants
