@@ -307,19 +307,24 @@ mod tests {
     fn resolves_module_directories_with_mod_or_main_entry_files() {
         let root = temp_root();
         fs::create_dir_all(root.join("src/strings")).unwrap();
+        fs::create_dir_all(root.join("src/config")).unwrap();
         fs::write(
             root.join("src/strings/mod.cs"),
             "fn normalize(value: string) -> string {\n return trim(value)\n}\n",
         ).unwrap();
         fs::write(
+            root.join("src/config/main.cs"),
+            "fn configure() {\n return true\n}\n",
+        ).unwrap();
+        fs::write(
             root.join("src/main.cs"),
-            "import \"strings\"\n",
+            "import \"strings\"\nimport \"config\"\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
         assert_eq!(
             program.iter().filter(|item| matches!(item, Statement::Function(_))).count(),
-            1
+            2
         );
         fs::remove_dir_all(root).unwrap();
     }
