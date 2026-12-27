@@ -619,6 +619,48 @@ fn infer_call(
         .map(|argument| infer(argument, environment, functions, inferred_returns))
         .collect::<Result<Vec<_>, _>>()?;
 
+    // User-defined functions shadow built-ins with the same name.
+    if let Some(function) = functions.get(name) {
+        if arguments.len() != function.params.len() {
+            return Err(format!(
+                "function '{name}' expects {} argument(s), got {}",
+                function.params.len(),
+                arguments.len()
+            ));
+        }
+        for (index, parameter) in function.params.iter().enumerate() {
+            if let Some(annotation) = &parameter.annotation {
+                let expected = Type::from_name(annotation);
+                require_type(
+                    &argument_types[index],
+                    &expected,
+                    &format!("argument '{}' of function '{name}'", parameter.name),
+                )?;
+            }
+        }
+        return Ok(function.return_type.as_ref()
+            .map(Type::from_name)
+            .or_else(|| inferred_returns.get(name).cloned())
+            .unwrap_or(Type::Unknown));
+    }
+
+    // Function-valued variables can be invoked with the same concise syntax
+    // as named functions: transform(value).
+    if let Some(value_type) = environment.variables.get(name) {
+        match value_type {
+            Type::Function(parameters, result) => {
+                if parameters.len() != argument_types.len() {
+                    return Err(format!("function value '{name}' expects {} argument(s), got {}", parameters.len(), argument_types.len()));
+                }
+                for (index, (actual, expected)) in argument_types.iter().zip(parameters.iter()).enumerate() {
+                    require_type(actual, expected, &format!("argument {} of function value '{name}'", index + 1))?;
+                }
+                return Ok((**result).clone());
+            }
+            other => return Err(format!("value '{name}' of type {} is not callable", other.label())),
+        }
+    }
+
     // Higher-order collection helpers accept a function value as a callback.
     let callback_kind = match name {
         "map" | "mapear" => Some(("map", 2)),
@@ -674,48 +716,6 @@ fn infer_call(
             "reduce" => callback_result,
             _ => unreachable!(),
         });
-    }
-
-    // User-defined functions shadow built-ins with the same name.
-    if let Some(function) = functions.get(name) {
-        if arguments.len() != function.params.len() {
-            return Err(format!(
-                "function '{name}' expects {} argument(s), got {}",
-                function.params.len(),
-                arguments.len()
-            ));
-        }
-        for (index, parameter) in function.params.iter().enumerate() {
-            if let Some(annotation) = &parameter.annotation {
-                let expected = Type::from_name(annotation);
-                require_type(
-                    &argument_types[index],
-                    &expected,
-                    &format!("argument '{}' of function '{name}'", parameter.name),
-                )?;
-            }
-        }
-        return Ok(function.return_type.as_ref()
-            .map(Type::from_name)
-            .or_else(|| inferred_returns.get(name).cloned())
-            .unwrap_or(Type::Unknown));
-    }
-
-    // Function-valued variables can be invoked with the same concise syntax
-    // as named functions: transform(value).
-    if let Some(value_type) = environment.variables.get(name) {
-        match value_type {
-            Type::Function(parameters, result) => {
-                if parameters.len() != argument_types.len() {
-                    return Err(format!("function value '{name}' expects {} argument(s), got {}", parameters.len(), argument_types.len()));
-                }
-                for (index, (actual, expected)) in argument_types.iter().zip(parameters.iter()).enumerate() {
-                    require_type(actual, expected, &format!("argument {} of function value '{name}'", index + 1))?;
-                }
-                return Ok((**result).clone());
-            }
-            other => return Err(format!("value '{name}' of type {} is not callable", other.label())),
-        }
     }
 
     let (minimum, maximum, result) = match name {
