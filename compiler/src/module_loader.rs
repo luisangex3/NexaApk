@@ -288,7 +288,7 @@ fn contains_import(statements: &[Statement]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::load_within;
-    use crate::{lexer, parser::{parse, Expr, Statement}, runtime};
+    use crate::{lexer, parser::{parse, Expr, Statement}, runtime, typecheck};
     use std::{
         fs,
         path::PathBuf,
@@ -400,7 +400,7 @@ mod tests {
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \"math\" as mate\nprint(mate.double(21))\n",
+            "import \"math\" as mate\nimport \"math\" as calculo\nprint(mate.double(21))\nprint(calculo.double(21))\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
@@ -413,7 +413,9 @@ mod tests {
         }).unwrap();
         assert!(double.body.iter().any(|statement| matches!(statement,
             Statement::Return(Expr::Call(name, _)) if name == "mate.add")));
-        assert_eq!(runtime::run(&program).unwrap(), vec!["42"]);
+        assert!(program.iter().any(|statement| matches!(statement, Statement::Function(function) if function.name == "calculo.double")));
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42", "42"]);
         fs::remove_dir_all(root).unwrap();
     }
 }
