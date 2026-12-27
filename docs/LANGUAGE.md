@@ -11,7 +11,7 @@ Use `# comment` or `// comment`. Newlines or semicolons separate statements. Bra
 CS keeps older English and Spanish aliases for compatibility. For new programs, use one consistent beginner-friendly style: dato, fijo, funcion, mostrar, si, sino, mientras, para, en and retornar.
 
 ```cs
-var nombre = "Ada"
+dato nombre = "Ada"
 
 funcion saludar(persona: string) {
     mostrar "Hola, " + persona
@@ -26,7 +26,14 @@ These words are interchangeable:
 |---|---|
 | `let` | `var`, `dato` |
 | `fn` | `function`, `func`, `funcion` |
-| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |\n| `if` / `else` | `si` / `sino` |\n| `while` | `mientras` |\n| `for` / `in` | `para` / `en` |\n| `return` | `retornar` |\n| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |\n| `const` / `import` | `constante`, `fijo` / `importar` |\n| `&&` / `||` / `!` | `y` / `o` / `no` |
+| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |
+| `if` / `else` | `si` / `sino` |
+| `while` | `mientras` |
+| `for` / `in` | `para` / `en` |
+| `return` | `retornar` |
+| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |
+| `const` / `import` | `constante`, `fijo` / `importar` |
+| `&&` / `||` / `!` | `y` / `o` / `no` |
 
 You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keywords are written without accents so they work with the current ASCII identifier rules. Control flow also accepts `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; values accept `verdadero`, `falso` and `nulo`. `y`, `o` and `no` work as the logical operators `&&`, `||` and `!`. `constante` and `importar` are aliases for `const` and `import`.
 
@@ -35,10 +42,10 @@ You may omit the parentheses when displaying a value: `mostrar nombre`. The orig
 CS infers known expression types and supports explicit type annotations. Values without enough static information remain `any`:
 
 ```cs
-name = "Ada"
-count = 6
-const MAX_USERS = 100
-let active = true
+dato nombre = "Ada"
+dato count = 6
+fijo MAX_USERS = 100
+dato active = true
 ```
 
 Variables can be reassigned. Constants cannot be reassigned or modified through an indexed collection update.
@@ -50,10 +57,10 @@ Run `cs check file.cs` to parse and infer the types the compiler can know withou
 Use explicit declarations and function signatures to enforce contracts before execution:
 
 ```cs
-let age: number = 20
-const name: string = "Ada"
-let scores: array<number> = [10, 20, 30]
-let profile: map<string, any> = {"name": name, "active": true}
+dato age: number = 20
+fijo name: string = "Ada"
+dato scores: array<number> = [10, 20, 30]
+dato profile: map<string, any> = {"name": name, "active": true}
 
 fn sum(values: array<number>) -> number {
     total: number = 0
