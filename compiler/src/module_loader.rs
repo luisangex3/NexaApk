@@ -27,8 +27,9 @@ pub fn load_within(entry: &Path, root: &Path) -> Result<Program, String> {
     let mut loaded = HashSet::new();
     let mut active = Vec::new();
     let mut function_origins = HashMap::new();
+    let mut namespace_functions = HashMap::new();
     let mut output = Vec::new();
-    visit(&entry, &root, "", &mut loaded, &mut active, &mut function_origins, &mut output)?;
+    visit(&entry, &root, "", &mut loaded, &mut active, &mut function_origins, &mut namespace_functions, &mut output)?;
     Ok(output)
 }
 
@@ -39,6 +40,7 @@ fn visit(
     loaded: &mut HashSet<(PathBuf, String)>,
     active: &mut Vec<PathBuf>,
     function_origins: &mut HashMap<String, PathBuf>,
+    namespace_functions: &mut HashMap<String, HashSet<String>>,
     output: &mut Program,
 ) -> Result<(), String> {
     let canonical = fs::canonicalize(path)
@@ -80,6 +82,9 @@ fn visit(
             None
         }
     }).collect::<HashSet<_>>();
+    namespace_functions.entry(namespace.to_owned())
+        .or_default()
+        .extend(local_functions.iter().cloned());
 
     active.push(canonical.clone());
     for statement in program {
@@ -89,7 +94,7 @@ fn visit(
                 let parent = canonical.parent()
                     .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
                 let imported = resolve_import(parent, relative)?;
-                if let Err(error) = visit(&imported, root, "", loaded, active, function_origins, output) {
+                if let Err(error) = visit(&imported, root, namespace, loaded, active, function_origins, namespace_functions, output) {
                     active.pop();
                     return Err(error);
                 }
@@ -100,13 +105,14 @@ fn visit(
                     .ok_or_else(|| format!("cannot resolve import base for '{}'", canonical.display()))?;
                 let imported = resolve_import(parent, relative)?;
                 let child_namespace = qualify(namespace, &alias);
-                if let Err(error) = visit(&imported, root, &child_namespace, loaded, active, function_origins, output) {
+                if let Err(error) = visit(&imported, root, &child_namespace, loaded, active, function_origins, namespace_functions, output) {
                     active.pop();
                     return Err(error);
                 }
             }
             mut other => {
-                apply_namespace(&mut other, namespace, &local_functions);
+                let visible_functions = namespace_functions.get(namespace).unwrap_or(&local_functions);
+                apply_namespace(&mut other, namespace, visible_functions);
                 if let Statement::Function(function) = &other {
                     if let Some(previous) = function_origins.get(&function.name) {
                         let previous = previous.strip_prefix(root).unwrap_or(previous).display();
@@ -282,7 +288,7 @@ fn contains_import(statements: &[Statement]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::load_within;
-    use crate::{lexer, parser::{parse, Expr, Statement}};
+    use crate::{lexer, parser::{parse, Expr, Statement}, runtime};
     use std::{
         fs,
         path::PathBuf,
@@ -383,10 +389,14 @@ mod tests {
     #[test]
     fn aliases_namespace_declarations_and_internal_function_calls() {
         let root = temp_root();
-        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(root.join("src/math")).unwrap();
+        fs::write(
+            root.join("src/math/helpers.cs"),
+            "fn add(a: number, b: number) -> number {\n return a + b\n}\n",
+        ).unwrap();
         fs::write(
             root.join("src/math.cs"),
-            "fn add(a: number, b: number) -> number {\n return a + b\n}\nfn double(value: number) -> number {\n return add(value, value)\n}\n",
+            "import \"math/helpers\"\nfn double(value: number) -> number {\n return add(value, value)\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
@@ -403,6 +413,7 @@ mod tests {
         }).unwrap();
         assert!(double.body.iter().any(|statement| matches!(statement,
             Statement::Return(Expr::Call(name, _)) if name == "mate.add")));
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42"]);
         fs::remove_dir_all(root).unwrap();
     }
 }
