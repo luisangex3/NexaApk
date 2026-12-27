@@ -81,7 +81,24 @@ mientras cuenta < 3 {
 }
 ~~~
 
-## 6. Módulos: separar tu código
+## 6. Configurar tu proyecto
+
+Al crear un proyecto, CS genera un archivo `cs.toml`:
+
+~~~toml
+[project]
+name = "mi-juego"
+version = "1.0.0"
+description = "Mi primer proyecto"
+entry = "src/main.cs"
+output = "dist"
+public = "public"
+port = 3000
+~~~
+
+Cambia el nombre, la versión y la descripción según tu proyecto. La versión usa tres números separados por puntos, como `1.0.0`. Por ahora estos campos guardan la identidad del proyecto; todavía no instalan bibliotecas externas.
+
+## 7. Módulos: separar tu código
 
 Puedes guardar funciones en otros archivos y reutilizarlas:
 
@@ -108,7 +125,7 @@ mostrar duplicar(21)
 
 La extensión `.cs` es opcional en la importación. También puedes usar rutas como `import "utilidades/texto"`. Los módulos se resuelven desde la carpeta del archivo que los importa.
 
-## 6. Funciones
+## 8. Funciones
 
 ~~~cs
 funcion sumar(a: number, b: number) -> number {
@@ -121,7 +138,7 @@ mostrar resultado
 
 Una función permite guardar una tarea con nombre y reutilizarla. Los tipos de parámetros y resultados pueden escribirse explícitamente cuando quieras más comprobaciones.
 
-## 7. Comprobar antes de ejecutar
+## 9. Comprobar antes de ejecutar
 
 ~~~sh
 cs revisar hola.cs
