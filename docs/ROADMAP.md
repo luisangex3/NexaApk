@@ -1,5 +1,12 @@
 # CS roadmap
 
+## 0.8.18 — Safer shared module namespace
+- [x] Detect duplicate top-level function names across the complete imported program
+- [x] Report collisions before runtime registration can overwrite a function
+- [x] Add module-loader regression coverage
+- [ ] Implement module aliases and selective imports with explicit namespace semantics
+
+
 ## 0.8.17 — Project metadata foundations
 - [x] Add project name, semantic numeric version and optional description to `cs.toml`
 - [x] Validate `MAJOR.MINOR.PATCH` versions and preserve defaults for existing projects
