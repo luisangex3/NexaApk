@@ -6,7 +6,7 @@ CS is an experimental, general-purpose programming language focused on concise s
 
 The first targets are websites and web applications, systems, bots, and network servers. Game development and mobile tooling are planned for later.
 
-## Current status — 0.8.12 (anonymous functions + callbacks + standard libraries)
+## Current status — 0.8.13 (safe module resolution + callbacks + standard libraries)
 
 The repository contains a Rust-based interpreter prototype with first-class arrays/maps, typed declarations and functions, local module imports, inferred type checking, an initial typed intermediate representation (IR), and a static website toolchain with project scaffolding, asset copying and a local development server.
 
@@ -16,7 +16,7 @@ Implemented:
 - Explicit variable, array, map, parameter and return type annotations
 - Inferred return types for unannotated functions, including function call chains and recursive functions with concrete base cases
 - Initial compiler IR lowering for expressions, collections, functions and control-flow statements
-- Relative `.cs` imports with cycle detection and project-folder isolation
+- Safe relative `.cs` imports with `./` normalization, extensionless file imports, `mod.cs`/`main.cs` directory modules, ambiguity diagnostics, cycle detection and project-folder isolation
 - Array and map literals, nested collections, indexed reads/writes, `for ... in` iteration and ascending/descending integer ranges
 - Anonymous expression functions with lexical value capture, named function references and direct function-value calls
 - Higher-order collection helpers: `map`, `filter`, `each` and `reduce` (English and Spanish aliases)
@@ -35,7 +35,7 @@ Implemented:
 - Beginner-oriented error hints for common syntax, type, name, argument and runtime mistakes\n- File/line/column diagnostics with source excerpts and caret markers for located lexer/parser errors
 - Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.8.10 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. AI-assisted project generation is documented as a future workflow in [the AI project-generation design](docs/AI_CODEGEN.md); it is not integrated yet.
+**Important:** CS 0.8.13 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. AI-assisted project generation is documented as a future workflow in [the AI project-generation design](docs/AI_CODEGEN.md); it is not integrated yet.
 
 ## A first program
 
