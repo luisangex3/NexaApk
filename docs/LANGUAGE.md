@@ -230,6 +230,32 @@ CS infers the return type from all known return paths, follows calls to other fu
 
 Functions can call other functions and themselves. Function parameters are local to each call.
 
+## Anonymous functions and callbacks
+
+CS supports concise anonymous functions using `fn (...) => expression`. Parameters may include type annotations. Anonymous functions can be stored in variables, called directly, or passed to another function. A function name can also be passed as a callback:
+
+```cs
+fn double(value: number) -> number {
+    return value * 2
+}
+
+triple = fn (value: number) => value * 3
+numbers = [1, 2, 3, 4]
+
+print(triple(5))
+print(map(numbers, fn (value) => value * 2))
+print(map(numbers, double))
+print(filter(numbers, fn (value) => value > 2))
+print(reduce(numbers, 0, fn (total, value) => total + value))
+
+fn announce(value) {
+    print(value)
+}
+each([7, 8], announce)
+```
+
+`map` transforms each item and returns a new array. `filter` keeps items for which the callback returns a boolean `true`. `each` invokes the callback for every item and returns `null`. `reduce` combines the items using an initial value and a callback with two parameters. Their Spanish aliases are `mapear`, `filtrar`, `para_cada` and `reducir`. Anonymous functions capture the surrounding variable values when they are created.
+
 ## Conditions
 
 ```cs
