@@ -86,7 +86,7 @@ my-site/
     └── images/
 ```
 
-The generated `cs.toml` contains the project entry file, output folder, public asset folder and development server port. Static files placed in `public/` are copied to the matching path inside `dist/`.
+The generated `cs.toml` contains project name, version, optional description, entry file, output folder, public asset folder and development server port. Set `version` using `MAJOR.MINOR.PATCH` (for example `1.2.0`). These fields describe the project; dependency installation is not implemented yet. Static files placed in `public/` are copied to the matching path inside `dist/`.
 
 In CS, use `stylesheet("/styles/site.css")`, `script("/scripts/site.js")` and `img("/images/photo.webp", "Description")` to reference published assets.
 
