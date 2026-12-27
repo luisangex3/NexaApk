@@ -337,7 +337,7 @@ fn propagate_block(
                 local.insert(name.clone(), item);
                 propagate_block(body, &mut local, functions);
             }
-            IrStatement::Import(_) | IrStatement::ImportAs { .. } | IrStatement::Break | IrStatement::Continue => {}
+            IrStatement::Import(_) | IrStatement::ImportAs { .. } | IrStatement::ImportNames { .. } | IrStatement::Break | IrStatement::Continue => {}
         }
     }
 }
