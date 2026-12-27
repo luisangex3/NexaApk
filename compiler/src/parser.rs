@@ -63,6 +63,7 @@ pub enum Statement {
     },
     IndexAssign { name: String, index: Expr, value: Expr },
     Import(String),
+    ImportAs { path: String, alias: String },
     Print(Expr),
     Function(Function),
     Return(Expr),
@@ -103,13 +104,18 @@ impl Parser {
 
     fn statement(&mut self) -> Result<Statement, String> {
         if self.matches(&TokenKind::Import) {
-            return match self.advance().kind.clone() {
+            let path = match self.advance().kind.clone() {
                 TokenKind::String(path) => {
                     if path.trim().is_empty() { return self.error("import path cannot be empty"); }
-                    Ok(Statement::Import(path))
+                    path
                 }
-                _ => self.error("expected a quoted file path after import"),
+                _ => return self.error("expected a quoted file path after import"),
             };
+            if self.matches(&TokenKind::As) {
+                let alias = self.identifier("expected a module alias after 'as'")?;
+                return Ok(Statement::ImportAs { path, alias });
+            }
+            return Ok(Statement::Import(path));
         }
         if self.matches(&TokenKind::Print) {
             // Parentheses remain supported, but simple output can be written
@@ -475,7 +481,16 @@ impl Parser {
         };
 
         loop {
-            if self.matches(&TokenKind::LeftParen) {
+            if self.matches(&TokenKind::Dot) {
+                let member = self.identifier("expected a name after '.'")?;
+                match &mut expr {
+                    Expr::Variable(name) => {
+                        name.push('.');
+                        name.push_str(&member);
+                    }
+                    _ => return self.error("module-qualified names must start with an identifier"),
+                }
+            } else if self.matches(&TokenKind::LeftParen) {
                 let args = self.arguments()?;
                 expr = match expr {
                     Expr::Variable(name) => Expr::Call(name, args),
@@ -756,4 +771,15 @@ importar "utilidades.cs"
             if function.name == "doble" && function.body.iter().any(|s| matches!(s, Statement::Return(_)))));
         assert!(matches!(&program[5], Statement::Import(path) if path == "utilidades.cs"));
     }
+
+    #[test]
+    fn parses_module_aliases_and_qualified_function_calls() {
+        let source = "import \"matematicas\" como mate\nmostrar mate.sumar(20, 22)\n";
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::ImportAs { path, alias }
+            if path == "matematicas" && alias == "mate"));
+        assert!(matches!(&program[1], Statement::Print(Expr::Call(name, args))
+            if name == "mate.sumar" && args.len() == 2));
+    }
+
 }
