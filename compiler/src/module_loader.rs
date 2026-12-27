@@ -294,8 +294,8 @@ mod tests {
     fn loads_relative_modules_once_and_preserves_declarations() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(root.join("src/math.cs"), "fn add(a: number, b: number) -> number {\\n return a + b\\n}\\n").unwrap();
-        fs::write(root.join("src/main.cs"), "import \\"math.cs\\"\\nimport \\"math.cs\\"\\nprint(add(20, 22))\\n").unwrap();
+        fs::write(root.join("src/math.cs"), "fn add(a: number, b: number) -> number {\n return a + b\n}\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"math.cs\"\nimport \"math.cs\"\nprint(add(20, 22))\n").unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
         assert_eq!(program.iter().filter(|item| matches!(item, Statement::Function(_))).count(), 1);
@@ -306,8 +306,8 @@ mod tests {
     fn rejects_imports_nested_inside_try_catch_blocks() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(root.join("src/helper.cs"), "print(1)\\n").unwrap();
-        fs::write(root.join("src/main.cs"), "try {\\n print(1)\\n} catch error {\\n import \\"helper.cs\\"\\n}\\n").unwrap();
+        fs::write(root.join("src/helper.cs"), "print(1)\n").unwrap();
+        fs::write(root.join("src/main.cs"), "try {\n print(1)\n} catch error {\n import \"helper.cs\"\n}\n").unwrap();
         assert!(load_within(&root.join("src/main.cs"), &root).unwrap_err().contains("imports are only allowed at the top level"));
         fs::remove_dir_all(root).unwrap();
     }
@@ -316,12 +316,12 @@ mod tests {
     fn rejects_cyclic_and_outside_imports() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(root.join("src/a.cs"), "import \\"b.cs\\"\\n").unwrap();
-        fs::write(root.join("src/b.cs"), "import \\"a.cs\\"\\n").unwrap();
+        fs::write(root.join("src/a.cs"), "import \"b.cs\"\n").unwrap();
+        fs::write(root.join("src/b.cs"), "import \"a.cs\"\n").unwrap();
         assert!(load_within(&root.join("src/a.cs"), &root).unwrap_err().contains("cyclic CS import"));
 
-        fs::write(root.join("outside.cs"), "print(\\"not allowed\\")\\n").unwrap();
-        fs::write(root.join("src/main.cs"), "import \\"../outside.cs\\"\\n").unwrap();
+        fs::write(root.join("outside.cs"), "print(\"not allowed\")\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"../outside.cs\"\n").unwrap();
         assert!(load_within(&root.join("src/main.cs"), &root.join("src")).unwrap_err().contains("must be relative"));
         fs::remove_dir_all(root).unwrap();
     }
@@ -330,8 +330,8 @@ mod tests {
     fn rejects_imports_inside_functions_and_blocks() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(root.join("src/helper.cs"), "fn helper() {\\n return 1\\n}\\n").unwrap();
-        fs::write(root.join("src/main.cs"), "fn lazy() {\\n import \\"helper.cs\\"\\n}\\n").unwrap();
+        fs::write(root.join("src/helper.cs"), "fn helper() {\n return 1\n}\n").unwrap();
+        fs::write(root.join("src/main.cs"), "fn lazy() {\n import \"helper.cs\"\n}\n").unwrap();
         assert!(load_within(&root.join("src/main.cs"), &root).unwrap_err().contains("top level"));
         fs::remove_dir_all(root).unwrap();
     }
@@ -340,9 +340,9 @@ mod tests {
     fn rejects_duplicate_function_names_across_imported_modules() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
-        fs::write(root.join("src/first.cs"), "fn greet() {\\n return 1\\n}\\n").unwrap();
-        fs::write(root.join("src/second.cs"), "fn greet() {\\n return 2\\n}\\n").unwrap();
-        fs::write(root.join("src/main.cs"), "import \\"first\\"\\nimport \\"second\\"\\n").unwrap();
+        fs::write(root.join("src/first.cs"), "fn greet() {\n return 1\n}\n").unwrap();
+        fs::write(root.join("src/second.cs"), "fn greet() {\n return 2\n}\n").unwrap();
+        fs::write(root.join("src/main.cs"), "import \"first\"\nimport \"second\"\n").unwrap();
 
         let error = load_within(&root.join("src/main.cs"), &root).unwrap_err();
         assert!(error.contains("duplicate function 'greet'"));
@@ -357,11 +357,11 @@ mod tests {
         fs::create_dir_all(root.join("src/math")).unwrap();
         fs::write(
             root.join("src/math/operations.cs"),
-            "fn add(a: number, b: number) -> number {\\n return a + b\\n}\\n",
+            "fn add(a: number, b: number) -> number {\n return a + b\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \\"math/operations\\"\\nprint(add(20, 22))\\n",
+            "import \"math/operations\"\nprint(add(20, 22))\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
@@ -378,11 +378,11 @@ mod tests {
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(
             root.join("src/math.cs"),
-            "fn add(a: number, b: number) -> number {\\n return a + b\\n}\\nfn double(value: number) -> number {\\n return add(value, value)\\n}\\n",
+            "fn add(a: number, b: number) -> number {\n return a + b\n}\nfn double(value: number) -> number {\n return add(value, value)\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \\"math\\" as mate\\nprint(mate.double(21))\\n",
+            "import \"math\" as mate\nprint(mate.double(21))\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
