@@ -426,15 +426,15 @@ mod tests {
 
         fs::write(
             root.join("src/math/operations/mod.cs"),
-            "fn times_two(value: number) -> number {\\n return value * 2\\n}\\n",
+            "fn times_two(value: number) -> number {\n return value * 2\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/math/mod.cs"),
-            "import \"./operations\" as operations\\nfn double(value: number) -> number {\\n return operations.times_two(value)\\n}\\n",
+            "import \"./operations\" as operations\nfn double(value: number) -> number {\n return operations.times_two(value)\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \"./math\" as math\\nprint(math.double(21))\\n",
+            "import \"./math\" as math\nprint(math.double(21))\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
@@ -449,15 +449,15 @@ mod tests {
         fs::create_dir_all(root.join("src/tools")).unwrap();
         fs::write(
             root.join("src/tools.cs"),
-            "fn selected() -> number {\\n return 1\\n}\\n",
+            "fn selected() -> number {\n return 1\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/tools/mod.cs"),
-            "fn selected() -> number {\\n return 2\\n}\\n",
+            "fn selected() -> number {\n return 2\n}\n",
         ).unwrap();
         fs::write(
             root.join("src/main.cs"),
-            "import \"tools\"\\nprint(selected())\\n",
+            "import \"tools\"\nprint(selected())\n",
         ).unwrap();
 
         let program = load_within(&root.join("src/main.cs"), &root).unwrap();
