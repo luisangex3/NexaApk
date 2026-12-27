@@ -155,3 +155,7 @@ También funcionan los comandos originales en inglés: cs check y cs run.
 Para que los proyectos sean fáciles de leer, recomendamos mantener estas palabras como estilo habitual: dato, fijo, funcion, mostrar, si, sino, mientras, para, en y retornar.
 
 Las formas antiguas como let, var, const, fn y print siguen disponibles para no romper programas existentes. No hace falta aprender todos los alias: empieza con el estilo recomendado y úsalo de forma consistente.
+
+### Seguridad de nombres entre módulos
+
+Por ahora, los módulos comparten un espacio de nombres. Si dos archivos importados declaran una función con el mismo nombre, CS detiene la carga y muestra un error claro en lugar de reemplazar silenciosamente una función. Los alias y las importaciones selectivas se implementarán cuando exista resolución de espacios de nombres.
