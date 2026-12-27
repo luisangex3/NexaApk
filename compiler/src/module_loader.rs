@@ -359,22 +359,22 @@ fn apply_namespace_expr(
             }
         }
         Expr::Array(items) => {
-            for item in items { apply_namespace_expr(item, namespace, local_functions); }
+            for item in items { apply_namespace_expr(item, namespace, local_functions, namespace_functions); }
         }
         Expr::Map(entries) => {
             for (key, value) in entries {
-                apply_namespace_expr(key, namespace, local_functions);
-                apply_namespace_expr(value, namespace, local_functions);
+                apply_namespace_expr(key, namespace, local_functions, namespace_functions);
+                apply_namespace_expr(value, namespace, local_functions, namespace_functions);
             }
         }
         Expr::Index(collection, index) => {
-            apply_namespace_expr(collection, namespace, local_functions);
-            apply_namespace_expr(index, namespace, local_functions);
+            apply_namespace_expr(collection, namespace, local_functions, namespace_functions);
+            apply_namespace_expr(index, namespace, local_functions, namespace_functions);
         }
-        Expr::Unary(_, value) => apply_namespace_expr(value, namespace, local_functions),
+        Expr::Unary(_, value) => apply_namespace_expr(value, namespace, local_functions, namespace_functions),
         Expr::Binary(left, _, right) => {
-            apply_namespace_expr(left, namespace, local_functions);
-            apply_namespace_expr(right, namespace, local_functions);
+            apply_namespace_expr(left, namespace, local_functions, namespace_functions);
+            apply_namespace_expr(right, namespace, local_functions, namespace_functions);
         }
         Expr::Call(name, arguments) => {
             if let Some(resolved) = local_functions.get(name) {
