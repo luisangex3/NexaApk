@@ -4,7 +4,8 @@
 //! crate instead of maintaining separate parsing or build implementations.
 
 pub mod diagnostics;
-pub mod database;\npub mod dev_server;
+pub mod database;
+pub mod dev_server;
 mod ir;
 mod lexer;
 mod module_loader;
