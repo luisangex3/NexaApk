@@ -82,8 +82,8 @@ Import only the functions a file needs with a selective import:
 ```cs
 importar { sumar como add, doble como duplicar } desde "matematicas"
 
-mostrar sumar(20, 22)
-mostrar doble(21)
+mostrar add(20, 22)
+mostrar duplicar(21)
 ```
 
 Selective imports accept public functions declared by the target module. Rename an imported function locally with `as` (or `como`) without changing its declaration or its internal references. Unselected functions remain unavailable in the importing file. Multiple selected symbols can be renamed independently:
