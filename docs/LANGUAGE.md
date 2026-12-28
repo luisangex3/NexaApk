@@ -1,4 +1,4 @@
-# CS language — 0.8.22
+# CS language — 0.8.23
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -422,4 +422,4 @@ cs --version
 
 ## Current limitations
 
-CS 0.8.22 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system supports local module aliases, selective function imports and function visibility, but not external packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
+CS 0.8.23 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system supports local module aliases, selective function imports and function visibility, but not external packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
