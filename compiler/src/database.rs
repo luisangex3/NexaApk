@@ -128,7 +128,7 @@ impl SqliteDatabase {
         let values = bind_values(parameters)?;
         let mut statement = self.connection.prepare(sql)
             .map_err(|error| format!("SQLite prepare failed: {error}"))?;
-        let column_names: Vec<String> = statement.column_names().iter().map(|name| (*name).to_owned()).collect();
+        let column_names: Vec<String> = statement.column_names().map(|name| name.to_owned()).collect();
         let mut rows = statement.query(params_from_iter(values.iter()))
             .map_err(|error| format!("SQLite query failed: {error}"))?;
         let mut output = Vec::new();
