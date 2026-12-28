@@ -227,18 +227,23 @@ fn visit_selective(
         }
     }).collect::<HashMap<_, _>>();
 
-    for name in names {
-        match functions.get(name.as_str()) {
+    let selections = names.iter().map(|entry| {
+        let (source, local) = entry.split_once(" as ").unwrap_or((entry.as_str(), entry.as_str()));
+        (source.to_owned(), local.to_owned())
+    }).collect::<Vec<_>>();
+
+    for (source_name, local_name) in &selections {
+        match functions.get(source_name.as_str()) {
             Some(true) => {}
             Some(false) => {
                 return Err(format!(
-                    "function '{name}' is private and cannot be imported selectively from '{}'",
+                    "function '{source_name}' is private and cannot be imported selectively as '{local_name}' from '{}'",
                     canonical.display()
                 ));
             }
             None => {
                 return Err(format!(
-                    "module '{}' does not export a function named '{name}'",
+                    "module '{}' does not export a function named '{source_name}'",
                     canonical.display()
                 ));
             }
@@ -254,22 +259,22 @@ fn visit_selective(
         function_origins, namespace_functions, output,
     )?;
 
-    for name in names {
-        let internal_name = qualify(&module_namespace, name);
+    for (source_name, local_name) in &selections {
+        let internal_name = qualify(&module_namespace, source_name);
         let mut exported = output.iter().find_map(|statement| match statement {
             Statement::Function(function) if function.name == internal_name => Some(function.clone()),
             _ => None,
         }).ok_or_else(|| format!(
-            "function '{name}' could not be loaded from '{}'",
+            "function '{source_name}' could not be loaded from '{}'",
             canonical.display()
         ))?;
 
-        let visible_name = qualify(namespace, name);
+        let visible_name = qualify(namespace, local_name);
         if let Some(previous) = function_origins.get(&visible_name) {
             let previous = previous.strip_prefix(root).unwrap_or(previous).display();
             let current = canonical.strip_prefix(root).unwrap_or(&canonical).display();
             return Err(format!(
-                "selective import '{name}' conflicts with a function already declared in '{}' (module '{}')",
+                "selective import '{source_name} as {local_name}' conflicts with a function already declared in '{}' (module '{}')",
                 previous, current
             ));
         }
@@ -277,7 +282,7 @@ fn visit_selective(
         function_origins.insert(visible_name, canonical.clone());
         namespace_functions.entry(namespace.to_owned())
             .or_default()
-            .insert(name.clone());
+            .insert(local_name.clone());
         output.push(Statement::Function(exported));
     }
     Ok(())
