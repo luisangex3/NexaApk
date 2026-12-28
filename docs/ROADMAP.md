@@ -8,6 +8,8 @@
 - [x] Preserve public-by-default behavior for existing source files
 - [x] Keep private helper functions callable internally but unavailable to module consumers
 - [x] Add parser, loader, runtime and type-checking regression tests
+- [x] Allow multiple selective import statements to compose the same module API
+- [x] Verify unselected public functions stay unavailable to the importing file
 
 ## 0.8.20 — Directory modules and safer import paths
 - [x] Resolve extensionless imports to sibling `.cs` files
