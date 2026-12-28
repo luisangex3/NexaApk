@@ -1,6 +1,6 @@
 # CS roadmap
 
-## 0.8.23 — Reusable compiler library API
+## 0.8.24 — Embedded SQLite foundation\n- [x] Add bundled SQLite through rusqlite so projects do not require a system SQLite install\n- [x] Expose a reusable Rust database API for workspace-confined persistent and in-memory databases\n- [x] Support parameterized execute/query/scalar operations and JSON-compatible scalar values\n- [x] Add explicit transaction begin, commit and rollback operations\n- [x] Enforce workspace path boundaries, reject symlinks/traversal and bound query results/parameters\n- [x] Add persistence, injection-resistance, transaction and path-safety tests\n- [ ] Integrate database handles and SQL calls into CS source syntax/runtime\n- [ ] Add schema migrations and a portable database interface\n\n## 0.8.23 — Reusable compiler library API
 - [x] Add an explicit Rust library target named `cs_lang`
 - [x] Expose compile-from-source and safe compile-from-file entry points
 - [x] Expose compiled-program execution, web build and IR inspection
