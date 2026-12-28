@@ -16,7 +16,7 @@ Implemented:
 - Explicit variable, array, map, parameter and return type annotations
 - Inferred return types for unannotated functions, including function call chains and recursive functions with concrete base cases
 - Initial compiler IR lowering for expressions, collections, functions and control-flow statements
-- Relative `.cs` imports with aliases, selective imports with per-symbol aliases, `public`/`private` functions, nested namespaces, `./` paths, directory modules (`mod.cs`), cycle detection and project-folder isolation
+- Relative `.cs` imports with module aliases, selective imports with per-symbol `as` / `como` aliases, `public`/`private` functions, nested namespaces, `./` paths, directory modules (`mod.cs`), cycle detection and project-folder isolation
 - Array and map literals, nested collections, indexed reads/writes, `for ... in` iteration and ascending/descending integer ranges
 - Anonymous expression functions with lexical value capture, named function references and direct function-value calls
 - Higher-order collection helpers: `map`, `filter`, `each` and `reduce` (English and Spanish aliases)
