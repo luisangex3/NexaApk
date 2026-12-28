@@ -1,14 +1,4 @@
-mod diagnostics;
-mod lexer;
-mod parser;
-mod runtime;
-mod project;
-mod dev_server;
-mod typecheck;
-#[allow(dead_code)]
-mod ir;
-mod module_loader;
-
+use cs_lang::{self, diagnostics, dev_server, project};
 use std::{env, fs, process};
 
 fn canonical_command(command: &str) -> &str {
@@ -115,26 +105,21 @@ fn run_file_command(args: &[String], command: &str) -> Result<(), String> {
     }
     let source = fs::read_to_string(path)
         .map_err(|error| format!("no se pudo leer el archivo '{path}': {error}"))?;
-    let program = module_loader::load_entry(std::path::Path::new(path))
+    let compiled = cs_lang::compile_file(path)
         .map_err(|error| diagnostics::with_source_context(&format!("{path}: {error}"), path, &source))?;
-    typecheck::check(&program).map_err(|error| format!("{path}: {error}"))?;
-    // Build the compiler-facing IR after semantic validation. Execution still
-    // uses the interpreter until a native backend is implemented.
-    let intermediate = ir::lower(&program)
-        .map_err(|error| format!("{path}: IR lowering error: {error}"))?;
 
     match command {
         "check" => println!("CS: {path} is valid (types inferred)"),
-        "ir" => println!("{intermediate:#?}"),
+        "ir" => println!("{:#?}", compiled.ir()),
         "run" => {
             let workspace = env::current_dir()
                 .map_err(|error| format!("cannot resolve current workspace: {error}"))?;
-            let lines = runtime::run_in_workspace(&program, &workspace, &args[3..])
+            let lines = compiled.run_in_workspace(&workspace, &args[3..])
                 .map_err(|error| format!("{path}: runtime error: {error}"))?;
             for line in lines { println!("{line}"); }
         }
         "build-web" => {
-            let html = runtime::build_web(&program).map_err(|error| format!("{path}: web build error: {error}"))?;
+            let html = compiled.build_web().map_err(|error| format!("{path}: web build error: {error}"))?;
             let output = args.get(3).cloned().unwrap_or_else(|| "dist/index.html".to_owned());
             if let Some(parent) = std::path::Path::new(&output).parent().filter(|p| !p.as_os_str().is_empty()) {
                 fs::create_dir_all(parent).map_err(|error| format!("cannot create output directory: {error}"))?;
