@@ -96,6 +96,8 @@ jobs:
           cargo run --quiet -- check ../examples/modules/packages_main.cs
           test "$(cargo run --quiet -- run ../examples/modules/selective_main.cs)" = "$(printf '42\n42')"
           cargo run --quiet -- check ../examples/modules/selective_main.cs
+          test "$(cargo run --quiet -- run ../examples/modules/selective_split_main.cs)" = "$(printf '42\n42')"
+          cargo run --quiet -- check ../examples/modules/selective_split_main.cs
           test "$(cargo run --quiet -- run ../examples/inferred.cs)" = "$(printf '42\nCS says: Hello\n15')"
           test "$(cargo run --quiet -- check ../examples/inferred.cs)" = "CS: ../examples/inferred.cs is valid (types inferred)"
           test "$(cargo run --quiet -- check ../examples/typed.cs)" = "CS: ../examples/typed.cs is valid (types inferred)"
