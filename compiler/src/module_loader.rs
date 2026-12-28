@@ -810,4 +810,50 @@ print(lib.secret())
         assert_eq!(runtime::run(&program).unwrap(), vec!["42", "42"]);
         fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn selective_import_aliases_rename_only_the_consumer_symbol() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/math.cs"), r#"
+private fn twice(value: number) -> number { return value * 2 }
+public fn add(a: number, b: number) -> number { return a + b }
+public fn double(value: number) -> number { return twice(value) }
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import { add as sumar, double as duplicar } from "math"
+print(sumar(20, 22))
+print(duplicar(21))
+"#).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42", "42"]);
+
+        fs::write(root.join("src/main.cs"), r#"
+import { add as sumar } from "math"
+print(add(20, 22))
+"#).unwrap();
+        let hidden_original_name = load_within(&root.join("src/main.cs"), &root).unwrap();
+        assert!(typecheck::check(&hidden_original_name).unwrap_err().contains("undefined function 'add'"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn selective_import_aliases_work_inside_aliased_parent_modules() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/math.cs"), "public fn add(a: number, b: number) -> number { return a + b }\n").unwrap();
+        fs::write(root.join("src/facade.cs"), r#"
+import { add as sum } from "math"
+public fn answer() -> number { return sum(20, 22) }
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), "import \"facade\" as api\nprint(api.answer())\n").unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+
 }
