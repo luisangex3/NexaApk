@@ -78,7 +78,7 @@ The current repository has a lexer, parser, module loader, type checker, initial
 
 ### Future public compiler API
 
-The Rust library should expose a small, versioned surface equivalent to:
+The Rust library now exposes a first, versioned surface through `compiler/src/lib.rs`: `compile_source`, `compile_file`, `compile_file_with_root`, `run_source`, `run_file`, and the `CompiledProgram` methods `ir`, `run`, `run_in_workspace` and `build_web`. The CLI now calls this same pipeline. See [Rust Library API](RUST_API.md). The fuller capability and diagnostics contracts remain future work.\n\nThe long-term Rust API should grow toward:
 
 - `parse(source, options) -> diagnostics + syntax tree`
 - `check(project, options) -> diagnostics + typed project metadata`
@@ -200,7 +200,7 @@ Security must be designed before remote code execution is enabled.
 
 ### Foundation — now
 - [x] Write this platform architecture and the Engine/API specifications.
-- [ ] Extract a reusable compiler library without changing CLI behavior.
+- [x] Extract a reusable compiler library without changing CLI behavior.
 - [ ] Define shared diagnostics, project and capability data types.
 - [ ] Keep the current interpreter behavior covered by regression tests.
 
