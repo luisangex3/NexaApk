@@ -1,6 +1,6 @@
 # CS Rust Library API
 
-**Status: first reusable library surface implemented in CS 0.8.23.**  
+**Status: compiler library API (0.8.23) and embedded SQLite API (0.8.24) implemented.**  
 The API is available in the repository's Rust crate. It has not yet been published as a crates.io package.
 
 ## Use from another Rust project
@@ -95,3 +95,33 @@ Compiler stages currently exposed are lexing, parsing, module loading, type chec
 - `compile_source` intentionally rejects file imports; use `compile_file` for module projects.
 - A compiled program is not a security sandbox. Do not run untrusted code in a public multi-tenant process; use a restricted worker/process/container with OS-level resource and filesystem controls.
 - This crate is currently consumed from the repository or a local path dependency. A published package and semver compatibility policy are future work.
+
+
+## Embedded SQLite database
+
+The compiler crate now exposes `cs_lang::database::SqliteDatabase`. This is a Rust API foundation; CS source-level database handles and syntax are not wired into the interpreter yet.
+
+```rust
+use cs_lang::database::SqliteDatabase;
+use serde_json::json;
+
+fn main() -> Result<(), String> {
+    let workspace = std::path::Path::new("./my-project");
+    let mut db = SqliteDatabase::open(workspace, "data/app.db")?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS players (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?;
+    db.execute("INSERT INTO players (name) VALUES (?1)", &[json!("Ada")])?;
+    let players = db.query("SELECT id, name FROM players WHERE name = ?1", &[json!("Ada")])?;
+    println!("{players:?}");
+    Ok(())
+}
+```
+
+- Database files must be relative to an existing workspace; absolute paths, parent traversal and symbolic links are rejected.
+- `:memory:` creates an in-memory database that is discarded when the connection is dropped.
+- `execute` and `query` bind scalar JSON parameters; do not concatenate user input into SQL.
+- `execute_batch` is for trusted schema/migration SQL and does not bind parameters.
+- `query` returns JSON objects; SQLite BLOB columns and array/object parameters are not supported by this initial API.
+- Query results are limited to 100,000 rows and parameter lists to 999 values. A 5-second busy timeout is configured.
+- `begin`, `commit` and `rollback` expose explicit transaction control. Always finish an open transaction before reusing or dropping the connection.
+
+The dependency uses the bundled SQLite build so a system SQLite installation is not required. This increases native build time and binary size; a feature-gated/minimal distribution strategy can be evaluated separately.
