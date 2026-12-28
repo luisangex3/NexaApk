@@ -431,7 +431,7 @@ fn resolve_import(parent: &Path, relative: &Path) -> Result<PathBuf, String> {
     }
 }
 
-fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), String> {
+pub(crate) fn reject_nested_imports(program: &[Statement], file: &Path) -> Result<(), String> {
     for statement in program {
         let nested_import = match statement {
             Statement::Import(_) | Statement::ImportAs { .. } | Statement::ImportNames { .. } => false,
