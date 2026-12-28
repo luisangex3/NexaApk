@@ -1,4 +1,4 @@
-# CS language — 0.8.21
+# CS language — 0.8.22
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -80,13 +80,13 @@ The module above can define `double` by calling its own `add` function without r
 Import only the functions a file needs with a selective import:
 
 ```cs
-importar { sumar, doble } desde "matematicas"
+importar { sumar como add, doble como duplicar } desde "matematicas"
 
 mostrar sumar(20, 22)
 mostrar doble(21)
 ```
 
-Selective imports accept public functions declared by the target module. They do not make unselected functions available in the importing file. The imported function keeps its internal references to helpers in its own module.
+Selective imports accept public functions declared by the target module. Rename an imported function locally with `as` (or `como`) without changing its declaration or its internal references. Unselected functions remain unavailable in the importing file. Multiple selected symbols can be renamed independently:
 
 Function visibility is explicit with `public` / `publico` and `private` / `privado`:
 
@@ -422,4 +422,4 @@ cs --version
 
 ## Current limitations
 
-CS 0.8 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system supports local aliases but not selective imports, visibility modifiers or external packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
+CS 0.8.22 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system supports local module aliases, selective function imports and function visibility, but not external packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
