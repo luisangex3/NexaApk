@@ -29,7 +29,7 @@ fn usage() {
 fn run_cli() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V" || args[1] == "version") {
-        println!("cs 0.8.23 (selective import aliases + visibility)");
+        println!("cs 0.8.23 (compiler library API)");
         return Ok(());
     }
 
