@@ -1,5 +1,13 @@
 # CS roadmap
 
+## 0.8.22 — Aliases for selectively imported functions
+- [x] Add per-symbol `as` / `como` aliases to selective imports
+- [x] Keep original exported names inside the source module
+- [x] Expose only the chosen local alias in the importing namespace
+- [x] Reject duplicate local names in a single selective import
+- [x] Preserve private helper calls and aliases inside aliased parent modules
+- [x] Add parser, loader, runtime and CI regression coverage
+
 ## 0.8.21 — Selective imports and function visibility
 - [x] Add `import { name, other } from "module"` and Spanish `importar { nombre } desde "modulo"`
 - [x] Import only the requested public functions into the current namespace
