@@ -19,7 +19,7 @@ fn canonical_command(command: &str) -> &str {
 
 fn usage() {
     eprintln!(
-        "CS language toolchain 0.8.23\n\n\
+        "CS language toolchain 0.8.24\n\n\
          Uso recomendado:\n  cs ejecutar <archivo.cs> [argumentos...]\n  cs revisar <archivo.cs>\n  cs nuevo <carpeta>\n  cs construir [carpeta]\n  cs iniciar [carpeta]\n  cs pagina <archivo.cs> [salida.html]\n  cs intermedio <archivo.cs>\n  cs ayuda\n\n\
          cs aprender  muestra una lección rápida de CS\n\n\
          Comandos compatibles: run, check, new, build, dev, build-web, ir y --version"
@@ -29,7 +29,7 @@ fn usage() {
 fn run_cli() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V" || args[1] == "version") {
-        println!("cs 0.8.23 (compiler library API)");
+        println!("cs 0.8.24 (compiler library API)");
         return Ok(());
     }
 
