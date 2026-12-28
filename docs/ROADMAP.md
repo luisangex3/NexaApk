@@ -1,5 +1,15 @@
 # CS roadmap
 
+## 0.8.23 — Reusable compiler library API
+- [x] Add an explicit Rust library target named `cs_lang`
+- [x] Expose compile-from-source and safe compile-from-file entry points
+- [x] Expose compiled-program execution, web build and IR inspection
+- [x] Attach machine-readable compiler-stage errors to library results
+- [x] Route the existing CLI through the same library compiler pipeline
+- [x] Add public API regression tests and preserve CLI behavior in CI
+- [ ] Publish a stable capability/target manifest and structured diagnostic schema
+- [ ] Add a language-server and AI adapter over the public library
+
 ## Platform architecture — design defined, implementation pending
 - [x] Define the separation between CS Language, CS Engine and CS AI API
 - [x] Specify local-first and self-hosted deployment modes
