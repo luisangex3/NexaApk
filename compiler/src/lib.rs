@@ -58,6 +58,7 @@ impl Error for CompilerError {}
 
 /// The compiler's current public intermediate representation.
 pub use ir::{IrExpr, IrExprKind, IrFunction, IrProgram, IrStatement, IrType};
+pub use parser::{BinaryOp, UnaryOp};
 
 /// A fully loaded, type-checked project and its lowered IR.
 ///
