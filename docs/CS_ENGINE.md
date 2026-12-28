@@ -174,10 +174,10 @@ The final interfaces may use async traits and stream types once the CS concurren
 ## 8. Implementation order
 
 1. Agree on typed values and error model shared with the compiler.
-2. Add embedded SQLite adapter and migration tests.
-3. Add local storage backend with traversal, symlink, quota and streaming tests.
-4. Add HTTP client with explicit policy and bounded responses.
-5. Build the async/task model.
-6. Add HTTP server and authentication.
-7. Add remote storage and WebSockets.
+2. [x] Add embedded SQLite adapter foundation and workspace-safe parameterized API.\n3. Integrate database handles into CS syntax/runtime and add migration tests.
+4. Add local storage backend with traversal, symlink, quota and streaming tests.
+5. Add HTTP client with explicit policy and bounded responses.
+6. Build the async/task model.
+7. Add HTTP server and authentication.
+8. Add remote storage and WebSockets.
 8. Add app/game adapters separately from the small language runtime.
