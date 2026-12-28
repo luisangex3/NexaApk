@@ -40,7 +40,6 @@ Design documents: [Platform Architecture](PLATFORM_ARCHITECTURE.md), [CS Engine]
 - [x] Keep nested relative imports inside aliased module namespaces
 - [x] Define deterministic precedence: sibling file before directory module
 - [x] Add runtime, type-checker and import-resolution regression coverage
-- [x] Add selective imports and public/private visibility rules
 - [ ] Define package metadata and dependency resolution before external packages
 
 ## 0.8.19 — Module aliases and namespace resolution
@@ -51,7 +50,6 @@ Design documents: [Platform Architecture](PLATFORM_ARCHITECTURE.md), [CS Engine]
 - [x] Verify aliased calls end-to-end through the runtime
 - [x] Keep unaliased imports compatible with the shared namespace
 - [x] Detect duplicate functions and report both source files
-- [ ] Add selective imports and public/private visibility rules
 
 
 ## 0.8.17 — Project metadata foundations
