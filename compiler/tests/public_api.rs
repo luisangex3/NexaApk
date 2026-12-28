@@ -48,8 +48,9 @@ fn public_file_api_resolves_modules_and_executes_the_same_program_as_the_cli() {
     )
     .unwrap();
 
-    let compiled = compile_file(source.join("main.cs")).unwrap();
-    assert_eq!(compiled.source_path(), Some(source.join("main.cs").as_path()));
+    let entry = source.join("main.cs");
+    let compiled = compile_file(&entry).unwrap();
+    assert_eq!(compiled.source_path(), Some(entry.as_path()));
     assert_eq!(compiled.run().unwrap(), vec!["42"]);
 
     fs::remove_dir_all(root).unwrap();
