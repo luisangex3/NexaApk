@@ -1,6 +1,6 @@
 # CS Engine
 
-**Status: design specification — not implemented yet.**  
+**Status: architecture specification with an initial SQLite Rust adapter implemented in CS 0.8.24; the broader Engine remains in development.**  
 See [Platform Architecture](PLATFORM_ARCHITECTURE.md) for the overall system.
 
 CS Engine is the runtime-services layer that lets CS programs use databases, files, networking and application capabilities without depending on a vendor-operated cloud service. A local program can use local adapters; a server can expose selected services to other devices.
