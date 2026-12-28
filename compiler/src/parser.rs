@@ -860,4 +860,24 @@ fn legacy() { return 3 }
             if name == "mate.sumar" && args.len() == 2));
     }
 
+    #[test]
+    fn parses_selective_import_symbol_aliases_in_english_and_spanish() {
+        let source = r#"
+import { add as sumar, subtract } from "math"
+importar { multiplicar como producto } desde "matematicas"
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::ImportNames { path, names }
+            if path == "math" && names == &vec!["add as sumar".to_owned(), "subtract".to_owned()]));
+        assert!(matches!(&program[1], Statement::ImportNames { path, names }
+            if path == "matematicas" && names == &vec!["multiplicar as producto".to_owned()]));
+    }
+
+    #[test]
+    fn rejects_duplicate_local_names_in_selective_imports() {
+        let source = r#"import { add as calc, subtract as calc } from "math""#;
+        assert!(parse(lexer::lex(source).unwrap()).unwrap_err().contains("local function name"));
+    }
+
+
 }
