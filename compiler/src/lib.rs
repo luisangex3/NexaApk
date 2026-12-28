@@ -57,12 +57,13 @@ impl fmt::Display for CompilerError {
 impl Error for CompilerError {}
 
 /// The compiler's current public intermediate representation.
-pub use ir::IrProgram;
+pub use ir::{IrExpr, IrExprKind, IrFunction, IrProgram, IrStatement, IrType};
 
 /// A fully loaded, type-checked project and its lowered IR.
 ///
 /// Internal AST details remain private so the library can evolve without
 /// exposing parser implementation types as a long-term public contract.
+#[derive(Debug)]
 pub struct CompiledProgram {
     program: parser::Program,
     ir: IrProgram,
@@ -115,6 +116,8 @@ pub fn compile_source(source: &str) -> Result<CompiledProgram, CompilerError> {
         .map_err(|error| CompilerError::new(CompilerStage::Lexing, error))?;
     let program = parser::parse(tokens)
         .map_err(|error| CompilerError::new(CompilerStage::Parsing, error))?;
+    module_loader::reject_nested_imports(&program, Path::new("<source>"))
+        .map_err(|error| CompilerError::new(CompilerStage::ModuleLoading, error))?;
 
     if program.iter().any(|statement| matches!(
         statement,
