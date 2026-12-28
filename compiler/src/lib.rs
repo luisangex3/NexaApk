@@ -20,7 +20,7 @@ use std::{
 };
 
 /// Current CS compiler version.
-pub const VERSION: &str = "0.8.22";
+pub const VERSION: &str = "0.8.23";
 
 /// The compiler phase that produced an error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
