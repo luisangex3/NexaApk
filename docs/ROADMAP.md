@@ -1,5 +1,19 @@
 # CS roadmap
 
+## Platform architecture — design defined, implementation pending
+- [x] Define the separation between CS Language, CS Engine and CS AI API
+- [x] Specify local-first and self-hosted deployment modes
+- [x] Specify database, file-storage, HTTP, realtime and task module boundaries
+- [x] Specify REST/OpenAPI and MCP integration contracts for AI tools
+- [x] Document workspace isolation, permissions, quotas and execution security
+- [ ] Extract the current compiler into a reusable library without changing the CLI
+- [ ] Add shared diagnostics, project and capability-report types
+- [ ] Implement embedded database and local file-storage adapters
+- [ ] Implement HTTP services, async tasks and remote service authentication
+- [ ] Implement local MCP integration, then self-hosted REST/MCP deployment
+
+Design documents: [Platform Architecture](PLATFORM_ARCHITECTURE.md), [CS Engine](CS_ENGINE.md), [CS AI API](CS_AI_API.md).
+
 ## 0.8.22 — Aliases for selectively imported functions
 - [x] Add per-symbol `as` / `como` aliases to selective imports
 - [x] Keep original exported names inside the source module
