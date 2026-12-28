@@ -40,7 +40,7 @@ jobs:
           cargo run --quiet -- aprender > ../dist/cs-aprender.txt
           grep -q "CS EN 1 MINUTO" ../dist/cs-aprender.txt
           grep -q "cs ejecutar hola.cs" ../dist/cs-aprender.txt
-          test "$(cargo run --quiet -- --version)" = "cs 0.8.23 (compiler library API)"
+          test "$(cargo run --quiet -- --version)" = "cs 0.8.24 (embedded SQLite foundation)"
           cargo test --lib
           cargo test --bin cs
           test "$(cargo run --quiet -- ejecutar ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
