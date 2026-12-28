@@ -24,7 +24,7 @@ The goal is to let a user describe a result in natural language — for example,
 
 ## Host integration
 
-The current CS compiler is a standalone Rust command-line tool. Any editor, IDE, AI assistant or application can integrate it through a managed project workspace and a preview adapter. An embedded library or language-server protocol can be considered later, but the compiler must remain usable independently of a particular host.
+The current CS compiler is a standalone Rust command-line tool. Any editor, IDE, AI assistant or application can integrate it through a managed project workspace and a preview adapter. A stable compiler library and a local-first CS AI API are planned; the REST/OpenAPI and MCP boundaries are defined in [CS AI API](CS_AI_API.md) and the overall [Platform Architecture](PLATFORM_ARCHITECTURE.md). The compiler must remain usable independently of a particular host.
 
 ## Capability stages
 
