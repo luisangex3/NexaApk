@@ -113,10 +113,21 @@ impl Parser {
                 if !self.check(&TokenKind::RightBrace) {
                     loop {
                         let name = self.identifier("expected a function name inside selective import")?;
-                        if names.contains(&name) {
-                            return self.error("a function can only appear once in a selective import");
+                        let alias = if self.matches(&TokenKind::As) {
+                            Some(self.identifier("expected a local function name after 'as'")?)
+                        } else {
+                            None
+                        };
+                        let local_name = alias.as_deref().unwrap_or(&name);
+                        if names.iter().any(|entry: &String| {
+                            entry.split_once(" as ").map(|(_, local)| local).unwrap_or(entry) == local_name
+                        }) {
+                            return self.error("a local function name can only appear once in a selective import");
                         }
-                        names.push(name);
+                        names.push(match alias {
+                            Some(alias) => format!("{name} as {alias}"),
+                            None => name,
+                        });
                         self.skip_newlines();
                         if !self.matches(&TokenKind::Comma) { break; }
                         self.skip_newlines();
