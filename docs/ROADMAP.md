@@ -18,7 +18,7 @@
 - [x] Keep nested relative imports inside aliased module namespaces
 - [x] Define deterministic precedence: sibling file before directory module
 - [x] Add runtime, type-checker and import-resolution regression coverage
-- [ ] Add selective imports and public/private visibility rules
+- [x] Add selective imports and public/private visibility rules
 - [ ] Define package metadata and dependency resolution before external packages
 
 ## 0.8.19 — Module aliases and namespace resolution
