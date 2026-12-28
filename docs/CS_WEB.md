@@ -98,7 +98,7 @@ import "components/cards.cs"
 print(page("My site", product_card("CS", "Built with CS")))
 ```
 
-Imports are loaded once before execution. Cyclic imports, absolute paths and paths containing `.` or `..` segments are rejected. Imports must stay inside the allowed source folder. Imported declarations share one project-wide namespace.
+Imports are loaded once per namespace before execution. A leading `./` is allowed; parent traversal (`../`), absolute paths, cyclic imports and paths that resolve outside the allowed source folder are rejected. Directory modules can expose a `mod.cs` entry file. Imported declarations follow the namespace rules described in [the language reference](LANGUAGE.md).
 
 ## Current limitations
 
