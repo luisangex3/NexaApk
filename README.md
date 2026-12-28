@@ -103,7 +103,7 @@ The recommended Spanish commands are `cs ejecutar`, `cs revisar`, `cs nuevo`, `c
 - `cs pagina <file.cs> [output.html]` (or `cs build-web`) — generate a standalone HTML document.
 - `cs aprender` — show a one-minute beginner lesson directly in the terminal.
 
-Start with [the beginner guide](docs/GUIA_RAPIDA.md). For the full reference, see [docs/LANGUAGE.md](docs/LANGUAGE.md), [docs/CS_WEB.md](docs/CS_WEB.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AI_CODEGEN.md](docs/AI_CODEGEN.md).
+Start with [the beginner guide](docs/GUIA_RAPIDA.md). For the full reference, see [docs/LANGUAGE.md](docs/LANGUAGE.md), [the Rust Library API](docs/RUST_API.md), [CS Web](docs/CS_WEB.md), [Platform Architecture](docs/PLATFORM_ARCHITECTURE.md), [CS Engine](docs/CS_ENGINE.md), [CS AI API](docs/CS_AI_API.md), [the roadmap](docs/ROADMAP.md) and [AI code generation](docs/AI_CODEGEN.md).
 
 ## Performance roadmap
 
