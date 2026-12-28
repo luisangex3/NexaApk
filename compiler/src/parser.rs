@@ -51,6 +51,8 @@ pub struct Function {
     pub params: Vec<Parameter>,
     pub return_type: Option<TypeName>,
     pub body: Vec<Statement>,
+    /// Existing functions stay public by default for backwards compatibility.
+    pub is_public: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -63,6 +65,8 @@ pub enum Statement {
     },
     IndexAssign { name: String, index: Expr, value: Expr },
     Import(String),
+    ImportAs { path: String, alias: String },
+    ImportNames { path: String, names: Vec<String> },
     Print(Expr),
     Function(Function),
     Return(Expr),
@@ -103,13 +107,59 @@ impl Parser {
 
     fn statement(&mut self) -> Result<Statement, String> {
         if self.matches(&TokenKind::Import) {
-            return match self.advance().kind.clone() {
+            if self.matches(&TokenKind::LeftBrace) {
+                let mut names = Vec::new();
+                self.skip_newlines();
+                if !self.check(&TokenKind::RightBrace) {
+                    loop {
+                        let name = self.identifier("expected a function name inside selective import")?;
+                        let alias = if self.matches(&TokenKind::As) {
+                            Some(self.identifier("expected a local function name after 'as'")?)
+                        } else {
+                            None
+                        };
+                        let local_name = alias.as_deref().unwrap_or(&name);
+                        if names.iter().any(|entry: &String| {
+                            entry.split_once(" as ").map(|(_, local)| local).unwrap_or(entry) == local_name
+                        }) {
+                            return self.error("a local function name can only appear once in a selective import");
+                        }
+                        names.push(match alias {
+                            Some(alias) => format!("{name} as {alias}"),
+                            None => name,
+                        });
+                        self.skip_newlines();
+                        if !self.matches(&TokenKind::Comma) { break; }
+                        self.skip_newlines();
+                    }
+                }
+                self.consume(&TokenKind::RightBrace, "expected '}' after selective import names")?;
+                self.consume(&TokenKind::From, "expected 'from' (or 'desde') after selective import names")?;
+                let path = match self.advance().kind.clone() {
+                    TokenKind::String(path) => {
+                        if path.trim().is_empty() { return self.error("import path cannot be empty"); }
+                        path
+                    }
+                    _ => return self.error("expected a quoted module path after 'from'"),
+                };
+                if names.is_empty() {
+                    return self.error("selective import must name at least one function");
+                }
+                return Ok(Statement::ImportNames { path, names });
+            }
+
+            let path = match self.advance().kind.clone() {
                 TokenKind::String(path) => {
                     if path.trim().is_empty() { return self.error("import path cannot be empty"); }
-                    Ok(Statement::Import(path))
+                    path
                 }
-                _ => self.error("expected a quoted file path after import"),
+                _ => return self.error("expected a quoted file path after import"),
             };
+            if self.matches(&TokenKind::As) {
+                let alias = self.identifier("expected a module alias after 'as'")?;
+                return Ok(Statement::ImportAs { path, alias });
+            }
+            return Ok(Statement::Import(path));
         }
         if self.matches(&TokenKind::Print) {
             // Parentheses remain supported, but simple output can be written
@@ -123,7 +173,15 @@ impl Parser {
             };
             return Ok(Statement::Print(value));
         }
-        if self.matches(&TokenKind::Fn) { return self.function(); }
+        if self.matches(&TokenKind::Public) {
+            self.consume(&TokenKind::Fn, "expected 'fn' after public")?;
+            return self.function(true);
+        }
+        if self.matches(&TokenKind::Private) {
+            self.consume(&TokenKind::Fn, "expected 'fn' after private")?;
+            return self.function(false);
+        }
+        if self.matches(&TokenKind::Fn) { return self.function(true); }
         if self.matches(&TokenKind::Return) {
             let value = if self.check(&TokenKind::Newline) || self.check(&TokenKind::RightBrace) || self.is_at_end() {
                 Expr::Null
@@ -241,7 +299,7 @@ impl Parser {
         }
     }
 
-    fn function(&mut self) -> Result<Statement, String> {
+    fn function(&mut self, is_public: bool) -> Result<Statement, String> {
         let name = self.identifier("expected a function name after fn")?;
         self.consume(&TokenKind::LeftParen, "expected '(' after function name")?;
         let mut params = Vec::new();
@@ -268,7 +326,7 @@ impl Parser {
             None
         };
         let body = self.block()?;
-        Ok(Statement::Function(Function { name, params, return_type, body }))
+        Ok(Statement::Function(Function { name, params, return_type, body, is_public }))
     }
 
     fn try_statement(&mut self) -> Result<Statement, String> {
@@ -475,7 +533,16 @@ impl Parser {
         };
 
         loop {
-            if self.matches(&TokenKind::LeftParen) {
+            if self.matches(&TokenKind::Dot) {
+                let member = self.identifier("expected a name after '.'")?;
+                match &mut expr {
+                    Expr::Variable(name) => {
+                        name.push('.');
+                        name.push_str(&member);
+                    }
+                    _ => return self.error("module-qualified names must start with an identifier"),
+                }
+            } else if self.matches(&TokenKind::LeftParen) {
                 let args = self.arguments()?;
                 expr = match expr {
                     Expr::Variable(name) => Expr::Call(name, args),
@@ -756,4 +823,61 @@ importar "utilidades.cs"
             if function.name == "doble" && function.body.iter().any(|s| matches!(s, Statement::Return(_)))));
         assert!(matches!(&program[5], Statement::Import(path) if path == "utilidades.cs"));
     }
+
+    #[test]
+    fn parses_selective_imports_in_english_and_spanish() {
+        let source = r#"
+import { add, subtract } from "math"
+importar { sumar, restar } desde "matematicas"
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::ImportNames { path, names }
+            if path == "math" && names == &vec!["add".to_owned(), "subtract".to_owned()]));
+        assert!(matches!(&program[1], Statement::ImportNames { path, names }
+            if path == "matematicas" && names == &vec!["sumar".to_owned(), "restar".to_owned()]));
+    }
+
+    #[test]
+    fn parses_public_and_private_function_visibility() {
+        let source = r#"
+public fn visible() { return 1 }
+private funcion internal() { retornar 2 }
+fn legacy() { return 3 }
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::Function(function) if function.is_public));
+        assert!(matches!(&program[1], Statement::Function(function) if !function.is_public));
+        assert!(matches!(&program[2], Statement::Function(function) if function.is_public));
+    }
+
+    #[test]
+    fn parses_module_aliases_and_qualified_function_calls() {
+        let source = "import \"matematicas\" como mate\nmostrar mate.sumar(20, 22)\n";
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::ImportAs { path, alias }
+            if path == "matematicas" && alias == "mate"));
+        assert!(matches!(&program[1], Statement::Print(Expr::Call(name, args))
+            if name == "mate.sumar" && args.len() == 2));
+    }
+
+    #[test]
+    fn parses_selective_import_symbol_aliases_in_english_and_spanish() {
+        let source = r#"
+import { add as sumar, subtract } from "math"
+importar { multiplicar como producto } desde "matematicas"
+"#;
+        let program = parse(lexer::lex(source).unwrap()).unwrap();
+        assert!(matches!(&program[0], Statement::ImportNames { path, names }
+            if path == "math" && names == &vec!["add as sumar".to_owned(), "subtract".to_owned()]));
+        assert!(matches!(&program[1], Statement::ImportNames { path, names }
+            if path == "matematicas" && names == &vec!["multiplicar as producto".to_owned()]));
+    }
+
+    #[test]
+    fn rejects_duplicate_local_names_in_selective_imports() {
+        let source = r#"import { add as calc, subtract as calc } from "math""#;
+        assert!(parse(lexer::lex(source).unwrap()).unwrap_err().contains("local function name"));
+    }
+
+
 }

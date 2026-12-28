@@ -37,6 +37,8 @@ pub enum IrStatement {
     Assign { name: String, constant: bool, ty: IrType, value: IrExpr },
     IndexAssign { name: String, index: IrExpr, value: IrExpr },
     Import(String),
+    ImportAs { path: String, alias: String },
+    ImportNames { path: String, names: Vec<String> },
     Print(IrExpr),
     Function(IrFunction),
     Return(IrExpr),
@@ -57,6 +59,7 @@ pub struct IrFunction {
     /// Unannotated returns stay dynamic until semantic analysis supplies a contract.
     pub return_type: IrType,
     pub body: Vec<IrStatement>,
+    pub is_public: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -108,6 +111,8 @@ fn lower_statement(statement: &Statement) -> Result<IrStatement, String> {
             name: name.clone(), index: lower_expr(index)?, value: lower_expr(value)?,
         },
         Statement::Import(path) => IrStatement::Import(path.clone()),
+        Statement::ImportAs { path, alias } => IrStatement::ImportAs { path: path.clone(), alias: alias.clone() },
+        Statement::ImportNames { path, names } => IrStatement::ImportNames { path: path.clone(), names: names.clone() },
         Statement::Print(value) => IrStatement::Print(lower_expr(value)?),
         Statement::Function(function) => IrStatement::Function(lower_function(function)?),
         Statement::Return(value) => IrStatement::Return(lower_expr(value)?),
@@ -145,6 +150,7 @@ fn lower_function(function: &Function) -> Result<IrFunction, String> {
         )).collect(),
         return_type: function.return_type.as_ref().map(IrType::from).unwrap_or(IrType::Any),
         body: lower_statements(&function.body)?,
+        is_public: function.is_public,
     })
 }
 
@@ -331,7 +337,7 @@ fn propagate_block(
                 local.insert(name.clone(), item);
                 propagate_block(body, &mut local, functions);
             }
-            IrStatement::Import(_) | IrStatement::Break | IrStatement::Continue => {}
+            IrStatement::Import(_) | IrStatement::ImportAs { .. } | IrStatement::ImportNames { .. } | IrStatement::Break | IrStatement::Continue => {}
         }
     }
 }

@@ -1,5 +1,96 @@
 # CS roadmap
 
+## 0.8.24 — Embedded SQLite foundation
+- [x] Add bundled SQLite through rusqlite so projects do not require a system SQLite install
+- [x] Expose a reusable Rust database API for workspace-confined persistent and in-memory databases
+- [x] Support parameterized execute/query/scalar operations and JSON-compatible scalar values
+- [x] Add explicit transaction begin, commit and rollback operations
+- [x] Enforce workspace path boundaries, reject symlinks/traversal and bound query results/parameters
+- [x] Add persistence, injection-resistance, transaction and path-safety tests
+- [ ] Integrate database handles and SQL calls into CS source syntax/runtime
+- [ ] Add schema migrations and a portable database interface
+
+## 0.8.23 — Reusable compiler library API
+- [x] Add an explicit Rust library target named `cs_lang`
+- [x] Expose compile-from-source and safe compile-from-file entry points
+- [x] Expose compiled-program execution, web build and IR inspection
+- [x] Attach machine-readable compiler-stage errors to library results
+- [x] Route the existing CLI through the same library compiler pipeline
+- [x] Add public API regression tests and preserve CLI behavior in CI
+- [ ] Publish a stable capability/target manifest and structured diagnostic schema
+- [ ] Add a language-server and AI adapter over the public library
+
+## Platform architecture — design defined, implementation pending
+- [x] Define the separation between CS Language, CS Engine and CS AI API
+- [x] Specify local-first and self-hosted deployment modes
+- [x] Specify database, file-storage, HTTP, realtime and task module boundaries
+- [x] Specify REST/OpenAPI and MCP integration contracts for AI tools
+- [x] Document workspace isolation, permissions, quotas and execution security
+- [ ] Extract the current compiler into a reusable library without changing the CLI
+- [ ] Add shared diagnostics, project and capability-report types
+- [ ] Implement embedded database and local file-storage adapters
+- [ ] Implement HTTP services, async tasks and remote service authentication
+- [ ] Implement local MCP integration, then self-hosted REST/MCP deployment
+
+Design documents: [Platform Architecture](PLATFORM_ARCHITECTURE.md), [CS Engine](CS_ENGINE.md), [CS AI API](CS_AI_API.md).
+
+## 0.8.22 — Aliases for selectively imported functions
+- [x] Add per-symbol `as` / `como` aliases to selective imports
+- [x] Keep original exported names inside the source module
+- [x] Expose only the chosen local alias in the importing namespace
+- [x] Reject duplicate local names in a single selective import
+- [x] Preserve private helper calls and aliases inside aliased parent modules
+- [x] Add parser, loader, runtime and CI regression coverage
+
+## 0.8.21 — Selective imports and function visibility
+- [x] Add `import { name, other } from "module"` and Spanish `importar { nombre } desde "modulo"`
+- [x] Import only the requested public functions into the current namespace
+- [x] Keep helper calls and recursive calls inside the imported module
+- [x] Add `public` / `publico` and `private` / `privado` function modifiers
+- [x] Preserve public-by-default behavior for existing source files
+- [x] Keep private helper functions callable internally but unavailable to module consumers
+- [x] Add parser, loader, runtime and type-checking regression tests
+- [x] Allow multiple selective import statements to compose the same module API
+- [x] Verify unselected public functions stay unavailable to the importing file
+
+## 0.8.20 — Directory modules and safer import paths
+- [x] Resolve extensionless imports to sibling `.cs` files
+- [x] Resolve directory imports through `mod.cs`
+- [x] Support explicit `./` paths while rejecting `../`, absolute paths and root prefixes
+- [x] Keep nested relative imports inside aliased module namespaces
+- [x] Define deterministic precedence: sibling file before directory module
+- [x] Add runtime, type-checker and import-resolution regression coverage
+- [ ] Define package metadata and dependency resolution before external packages
+
+## 0.8.19 — Module aliases and namespace resolution
+- [x] Add `as` / `como` aliases to module imports
+- [x] Resolve qualified calls such as `mate.sumar(...)` through the parser, type checker and runtime
+- [x] Namespace declarations and internal calls in aliased modules
+- [x] Keep nested imports inside an aliased module in the same namespace
+- [x] Verify aliased calls end-to-end through the runtime
+- [x] Keep unaliased imports compatible with the shared namespace
+- [x] Detect duplicate functions and report both source files
+
+
+## 0.8.17 — Project metadata foundations
+- [x] Add project name, semantic numeric version and optional description to `cs.toml`
+- [x] Validate `MAJOR.MINOR.PATCH` versions and preserve defaults for existing projects
+- [x] Add metadata regression tests
+- [ ] Define dependency declarations and package resolution before package installation
+
+## 0.8.16 — Toolchain reliability
+- [x] Fix the beginner lesson output check so CI creates its output folder first
+- [x] Keep the CLI version, Cargo package version and documentation aligned
+- [ ] Add stable module/package metadata before implementing third-party dependencies
+- [ ] Define portable target interfaces for web, native desktop, Android and game runtimes
+
+
+## 0.8.15 — First-run learning experience
+- [x] Add `cs aprender` with a short, runnable Spanish-language lesson
+- [x] Explain variables, constants, functions, output and conditions
+- [x] Show the next command to run and where to find the full guide
+- [x] Add a command alias test
+
 ## 0.2 — Simple language core
 - [x] Lexer and parser
 - [x] Variables and constants
@@ -153,6 +244,21 @@
 - [x] `map`, `filter`, `each` and `reduce` with Spanish aliases
 - [x] Closure capture, static callback checks and typed IR support
 - [x] Parser, runtime, type-checker and IR regression tests
+
+## 0.8.14 — Spanish command-line experience
+- [x] Spanish aliases for executing and checking source files
+- [x] Spanish aliases for creating, building and serving projects
+- [x] Spanish aliases for standalone web builds and IR inspection
+- [x] Keep all original English CLI commands working
+- [x] Generate new website projects using the recommended CS syntax
+- [x] Add command-mapping tests and real command checks in CI
+
+## 0.8.13 — Beginner-friendly syntax
+- [x] dato as the recommended alias for mutable variables
+- [x] fijo as the recommended alias for constants
+- [x] A consistent beginner style using funcion, mostrar, si, sino, mientras, para and retornar
+- [x] A Spanish quick-start guide and runnable example
+- [x] CI coverage for the recommended syntax
 
 ## 0.9 — Web servers and APIs
 - [ ] HTTP client and production HTTP server

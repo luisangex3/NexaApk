@@ -1,4 +1,4 @@
-# CS language — 0.8.10
+# CS language — 0.8.23
 
 CS source files use the `.cs` extension. The language aims to keep everyday code concise while allowing a future statically typed, optimizing compiler.
 
@@ -8,10 +8,10 @@ Use `# comment` or `// comment`. Newlines or semicolons separate statements. Bra
 
 ## Friendly syntax (beginner mode)
 
-CS supports English and Spanish-friendly aliases, so you can choose the words that feel clearest:
+CS keeps older English and Spanish aliases for compatibility. For new programs, use one consistent beginner-friendly style: dato, fijo, funcion, mostrar, si, sino, mientras, para, en and retornar.
 
 ```cs
-var nombre = "Ada"
+dato nombre = "Ada"
 
 funcion saludar(persona: string) {
     mostrar "Hola, " + persona
@@ -24,21 +24,93 @@ These words are interchangeable:
 
 | Traditional form | Friendly alternatives |
 |---|---|
-| `let` | `var` |
+| `let` | `var`, `dato` |
 | `fn` | `function`, `func`, `funcion` |
-| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |\n| `if` / `else` | `si` / `sino` |\n| `while` | `mientras` |\n| `for` / `in` | `para` / `en` |\n| `return` | `retornar` |\n| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |\n| `const` / `import` | `constante` / `importar` |\n| `&&` / `||` / `!` | `y` / `o` / `no` |
+| `print(value)` | `mostrar value`, `imprimir value`, `say value`, `show value` |
+| `if` / `else` | `si` / `sino` |
+| `while` | `mientras` |
+| `for` / `in` | `para` / `en` |
+| `return` | `retornar` |
+| `true` / `false` / `null` | `verdadero` / `falso` / `nulo` |
+| `const` / `import` | `constante`, `fijo` / `importar` |
+| `&&` / `||` / `!` | `y` / `o` / `no` |
 
 You may omit the parentheses when displaying a value: `mostrar nombre`. The original `print(nombre)` form remains valid, so old examples and projects keep working. The Spanish keywords are written without accents so they work with the current ASCII identifier rules. Control flow also accepts `si`/`sino`, `mientras`, `para`/`en`, and `retornar`; values accept `verdadero`, `falso` and `nulo`. `y`, `o` and `no` work as the logical operators `&&`, `||` and `!`. `constante` and `importar` are aliases for `const` and `import`.
+
+## Project manifest
+
+Every CS Web project has a `cs.toml` manifest. The `[project]` section accepts:
+
+```toml
+[project]
+name = "my-game-tools"
+version = "1.2.0"
+description = "Reusable tools written in CS"
+entry = "src/main.cs"
+output = "dist"
+public = "public"
+port = 3000
+```
+
+`name` defaults to the folder name, `version` defaults to `0.1.0`, and `description` is optional. Versions currently use the numeric `MAJOR.MINOR.PATCH` form. Entry, output and public paths must be safe relative paths. This is project metadata only: dependency declarations and package installation are not implemented yet.
+
+## Modules and imports
+
+Split a program into reusable `.cs` files with a top-level import. The file extension is optional when importing a module:
+
+```cs
+import "math"
+import "helpers/text"
+
+mostrar twice(21)
+```
+
+These paths resolve to `math.cs` and `helpers/text.cs`, relative to the file containing the import. A path may also begin with `./`. When the matching `.cs` file does not exist, CS checks whether the path is a directory containing `mod.cs`; this lets a folder act as a module. A direct file takes precedence when both `math.cs` and `math/mod.cs` exist. For example, `import "./math"` can load `math/mod.cs`. Imports are loaded once per namespace, recursively, and must stay inside the allowed source folder. Parent traversal (`../`), absolute paths, circular imports and imports inside functions or control-flow blocks are rejected.
+
+Use `as` (or `como`) to give a module its own namespace. Functions from that module are called with the alias and a dot; calls between functions inside the module are resolved in the same namespace:
+
+```cs
+import "math" as mate
+
+mostrar mate.double(21)
+```
+
+The module above can define `double` by calling its own `add` function without repeating the alias. Ordinary imports inside an aliased module inherit that module's namespace, so helper functions remain accessible to it. Unaliased imports preserve the existing shared-namespace behavior. The same module can be loaded under two different aliases. Duplicate functions within one namespace are rejected with both source paths.
+
+Import only the functions a file needs with a selective import:
+
+```cs
+importar { sumar como add, doble como duplicar } desde "matematicas"
+
+mostrar add(20, 22)
+mostrar duplicar(21)
+```
+
+Selective imports accept public functions declared by the target module. Rename an imported function locally with `as` (or `como`) without changing its declaration or its internal references. Unselected functions remain unavailable in the importing file. Multiple selected symbols can be renamed independently:
+
+Function visibility is explicit with `public` / `publico` and `private` / `privado`:
+
+```cs
+publico funcion doble(valor: number) -> number {
+    retornar duplicar(valor)
+}
+
+privado funcion duplicar(valor: number) -> number {
+    retornar valor * 2
+}
+```
+
+Functions without a visibility modifier remain public for compatibility with existing CS projects. Private functions can be called by other functions in the same source module, but cannot be imported selectively or referenced through a module alias.
 
 ## Variables and constants
 
 CS infers known expression types and supports explicit type annotations. Values without enough static information remain `any`:
 
 ```cs
-name = "Ada"
-count = 6
-const MAX_USERS = 100
-let active = true
+dato nombre = "Ada"
+dato count = 6
+fijo MAX_USERS = 100
+dato active = true
 ```
 
 Variables can be reassigned. Constants cannot be reassigned or modified through an indexed collection update.
@@ -50,10 +122,10 @@ Run `cs check file.cs` to parse and infer the types the compiler can know withou
 Use explicit declarations and function signatures to enforce contracts before execution:
 
 ```cs
-let age: number = 20
-const name: string = "Ada"
-let scores: array<number> = [10, 20, 30]
-let profile: map<string, any> = {"name": name, "active": true}
+dato age: number = 20
+fijo name: string = "Ada"
+dato scores: array<number> = [10, 20, 30]
+dato profile: map<string, any> = {"name": name, "active": true}
 
 fn sum(values: array<number>) -> number {
     total: number = 0
@@ -326,7 +398,7 @@ fn twice(value: number) -> number {
 }
 ```
 
-Imports are loaded once, recursively, before execution. Cyclic imports and files outside the allowed source folder are rejected. The first module system shares a project-wide namespace; aliases and package imports are planned later.
+Imports are loaded once, recursively, before execution. Cyclic imports and files outside the allowed source folder are rejected. The current module system shares a project-wide namespace. Duplicate function names across the loaded program are rejected instead of silently overwriting one another. Selective imports, aliases and package imports are planned later.
 
 ## HTML and projects
 
@@ -350,4 +422,4 @@ cs --version
 
 ## Current limitations
 
-CS 0.8 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system uses a shared namespace without aliases or packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.
+CS 0.8.23 is still an interpreter prototype, not a native optimizing compiler. Type checking is conservative: unannotated function parameters and unresolved recursive returns are dynamic, and the import system supports local module aliases, selective function imports and function visibility, but not external packages. Async I/O, HTTP APIs, databases and bot SDKs remain future work.

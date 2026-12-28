@@ -4,12 +4,12 @@ pub enum TokenKind {
     Number(i64),
     Decimal(f64),
     String(String),
-    Print, Fn, Return, If, Else, While, For, In, Break, Continue, Try, Catch, Throw, Finally, True, False, Null, Let, Const, Import,
+    Print, Fn, Return, If, Else, While, For, In, Break, Continue, Try, Catch, Throw, Finally, True, False, Null, Let, Const, Import, As, From, Public, Private,
     FatArrow,
     Plus, Minus, Star, Slash, Percent,
     Equal, EqualEqual, Bang, BangEqual, Less, LessEqual, Greater, GreaterEqual, Arrow,
     AndAnd, OrOr,
-    LeftParen, RightParen, LeftBrace, RightBrace, LeftBracket, RightBracket, Colon, Comma,
+    LeftParen, RightParen, LeftBrace, RightBrace, LeftBracket, RightBracket, Colon, Comma, Dot,
     Newline, Eof,
 }
 
@@ -69,9 +69,13 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
                 "true" | "verdadero" => TokenKind::True,
                 "false" | "falso" => TokenKind::False,
                 "null" | "nulo" => TokenKind::Null,
-                "let" | "var" => TokenKind::Let,
-                "const" | "constante" => TokenKind::Const,
+                "let" | "var" | "dato" => TokenKind::Let,
+                "const" | "constante" | "fijo" => TokenKind::Const,
                 "import" | "importar" => TokenKind::Import,
+                "as" | "como" => TokenKind::As,
+                "from" | "desde" => TokenKind::From,
+                "public" | "publico" => TokenKind::Public,
+                "private" | "privado" => TokenKind::Private,
                 "y" => TokenKind::AndAnd,
                 "o" => TokenKind::OrOr,
                 "no" => TokenKind::Bang,
@@ -178,6 +182,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>, String> {
             (']', _) => (TokenKind::RightBracket, 1),
             (':', _) => (TokenKind::Colon, 1),
             (',', _) => (TokenKind::Comma, 1),
+            ('.', _) => (TokenKind::Dot, 1),
             _ => return Err(format!("line {line}, column {column}: unexpected character '{c}'")),
         };
         tokens.push(Token { kind, line, column });

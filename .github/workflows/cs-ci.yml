@@ -34,6 +34,24 @@ jobs:
           test "$(cargo run --quiet -- run ../examples/simple.cs)" = "$(printf 'Hola, Ada\nBienvenida a CS!')"
           test "$(cargo run --quiet -- run ../examples/espanol.cs)" = "$(printf '0\n1\n0\n1\n42')"
           cargo run --quiet -- check ../examples/espanol.cs
+          test "$(cargo run --quiet -- run ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
+          cargo run --quiet -- check ../examples/simple_style.cs
+          mkdir -p ../dist
+          cargo run --quiet -- aprender > ../dist/cs-aprender.txt
+          grep -q "CS EN 1 MINUTO" ../dist/cs-aprender.txt
+          grep -q "cs ejecutar hola.cs" ../dist/cs-aprender.txt
+          test "$(cargo run --quiet -- --version)" = "cs 0.8.24 (embedded SQLite foundation)"
+          cargo test --lib
+          cargo test --bin cs
+          test "$(cargo run --quiet -- ejecutar ../examples/simple_style.cs)" = "$(printf 'Hola, Angel\nBienvenido a CS')"
+          test "$(cargo run --quiet -- revisar ../examples/simple_style.cs)" = "CS: ../examples/simple_style.cs is valid (types inferred)"
+          cargo run --quiet -- nuevo ../dist/cli-alias-site
+          cargo run --quiet -- construir ../dist/cli-alias-site
+          grep -q "<h1>Bienvenido a CS</h1>" ../dist/cli-alias-site/dist/index.html
+          cargo run --quiet -- pagina ../examples/website.cs ../dist/cli-alias-page.html
+          grep -q "<h1>Hello from CS!</h1>" ../dist/cli-alias-page.html
+          cargo run --quiet -- intermedio ../examples/simple_style.cs > ../dist/cli-alias.ir
+          test -s ../dist/cli-alias.ir
           test "$(cargo run --quiet -- run ../examples/hello.cs | tail -n 1)" = "42"
           cargo run --quiet -- build-web ../examples/website.cs ../dist/index.html
           grep -q "<h1>Hello from CS!</h1>" ../dist/index.html
@@ -74,6 +92,16 @@ jobs:
           cargo run --quiet -- ir ../examples/decimals.cs > ../dist/decimals.ir
           test -s ../dist/decimals.ir
           test "$(cargo run --quiet -- run ../examples/modules/main.cs)" = "42"
+          test "$(cargo run --quiet -- run ../examples/modules/alias_main.cs)" = "42"
+          cargo run --quiet -- check ../examples/modules/alias_main.cs
+          test "$(cargo run --quiet -- run ../examples/modules/packages_main.cs)" = "42"
+          cargo run --quiet -- check ../examples/modules/packages_main.cs
+          test "$(cargo run --quiet -- run ../examples/modules/selective_main.cs)" = "$(printf '42\n42')"
+          cargo run --quiet -- check ../examples/modules/selective_main.cs
+          test "$(cargo run --quiet -- run ../examples/modules/selective_split_main.cs)" = "$(printf '42\n42')"
+          cargo run --quiet -- check ../examples/modules/selective_split_main.cs
+          test "$(cargo run --quiet -- run ../examples/modules/selective_alias_main.cs)" = "$(printf '42\n42')"
+          cargo run --quiet -- check ../examples/modules/selective_alias_main.cs
           test "$(cargo run --quiet -- run ../examples/inferred.cs)" = "$(printf '42\nCS says: Hello\n15')"
           test "$(cargo run --quiet -- check ../examples/inferred.cs)" = "CS: ../examples/inferred.cs is valid (types inferred)"
           test "$(cargo run --quiet -- check ../examples/typed.cs)" = "CS: ../examples/typed.cs is valid (types inferred)"

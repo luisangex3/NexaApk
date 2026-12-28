@@ -9,6 +9,9 @@ use crate::{module_loader, runtime};
 
 #[derive(Clone, Debug)]
 pub struct Project {
+    pub name: String,
+    pub version: String,
+    pub description: String,
     pub root: PathBuf,
     pub entry: PathBuf,
     pub output: PathBuf,
@@ -25,12 +28,24 @@ fn safe_relative(value: &str, label: &str) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
-fn read_config(root: &Path) -> Result<(String, String, String, String, u16), String> {
+fn valid_project_version(version: &str) -> bool {
+    let parts = version.split('.').collect::<Vec<_>>();
+    parts.len() == 3 && parts.iter().all(|part| {
+        !part.is_empty()
+            && part.bytes().all(|byte| byte.is_ascii_digit())
+            && (part == &"0" || !part.starts_with('0'))
+            && part.parse::<u64>().is_ok()
+    })
+}
+
+fn read_config(root: &Path) -> Result<(String, String, String, String, String, String, u16), String> {
     let config_path = root.join("cs.toml");
     let source = fs::read_to_string(&config_path)
         .map_err(|error| format!("cannot read {}: {error}", config_path.display()))?;
     let mut section = String::new();
     let mut name = root.file_name().and_then(|v| v.to_str()).unwrap_or("cs-project").to_owned();
+    let mut version = "0.1.0".to_owned();
+    let mut description = String::new();
     let mut entry = "src/main.cs".to_owned();
     let mut output = "dist".to_owned();
     let mut public = "public".to_owned();
@@ -61,6 +76,13 @@ fn read_config(root: &Path) -> Result<(String, String, String, String, u16), Str
         };
         match key {
             "name" => name = string_value()?,
+            "version" => {
+                version = string_value()?;
+                if !valid_project_version(&version) {
+                    return Err(format!("{}:{}: version must use MAJOR.MINOR.PATCH (for example 1.2.3)", config_path.display(), index + 1));
+                }
+            }
+            "description" => description = string_value()?,
             "entry" => entry = string_value()?,
             "output" => output = string_value()?,
             "public" => public = string_value()?,
@@ -73,14 +95,14 @@ fn read_config(root: &Path) -> Result<(String, String, String, String, u16), Str
             _ => return Err(format!("{}:{}: unknown project setting '{key}'", config_path.display(), index + 1)),
         }
     }
-    Ok((name, entry, output, public, port))
+    Ok((name, version, description, entry, output, public, port))
 }
 
 pub fn load_project(path: &str) -> Result<Project, String> {
     let root = fs::canonicalize(path)
         .map_err(|error| format!("cannot open project folder '{path}': {error}"))?;
     if !root.is_dir() { return Err(format!("'{path}' is not a project directory")); }
-    let (name, entry_value, output_value, public_value, port) = read_config(&root)?;
+    let (name, version, description, entry_value, output_value, public_value, port) = read_config(&root)?;
     if name.trim().is_empty() { return Err("project name cannot be empty".into()); }
 
     let entry_rel = safe_relative(&entry_value, "entry")?;
@@ -103,7 +125,7 @@ pub fn load_project(path: &str) -> Result<Project, String> {
     }
     let output = root.join(&output_rel);
     let public = root.join(&public_rel);
-    Ok(Project { root, entry, output, public, port })
+    Ok(Project { name, version, description, root, entry, output, public, port })
 }
 
 fn copy_directory(source: &Path, destination: &Path) -> Result<(), String> {
@@ -241,27 +263,27 @@ pub fn init_project(path: &str) -> Result<(), String> {
 
     let name = root.file_name().and_then(|value| value.to_str()).unwrap_or("my-cs-site");
     let config = format!(
-        "[project]\nname = \"{}\"\nentry = \"src/main.cs\"\noutput = \"dist\"\npublic = \"public\"\nport = 3000\n",
+        "[project]\nname = \"{}\"\nversion = \"0.1.0\"\ndescription = \"A CS project\"\nentry = \"src/main.cs\"\noutput = \"dist\"\npublic = \"public\"\nport = 3000\n",
         name.replace('"', "")
     );
     let source = r#"# Your first CS Web project.
-const title = "My CS website"
+fijo title = "Mi sitio con CS"
 
-content = main(
+dato content = main(
     stylesheet("/styles/site.css") +
     header(classed("section", "hero",
-        h1("Welcome to CS") +
-        p("Edit src/main.cs and see your website update.")
+        h1("Bienvenido a CS") +
+        p("Edita src/main.cs y mira cómo cambia tu sitio.")
     )) +
     section(
-        h2("Your first page") +
-        p("HTML, CSS and static assets are built with CS.") +
-        img("/images/cs-mark.svg", "CS project mark")
+        h2("Tu primera página") +
+        p("CS construye HTML, estilos y archivos estáticos.") +
+        img("/images/cs-mark.svg", "Marca de CS")
     ) +
-    footer(p("Built with CS"))
+    footer(p("Creado con CS"))
 )
 
-print(page(title, content))
+mostrar page(title, content)
 "#;
     let css = r#"body {
     margin: 0;
@@ -297,6 +319,34 @@ mod tests {
     }
 
     #[test]
+    fn project_versions_reject_leading_zeroes_and_overflow() {
+        assert!(!valid_project_version("01.2.3"));
+        assert!(!valid_project_version("1.2.18446744073709551616"));
+        assert!(valid_project_version("0.0.1"));
+        assert!(valid_project_version("12.34.56"));
+    }
+
+    #[test]
+    fn project_metadata_is_loaded_and_versions_are_validated() {
+        let path = temp_project_path();
+        let path_text = path.to_string_lossy().to_string();
+        init_project(&path_text).unwrap();
+        let config_path = path.join("cs.toml");
+        let config = fs::read_to_string(&config_path).unwrap()
+            .replace("version = \"0.1.0\"", "version = \"2.4.1\"")
+            .replace("description = \"A CS project\"", "description = \"Reusable game tools\"");
+        fs::write(&config_path, config).unwrap();
+        let project = load_project(&path_text).unwrap();
+        assert_eq!(project.version, "2.4.1");
+        assert_eq!(project.description, "Reusable game tools");
+
+        let invalid = fs::read_to_string(&config_path).unwrap().replace("2.4.1", "2.4");
+        fs::write(&config_path, invalid).unwrap();
+        assert!(load_project(&path_text).unwrap_err().contains("MAJOR.MINOR.PATCH"));
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
     fn new_project_builds_html_and_copies_static_assets() {
         let path = temp_project_path();
         let path_text = path.to_string_lossy().to_string();
@@ -304,11 +354,18 @@ mod tests {
         let project = load_project(&path_text).unwrap();
         let index = build_project(&project).unwrap();
         assert!(index.exists());
+        assert_eq!(project.name, path.file_name().unwrap().to_string_lossy());
+        assert_eq!(project.version, "0.1.0");
+        assert_eq!(project.description, "A CS project");
         assert!(project.output.join("styles/site.css").exists());
         assert!(project.output.join("images/cs-mark.svg").exists());
         let html = fs::read_to_string(index).unwrap();
         assert!(html.contains("<link rel=\"stylesheet\""));
         assert!(html.contains("/images/cs-mark.svg"));
+        let source = fs::read_to_string(path.join("src/main.cs")).unwrap();
+        assert!(source.contains("fijo title"));
+        assert!(source.contains("mostrar page(title, content)"));
+        assert!(source.contains("h1(\"Bienvenido a CS\")"));
         fs::remove_dir_all(path).unwrap();
     }
 }
