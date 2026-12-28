@@ -192,7 +192,7 @@ A language-level sandbox is not enough for remote multi-tenant execution. Use op
 
 The first usable integration should be local:
 
-1. expose the compiler through a stable Rust library;
+1. extend and stabilize the new reusable Rust compiler library;
 2. expose a small local project API;
 3. implement local MCP tools for capability discovery, file operations, validation and builds;
 4. keep all projects in a user-approved workspace;
