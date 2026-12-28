@@ -671,6 +671,57 @@ print(bundle.answer())
     }
 
     #[test]
+    fn allows_selective_imports_from_the_same_module_in_separate_statements() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/math.cs"), r#"
+public fn add(a: number, b: number) -> number {
+    return a + b
+}
+public fn double(value: number) -> number {
+    return value * 2
+}
+public fn subtract(a: number, b: number) -> number {
+    return a - b
+}
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import { add } from "math"
+import { double } from "math"
+print(add(20, 22))
+print(double(21))
+"#).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        typecheck::check(&program).unwrap();
+        assert_eq!(runtime::run(&program).unwrap(), vec!["42", "42"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rejects_public_functions_that_were_not_selected() {
+        let root = temp_root();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/math.cs"), r#"
+public fn add(a: number, b: number) -> number {
+    return a + b
+}
+public fn subtract(a: number, b: number) -> number {
+    return a - b
+}
+"#).unwrap();
+        fs::write(root.join("src/main.cs"), r#"
+import { add } from "math"
+print(subtract(22, 20))
+"#).unwrap();
+
+        let program = load_within(&root.join("src/main.cs"), &root).unwrap();
+        let error = typecheck::check(&program).unwrap_err();
+        assert!(error.contains("undefined function 'subtract'"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn rejects_selective_imports_of_private_functions() {
         let root = temp_root();
         fs::create_dir_all(root.join("src")).unwrap();
