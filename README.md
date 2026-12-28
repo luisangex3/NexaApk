@@ -36,7 +36,7 @@ Implemented:
 - File/line/column diagnostics with source excerpts and caret markers for located lexer/parser errors
 - Automated tests for language behavior, HTML generation, project building and path validation
 
-**Important:** CS 0.8.22 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. AI-assisted project generation is documented as a future workflow in [the AI project-generation design](docs/AI_CODEGEN.md); it is not integrated yet.
+**Important:** CS 0.8.22 is still an interpreter, not a native optimizing compiler. Explicit annotations are checked before execution; unannotated parameters remain dynamic (`any`), while custom function return types are inferred when their return paths provide enough information. Conflicting paths and unresolved recursive cycles remain dynamic. Generic collection annotations are supported for arrays and string-keyed maps. CS is not yet a full-stack web framework; native code generation (the IR is an early stage and not yet a complete typed SSA representation), HTTP APIs, async I/O, databases and bot SDKs remain future work. AI-assisted project generation is documented as a future workflow in [the AI project-generation design](docs/AI_CODEGEN.md); it is not integrated yet. The broader platform plans are documented in [Platform Architecture](docs/PLATFORM_ARCHITECTURE.md), [CS Engine](docs/CS_ENGINE.md) and [CS AI API](docs/CS_AI_API.md).
 
 ## A first program
 
@@ -106,4 +106,4 @@ Start with [the beginner guide](docs/GUIA_RAPIDA.md). For the full reference, se
 
 ## Performance roadmap
 
-The current runtime is intentionally small and dependency-free. The first IR lowering pass is available through `cs ir`; complete semantic type propagation, native compilation, memory-safety rules and reproducible performance benchmarks are planned separately; CS is not yet being marketed as faster than Rust, C or Go.
+The current runtime is intentionally small and does not require an external hosted service for the local workflow. The first IR lowering pass is available through `cs ir`; complete semantic type propagation, native compilation, memory-safety rules and reproducible performance benchmarks are planned separately; CS is not yet being marketed as faster than Rust, C or Go.
