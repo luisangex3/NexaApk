@@ -43,6 +43,17 @@ internal class StreamUpdate(
 )
 
 /**
+ * A stream accepted by the endpoint can only be resumed from text the client
+ * actually received. Partial tool-call deltas are never replayed: doing so could
+ * run a tool twice or with incomplete arguments.
+ */
+internal fun canResumeAcceptedStream(
+    accepted: Boolean,
+    hasPartialText: Boolean,
+    hasPartialToolCalls: Boolean,
+): Boolean = accepted && hasPartialText && !hasPartialToolCalls
+
+/**
  * Runs one reply: streams a completion, runs any tools it calls and streams
  * again until the model answers, publishing to the caller at a bounded rate,
  * and rejoins reply and trace once at the end.
@@ -130,8 +141,10 @@ internal class StreamController(
          */
         after: Deferred<Unit>? = null,
         /**
-         * How a request the endpoint failed before accepting is sent again. One
-         * that fails mid-reply is not: the text so far stands.
+         * How many transient failures to recover from. Before acceptance the
+         * exact request is retried; after acceptance, only a text-only partial
+         * reply can be resumed as an assistant prefix. Tool-call streams are
+         * never replayed after acceptance.
          */
         retry: Retry.Policy = Retry.Policy(),
         onUpdate: (StreamUpdate) -> Unit,
@@ -190,11 +203,13 @@ internal class StreamController(
                 // building the request, which reads and base64-encodes every
                 // attachment.
                 var attempt = 0
+                var attemptText = pendingText
+                var attemptCalls = pendingCalls
                 while (true) {
                     val accepted = AtomicBoolean(false)
                     failure = withContext(Dispatchers.IO) {
                         var caught: Throwable? = null
-                        client.streamChat(config, conversation, offered, pendingText, pendingCalls, onAccepted = {
+                        client.streamChat(config, conversation, offered, attemptText, attemptCalls, onAccepted = {
                             accepted.set(true)
                             if (setRetry(0, null, gen)) pending.trySend(Unit)
                         })
@@ -211,12 +226,35 @@ internal class StreamController(
                         caught
                     }
                     val failed = failure ?: break
-                    if (accepted.get() || attempt >= retry.retries || !Retry.isRetryable(failed)) break
+                    val wasAccepted = accepted.get()
+                    val canResume = if (!wasAccepted) {
+                        true
+                    } else {
+                        synchronized(lock) {
+                            canResumeAcceptedStream(
+                                accepted = true,
+                                hasPartialText = content.length > roundStart,
+                                hasPartialToolCalls = deltas.isNotEmpty(),
+                            )
+                        }
+                    }
+                    if (!canResume || attempt >= retry.retries || !Retry.isRetryable(failed)) break
                     attempt++
                     if (setRetry(attempt, failed, gen)) pending.trySend(Unit)
                     delay(Retry.delayMs(attempt, failed, retry))
-                    // The time to the first token is the accepted request's, not the wait's.
-                    synchronized(lock) { startedAt = clock() }
+                    // A mid-stream disconnect resumes from exactly the text
+                    // already received. Re-sending the full assistant prefix
+                    // asks compatible models to continue without duplicating
+                    // the visible part. Tool calls are excluded above.
+                    synchronized(lock) {
+                        if (wasAccepted) {
+                            attemptText = content.toString()
+                            attemptCalls = calls.toMap()
+                            promptChars = conversation.sumOf { it.content.length } + attemptText.length
+                        }
+                        // The time to the first token is the accepted request's, not the wait's.
+                        startedAt = clock()
+                    }
                 }
                 if (failure != null) break
 
