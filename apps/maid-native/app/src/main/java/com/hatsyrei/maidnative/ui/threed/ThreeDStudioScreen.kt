@@ -377,7 +377,9 @@ fun ThreeDStudioScreen(
                                     runCatching {
                                         val key = keyInput.ifBlank { apiKey }
                                         val photoUrls = selectedPhotos.map { uri ->
-                                            val (bytes, contentType) = readPhoto(context.contentResolver, uri)
+                                            val (bytes, contentType) = withContext(Dispatchers.IO) {
+                                                readPhoto(context.contentResolver, uri)
+                                            }
                                             client.uploadPhoto(bytes, contentType, key)
                                         }
                                         client.generate(
