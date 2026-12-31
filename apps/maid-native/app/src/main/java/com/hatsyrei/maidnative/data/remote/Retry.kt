@@ -18,6 +18,7 @@ import kotlin.random.Random
  */
 object Retry {
     const val MAX = 5
+    const val DEFAULT_RETRIES = 2
 
     /** Stops offered for [Policy.firstWaitMs] and [Policy.maxWaitMs]. */
     val FIRST_WAITS = listOf(250L, 500L, 1_000L, 2_000L, 3_000L, 5_000L, 10_000L)
@@ -34,7 +35,7 @@ object Retry {
      * waits [firstWaitMs] every time instead of doubling up to [maxWaitMs].
      */
     data class Policy(
-        val retries: Int = 0,
+        val retries: Int = DEFAULT_RETRIES,
         val firstWaitMs: Long? = null,
         val maxWaitMs: Long? = null,
         val fixed: Boolean = false,
