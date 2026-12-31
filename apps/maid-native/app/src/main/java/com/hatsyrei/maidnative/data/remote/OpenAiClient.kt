@@ -29,6 +29,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
@@ -86,6 +87,15 @@ class HttpStatusException(
 }
 
 /**
+ * Add Bearer auth only when the user supplied a key. Local OpenAI-compatible
+ * servers commonly run without authentication and may reject a synthetic token.
+ */
+internal fun Request.Builder.applyBearerToken(apiKey: String): Request.Builder {
+    val token = apiKey.trim()
+    return if (token.isEmpty()) this else header("Authorization", "Bearer $token")
+}
+
+/**
  * OpenAI-compatible client (models + streaming chat completions). Replaces the
  * `openai` npm SDK over `expo/fetch`.
  */
@@ -96,8 +106,13 @@ open class OpenAiClient {
     // not be cut off mid-generation). Connect is still bounded so an
     // unreachable host fails fast instead of holding the radio awake.
     private val streamClient = Http.client.newBuilder()
-        .connectTimeout(5, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        // Large image/audio uploads on mobile data need more than OkHttp's
+        // short default write timeout. Streaming reads remain unlimited.
+        .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         // OkHttp follows an https -> http redirect by default. It strips the
         // Authorization header on the scheme change, but the request BODY —
         // the conversation and any attached images — would still go out in the
@@ -113,8 +128,17 @@ open class OpenAiClient {
     // connection could hang the request — and keep the socket/radio awake —
     // indefinitely.
     private val client = streamClient.newBuilder()
-        .readTimeout(5, TimeUnit.SECONDS)
-        .callTimeout(5, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .build()
+
+    // /props is optional capability detection. Keep it short so an unsupported
+    // endpoint never holds up the model list for the full /models timeout.
+    private val propsClient = client.newBuilder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .callTimeout(4, TimeUnit.SECONDS)
         .build()
 
     // Base URLs whose models list identified a server that honours
@@ -163,7 +187,7 @@ open class OpenAiClient {
         val base = normalize(config.baseURL)
         val request = Request.Builder()
             .url("$base/models")
-            .applyAuth(config.apiKey)
+            .applyBearerToken(config.apiKey)
             .get()
             .build()
         val entries = client.newCall(request).execute().use { response ->
@@ -226,11 +250,11 @@ open class OpenAiClient {
     private fun fetchProps(base: String, apiKey: String): Modalities? {
         val request = Request.Builder()
             .url("${base.removeSuffix("/v1")}/props")
-            .applyAuth(apiKey)
+            .applyBearerToken(apiKey)
             .get()
             .build()
         return runCatching {
-            client.newCall(request).execute().use { response ->
+            propsClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
                 val modalities = JSONObject(boundedBody(response))
                     .optJSONObject("modalities") ?: return@use null
@@ -272,14 +296,22 @@ open class OpenAiClient {
         onAccepted: () -> Unit = {},
     ): Flow<StreamEvent> = callbackFlow {
         val base = normalize(config.baseURL)
-        val body = buildBody(config, messages, tools, pendingText, pendingCalls, parameters, base in thinkingControl)
+        val thinkingControlEnabled = base in thinkingControl
+        val body = buildBody(
+            config, messages, tools, pendingText, pendingCalls, parameters, thinkingControlEnabled,
+        )
         val request = Request.Builder()
             .url("$base/chat/completions")
-            .applyAuth(config.apiKey)
+            .applyBearerToken(config.apiKey)
             .post(body)
             .build()
+        val eventFactory = EventSources.createFactory(streamClient)
+        val activeSources = ConcurrentHashMap.newKeySet<EventSource>()
+        var streamOptionsFallbackAttempted = false
 
         val listener = object : EventSourceListener() {
+            private val accepted = AtomicBoolean(false)
+
             // Only the inline-tag path needs scanning; a backend that fills the
             // dedicated field has already done this work for us.
             private val scanner = Reasoning.Scanner()
@@ -289,7 +321,10 @@ open class OpenAiClient {
                 trySend(StreamEvent.Text(chunk))
             }
 
-            override fun onOpen(eventSource: EventSource, response: okhttp3.Response) = onAccepted()
+            override fun onOpen(eventSource: EventSource, response: okhttp3.Response) {
+                accepted.set(true)
+                onAccepted()
+            }
 
             override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
                 if (data == "[DONE]") {
@@ -348,19 +383,43 @@ open class OpenAiClient {
             }
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: okhttp3.Response?) {
+                // Some OpenAI-compatible servers reject the optional usage extension.
+                // Retry once without it, but only before the server accepts the stream.
+                val detail = response?.let { HttpStatusException.detailOf(errorBody(it)) }
+                if (
+                    response != null &&
+                    response.code == 400 &&
+                    !accepted.get() &&
+                    !streamOptionsFallbackAttempted &&
+                    rejectsStreamOptions(detail)
+                ) {
+                    streamOptionsFallbackAttempted = true
+                    response.close()
+                    val fallbackBody = buildBody(
+                        config, messages, tools, pendingText, pendingCalls, parameters,
+                        thinkingControlEnabled, includeUsage = false,
+                    )
+                    val fallbackRequest = request.newBuilder().post(fallbackBody).build()
+                    activeSources += eventFactory.newEventSource(fallbackRequest, this)
+                    return
+                }
+
                 // The body is still open here.
                 close(
                     t ?: HttpStatusException(
                         response?.code,
-                        response?.let { HttpStatusException.detailOf(errorBody(it)) },
+                        detail,
                         response?.let { HttpStatusException.retryAfterOf(it.headers) },
                     ),
                 )
             }
         }
 
-        val eventSource = EventSources.createFactory(streamClient).newEventSource(request, listener)
-        awaitClose { eventSource.cancel() }
+        activeSources += eventFactory.newEventSource(request, listener)
+        awaitClose {
+            activeSources.forEach { it.cancel() }
+            activeSources.clear()
+        }
     }
 
     /**
@@ -413,6 +472,7 @@ open class OpenAiClient {
         pendingCalls: ToolCalls,
         parameters: Map<String, Any?>,
         thinkingControl: Boolean,
+        includeUsage: Boolean = true,
     ): RequestBody {
         val history = ArrayList<Turn>(messages.size)
         for (m in messages) {
@@ -478,12 +538,12 @@ open class OpenAiClient {
         val payload = JSONObject()
             .put("model", config.model)
             .put("stream", true)
-            // Asks for the trailing usage chunk that the Properties dialog's
-            // token counts come from. Unlike `chat_template_kwargs` below this
-            // is part of the OpenAI spec proper, so it is sent unconditionally;
-            // a server that ignores it simply never sends the chunk, and the
-            // stats then read as unknown.
-            .put("stream_options", JSONObject().put("include_usage", true))
+        // Optional per OpenAI streaming extensions are not supported by every
+        // compatible server. streamChat retries once without this field on a
+        // precise HTTP 400 "unsupported parameter" response.
+        if (includeUsage) {
+            payload.put("stream_options", JSONObject().put("include_usage", true))
+        }
         // `chat_template_kwargs` is the llama.cpp / vLLM spelling, and is sent
         // in both directions on purpose: a server started with reasoning off (or
         // a models.ini entry that disables it) only turns thinking back on if
@@ -543,11 +603,6 @@ open class OpenAiClient {
         val source = response.body.source()
         if (source.request(JSON_BODY_BYTES + 1)) throw IOException("Response is larger than ${JSON_BODY_BYTES shr 20} MiB")
         return source.buffer.readUtf8()
-    }
-
-    private fun Request.Builder.applyAuth(apiKey: String): Request.Builder {
-        val key = apiKey.ifEmpty { "local-openai-compatible" }
-        return header("Authorization", "Bearer $key")
     }
 
     private class Turn(
@@ -699,6 +754,16 @@ open class OpenAiClient {
     private fun normalize(baseURL: String): String = baseURL.trimEnd('/')
 
     companion object {
+        /** True only for explicit errors that identify stream_options as unsupported. */
+        internal fun rejectsStreamOptions(detail: String?): Boolean {
+            val message = detail?.lowercase() ?: return false
+            if ("stream_options" !in message) return false
+            return listOf(
+                "unsupported", "not supported", "does not support", "unknown",
+                "unrecognized", "extra field", "extra input", "invalid parameter",
+            ).any(message::contains)
+        }
+
         // `owned_by` values of servers that honour
         // `chat_template_kwargs.enable_thinking`. Anything else is treated as a
         // strict OpenAI-compatible endpoint, where the argument would 400.
