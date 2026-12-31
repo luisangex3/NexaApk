@@ -334,6 +334,24 @@ class ThreeWsClient {
             callStudioTool("get_job", JSONObject().put("job_id", jobId), apiKey)
         }
 
+    suspend fun waitForStudioJob(
+        jobId: String,
+        apiKey: String,
+        onUpdate: (JSONObject) -> Unit = {},
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(jobId.isNotBlank())
+        var latest = JSONObject().put("status", "pending").put("job_id", jobId)
+        repeat(MAX_STUDIO_JOB_POLLS) {
+            delay(STUDIO_JOB_POLL_MS)
+            latest = callStudioTool("get_job", JSONObject().put("job_id", jobId), apiKey)
+            onUpdate(latest)
+            when (latest.optString("status").lowercase()) {
+                "done", "failed", "error" -> return@withContext latest
+            }
+        }
+        latest
+    }
+
     private fun callStudioTool(name: String, args: JSONObject, apiKey: String): JSONObject {
         if (apiKey.isBlank()) throw ThreeWsException("Añade tu API Key de three.ws.")
         return callStudioRpc(
@@ -474,6 +492,8 @@ class ThreeWsClient {
     companion object {
         const val BASE_URL = "https://three.ws"
         private const val MAX_POLLS = 180
+        private const val MAX_STUDIO_JOB_POLLS = 90
+        private const val STUDIO_JOB_POLL_MS = 4_000L
         private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
         private val PHOTO_SUBJECTS = setOf("product", "object", "artwork", "character_design", "place_or_scene")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
