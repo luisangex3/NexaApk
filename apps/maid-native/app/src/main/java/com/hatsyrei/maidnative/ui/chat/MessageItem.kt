@@ -328,11 +328,18 @@ internal fun MessageItem(
                 )
             }
         }
-        MessageHeader(
-            name = if (isUser) userName else assistantName,
-            avatar = if (isUser) userAvatar else assistantAvatar,
-            controls = { BranchControls(siblingIndex, siblingCount, busy, onPrevBranch, onNextBranch) },
-        )
+        // Keep the transcript visually close to ChatGPT: no repeated name/avatar
+        // row above every turn. Branch navigation remains available when a reply
+        // has alternate versions.
+        if (!isUser && siblingCount > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BranchControls(siblingIndex, siblingCount, busy, onPrevBranch, onNextBranch)
+            }
+        }
         val attachments = node.attachments
         if (attachments.isNotEmpty()) {
             AttachmentStrip(
