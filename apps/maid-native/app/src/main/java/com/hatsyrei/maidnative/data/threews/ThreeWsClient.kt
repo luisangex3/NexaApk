@@ -97,8 +97,8 @@ class ThreeWsClient {
                 .header("Authorization", "Bearer ${apiKey.trim()}")
                 .post(requestBody)
                 .build()
-            val signed = executeJson(signRequest).optJSONObject("data")
-                ?: executeJsonFallback(signRequest)
+            val signedResponse = executeJson(signRequest)
+            val signed = signedResponse.optJSONObject("data") ?: signedResponse
             val uploadUrl = signed.optString("upload_url").ifBlank { signed.optString("uploadUrl") }
             val publicUrl = signed.optString("public_url").ifBlank { signed.optString("publicUrl") }
             checkedHttpsUrl(uploadUrl)
@@ -115,17 +115,6 @@ class ThreeWsClient {
             }
             publicUrl
         }
-
-    private fun executeJsonFallback(request: Request): JSONObject {
-        return Http.client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
-            if (!response.isSuccessful) {
-                throw ThreeWsException(errorMessage(json, "Error HTTP ${response.code} al solicitar la subida."), response.code)
-            }
-            json
-        }
-    }
 
     suspend fun generate(
         prompt: String,
@@ -146,7 +135,7 @@ class ThreeWsClient {
         if (tier !in setOf("draft", "standard")) {
             throw ThreeWsException("Selecciona una calidad gratuita válida.")
         }
-        if (imageUrls.isNotEmpty() && photoSubject !in PHOTO_SUBJECTS) {
+        if (imageUrls.isNotEmpty() && (photoSubject == null || photoSubject !in PHOTO_SUBJECTS)) {
             throw ThreeWsException("Selecciona qué muestran las fotos.")
         }
         val body = JSONObject()
