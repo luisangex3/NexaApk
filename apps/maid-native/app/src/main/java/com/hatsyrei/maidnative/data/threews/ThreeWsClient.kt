@@ -356,7 +356,7 @@ class ThreeWsClient {
             .put("poly_budget", polyBudget)
             .put("lod_count", lodCount)
             .put("texture_size", textureSize)
-        callStudioTool("make_game_ready", args, apiKey)
+        runModelTool("make_game_ready", args, apiKey)
     }
 
     suspend fun makeTurntable(
@@ -372,7 +372,7 @@ class ThreeWsClient {
             .put("glb_url", glbUrl)
             .put("aspect", aspect)
             .put("seconds", seconds)
-        callStudioTool("make_turntable", args, apiKey)
+        runModelTool("make_turntable", args, apiKey)
     }
 
     /**
@@ -420,7 +420,10 @@ class ThreeWsClient {
         }
         if (!args.has("glb_url") && properties.has("glb_url")) args.put("glb_url", glbUrl)
         if (!args.has("model_url") && properties.has("model_url")) args.put("model_url", glbUrl)
-        callStudioTool("rig_and_animate", args, apiKey)
+        if (properties.has("idempotency_key")) {
+            args.put("idempotency_key", UUID.randomUUID().toString())
+        }
+        runModelTool("rig_and_animate", args, apiKey)
     }
 
     suspend fun getStudioJob(jobId: String, apiKey: String): JSONObject =
