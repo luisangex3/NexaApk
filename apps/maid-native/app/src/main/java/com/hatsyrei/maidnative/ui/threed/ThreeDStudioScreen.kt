@@ -72,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,6 +100,49 @@ fun ThreeDStudioScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
     var pendingDownload by remember { mutableStateOf<ThreeWsModel?>(null) }
+    var studioBusyLabel by remember { mutableStateOf<String?>(null) }
+    var studioResultLabel by remember { mutableStateOf<String?>(null) }
+    var studioResult by remember { mutableStateOf<JSONObject?>(null) }
+
+    fun startStudioAction(
+        label: String,
+        action: suspend (String) -> JSONObject,
+    ) {
+        if (studioBusyLabel != null) return
+        val activeKey = keyInput.ifBlank { apiKey }
+        if (activeKey.isBlank()) {
+            errorMessage = "Guarda primero tu API Key de three.ws."
+            return
+        }
+        studioBusyLabel = label
+        errorMessage = null
+        studioResult = null
+        studioResultLabel = null
+        scope.launch {
+            runCatching {
+                val first = action(activeKey)
+                val jobId = first.optString("job_id").ifBlank { first.optString("jobId") }
+                if (jobId.isNotBlank()) client.waitForStudioJob(jobId, activeKey) else first
+            }.onSuccess { result ->
+                studioResult = result
+                studioResultLabel = label
+                val newGlb = findHttpsUrl(result, setOf("glb_url", "glbUrl", "model_url"))
+                if (!newGlb.isNullOrBlank() && newGlb != model?.glbUrl) {
+                    model = model?.copy(
+                        glbUrl = newGlb,
+                        downloadUrl = newGlb,
+                        viewerUrl = null,
+                        rigged = label.contains("rig", ignoreCase = true) ||
+                            label.contains("anim", ignoreCase = true),
+                    )
+                    inspection = runCatching { client.inspect(newGlb) }.getOrNull()
+                }
+            }.onFailure { failure ->
+                errorMessage = failure.message ?: "No se pudo completar $label."
+            }
+            studioBusyLabel = null
+        }
+    }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 6),
@@ -480,6 +524,144 @@ fun ThreeDStudioScreen(
                                 runCatching { context.startActivity(Intent.createChooser(share, "Compartir modelo 3D")) }
                             }) { Text("Compartir ↗") }
                         }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Herramientas para videojuegos",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Prepara el modelo para tu motor, crea un esqueleto y genera un giro 360° para presentarlo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = studioBusyLabel == null,
+                                onClick = {
+                                    startStudioAction("Paquete Godot") { key ->
+                                        client.makeGameReady(
+                                            glbUrl = generated.downloadUrl,
+                                            apiKey = key,
+                                            engine = "godot",
+                                            polyBudget = 6000,
+                                            lodCount = 3,
+                                            textureSize = 1024,
+                                        )
+                                    }
+                                },
+                            ) {
+                                if (studioBusyLabel == "Paquete Godot") {
+                                    CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.size(8.dp))
+                                }
+                                Text("Preparar para Godot")
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(
+                                    modifier = Modifier.weight(1f),
+                                    enabled = studioBusyLabel == null,
+                                    onClick = {
+                                        startStudioAction("Rig y animación") { key ->
+                                            client.rigAndAnimate(generated.downloadUrl, key)
+                                        }
+                                    },
+                                ) {
+                                    if (studioBusyLabel == "Rig y animación") {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else Text("Rig + animar")
+                                }
+                                FilledTonalButton(
+                                    modifier = Modifier.weight(1f),
+                                    enabled = studioBusyLabel == null,
+                                    onClick = {
+                                        startStudioAction("Vídeo 360°") { key ->
+                                            client.makeTurntable(
+                                                glbUrl = generated.downloadUrl,
+                                                apiKey = key,
+                                                aspect = "landscape",
+                                                seconds = 5,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    if (studioBusyLabel == "Vídeo 360°") {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else Text("Vídeo 360°")
+                                }
+                            }
+                            studioBusyLabel?.let { label ->
+                                Surface(
+                                    color = Color(0xFF151515),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        Text(
+                                            "$label · procesando en three.ws",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            studioResult?.let { result ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF171717)),
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            studioResultLabel ?: "Resultado",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        val status = result.optString("status").ifBlank { "completed" }
+                                        Text("Estado: $status", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        val detail = result.optString("message")
+                                            .ifBlank { result.optString("summary") }
+                                            .ifBlank { result.optString("remedy") }
+                                        if (detail.isNotBlank()) {
+                                            Text(detail, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        val zip = findHttpsUrl(result, setOf("zip_url", "archive_url", "download_url"))
+                                        val mp4 = findHttpsUrl(result, setOf("mp4_url", "video_url"))
+                                        val gif = findHttpsUrl(result, setOf("gif_url"))
+                                        val glb = findHttpsUrl(result, setOf("glb_url", "glbUrl", "model_url"))
+                                        zip?.let { url ->
+                                            TextButton(onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }) { Text("Descargar paquete del motor ↗") }
+                                        }
+                                        mp4?.let { url ->
+                                            TextButton(onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }) { Text("Ver vídeo 360° ↗") }
+                                        }
+                                        gif?.let { url ->
+                                            TextButton(onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }) { Text("Ver GIF ↗") }
+                                        }
+                                        glb?.let { url ->
+                                            TextButton(onClick = {
+                                                model = generated.copy(
+                                                    glbUrl = url,
+                                                    downloadUrl = url,
+                                                    viewerUrl = null,
+                                                    rigged = true,
+                                                )
+                                            }) { Text("Usar GLB riggeado ↻") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         generated.arUrl?.let { link ->
                             FilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = {
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
@@ -512,6 +694,30 @@ fun ThreeDStudioScreen(
     }
 }
 
+
+private fun findHttpsUrl(json: JSONObject, preferredKeys: Set<String>): String? {
+    for (key in preferredKeys) {
+        val value = json.optString(key)
+        if (value.startsWith("https://") && runCatching { Uri.parse(value).host?.isNotBlank() == true }.getOrDefault(false)) {
+            return value
+        }
+    }
+    val iterator = json.keys()
+    while (iterator.hasNext()) {
+        val key = iterator.next()
+        val value = json.opt(key)
+        when (value) {
+            is JSONObject -> findHttpsUrl(value, preferredKeys)?.let { return it }
+            is org.json.JSONArray -> {
+                for (index in 0 until value.length()) {
+                    val child = value.optJSONObject(index) ?: continue
+                    findHttpsUrl(child, preferredKeys)?.let { return it }
+                }
+            }
+        }
+    }
+    return null
+}
 
 private fun readPhoto(resolver: ContentResolver, uri: Uri): Pair<ByteArray, String> {
     val rawType = resolver.getType(uri)?.substringBefore(";")?.lowercase()
