@@ -39,7 +39,7 @@ jobs:
 
       - name: Install Android SDK components
         run: |
-          sdkmanager "platforms;android-37-ext2" "ndk;27.1.12297006"
+          sdkmanager "platforms;android-37.2" "ndk;27.1.12297006"
           yes | sdkmanager --licenses
 
       - name: Run unit tests
