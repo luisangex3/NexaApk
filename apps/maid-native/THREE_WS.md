@@ -1,73 +1,88 @@
 # Integración three.ws
 
-La app integra tres.ws para modelado 3D desde Android y producción de recursos para videojuegos. Las llamadas se realizan directamente desde el teléfono a los servidores oficiales de three.ws.
+La app integra la API oficial **3D Studio for Teams** de three.ws para crear modelos 3D desde Android y preparar recursos para videojuegos.
 
-## Generación de modelos
+## API y autenticación
 
-- Estado del servicio: GET `https://three.ws/api/forge?status=1`.
-- Generación de texto/fotos: POST `https://three.ws/api/forge`.
-- Estado de trabajos Forge: GET `https://three.ws/api/forge?job=<job_id>`.
-- Subida de referencias: POST `https://three.ws/api/forge-upload` para obtener una URL temporal, seguido de PUT a la URL firmada.
-- Inspección GLB: GET `https://three.ws/api/3d/inspect?url=<encoded_glb_url>`.
+Servidor MCP remoto:
 
-La generación usa `Authorization: Bearer <API_KEY>` y los tiers `draft` o `standard`. La app envía una clave de idempotencia por solicitud para reducir duplicados accidentales.
+`https://three.ws/api/mcp-studio/teams`
 
-### Texto a 3D
+Se utiliza JSON-RPC 2.0 por HTTP POST con estas cabeceras:
 
-El cuerpo incluye `prompt`, `tier` y `output_format: "glb"`.
+- `Authorization: Bearer <API_KEY>`
+- `Content-Type: application/json`
+- `Accept: application/json, text/event-stream`
 
-### Imagen a 3D
+La clave se crea en el panel de three.ws como clave de agente y se guarda cifrada en Android Keystore dentro de Maid Native.
 
-La galería permite seleccionar hasta seis fotos del mismo objeto (frontal primero, luego laterales/trasera). Formatos admitidos: JPG, PNG y WebP; máximo 8 MiB por foto.
+## Herramientas oficiales
 
-El flujo es:
+- `create_model`: genera un GLB texturizado desde texto, entre 1 y 6 fotos o un boceto con descripción. La app implementa texto y fotos.
+- `get_photo_upload_url`: entrega una URL PUT de un solo uso y una URL pública temporal para cada foto.
+- `get_job`: consulta trabajos asíncronos. Cuando terminan devuelve el GLB, viewer, AR, imagen de vista previa y estadísticas.
+- `make_game_ready`: optimiza polígonos, LOD y texturas para Godot, Unity, Unreal o three.js.
+- `rig_and_animate`: auto-rig y aplicación de un movimiento de la biblioteca de 113 clips.
+- `make_turntable`: crea un vídeo MP4 y GIF de giro 360°.
 
-1. Solicitar una URL de subida temporal con `content_type` y `size_bytes`.
-2. Subir los bytes mediante PUT firmado.
-3. Enviar las URLs públicas temporales como `image_urls` junto con `photo_subject`.
-4. three.ws procesa el trabajo y elimina las referencias temporales una vez finalizada la generación.
+La aplicación descubre el esquema de `rig_and_animate` mediante `tools/list` antes de invocarlo. Las tareas asíncronas se consultan con `get_job`.
 
-Categorías admitidas: `product`, `object`, `artwork`, `character_design` y `place_or_scene`. La ruta de fotos no admite fotografías de personas reales; para personajes se deben usar diseños de personaje, ilustraciones o concept art.
+## Texto a 3D
 
-## Visor y archivos
+La herramienta `create_model` utiliza:
+
+- `prompt`: descripción de un único objeto, entre 3 y 1000 caracteres.
+- `quality`: `draft` o `standard` desde la app. `high` puede consumir créditos y no se ofrece en el selector.
+- `idempotency_key`: clave única para evitar duplicar una generación al reintentar la misma solicitud.
+
+Draft y Standard son las calidades gratuitas publicadas por Forge. La calidad solo se envía en solicitudes de texto; el servicio determina el motor de las solicitudes basadas en fotos.
+
+## Imagen a 3D
+
+La galería permite seleccionar hasta seis vistas del mismo objeto (frontal primero, luego laterales y trasera). Formatos admitidos: JPG, PNG y WebP; máximo 8 MiB por imagen.
+
+Flujo implementado:
+
+1. Llamar a `get_photo_upload_url` con `content_type` y `size_bytes`.
+2. Subir los bytes mediante PUT a la URL firmada.
+3. Pasar las URLs resultantes en `photo_urls` y elegir `photo_subject`.
+4. Llamar a `create_model`; al terminar, three.ws elimina las fotos temporales.
+
+Categorías admitidas: `product`, `object`, `artwork`, `character_design` y `place_or_scene`. No se admiten fotografías de personas reales; para personajes se usan diseños, ilustraciones o concept art.
+
+## Visor y descargas
 
 - El GLB se previsualiza con `<model-viewer>` dentro de Android WebView.
-- Arrastrar permite orbitar; pellizcar permite acercar/alejar.
+- Arrastrar permite orbitar; pellizcar permite acercar o alejar.
 - El visor se puede ampliar a pantalla completa.
-- El GLB se descarga mediante Android Storage Access Framework; la persona elige ubicación y nombre.
+- El GLB se descarga mediante Android Storage Access Framework; el usuario elige ubicación y nombre.
 - Se puede compartir el enlace del visor.
-- La inspección muestra validez, tamaño, triángulos, vértices, texturas, animaciones, skins/articulaciones, errores y advertencias cuando esos datos están disponibles.
+- La inspección muestra validez, tamaño, triángulos, vértices, texturas, animaciones, articulaciones, errores y advertencias cuando los datos están disponibles.
 
-## Herramientas 3D para videojuegos
+## Herramientas para videojuegos
 
-La app utiliza el servidor MCP gratuito de 3D Studio for Teams:
+- **Preparar para Godot**: solicita malla optimizada, presupuesto de triángulos, LOD y textura de 1024 px; el motor devuelve notas de importación y archivos cuando están disponibles.
+- **Rig + animar**: descubre el esquema del servicio y solicita auto-rig y movimiento disponible.
+- **Vídeo 360°**: produce MP4 y GIF. El render puede quedar en cola; la app consulta el job y presenta los enlaces cuando finaliza.
 
-`POST https://three.ws/api/mcp-studio/teams`
+## Seguridad y privacidad
 
-Cabeceras: `Authorization: Bearer <API_KEY>`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`.
+- La API Key se cifra localmente mediante Android Keystore.
+- La clave de three.ws está separada de las credenciales de chat y solo se envía a three.ws.
+- Las URLs de modelos y visores se validan como HTTPS.
+- Las fotos subidas mediante el enlace temporal se eliminan cuando termina el trabajo; si el trabajo no se completa, three.ws indica que las referencias temporales se purgan después de un periodo de expiración.
 
-Las operaciones usan JSON-RPC 2.0 (`tools/call`):
+## Límites gratuitos
 
-- `make_game_ready`: crea una versión optimizada para Godot (presupuesto de polígonos, LOD y textura). El servidor devuelve el paquete/archivos y notas de importación cuando están disponibles.
-- `rig_and_animate`: descubre primero el esquema vivo de la herramienta y solicita auto-rig más un movimiento de la biblioteca cuando el servicio lo admite.
-- `make_turntable`: crea un vídeo MP4 y un GIF de giro 360°.
-- `get_job`: consulta trabajos asíncronos iniciados por esas operaciones.
+El servidor MCP de 3D Studio for Teams es gratuito, pero no ilimitado. Las cuotas publicadas por workspace son:
 
-Las tareas largas se consultan mediante `get_job`; no se inicia de nuevo el trabajo mientras exista un `job_id` pendiente.
+- 25 modelos nuevos o regenerados al día.
+- 120 resultados de herramientas al día (game-ready, imprimibles, posters, turntables, rig & animate y ciertos estilos).
+- 60 enlaces de subida de fotos al día.
+- También existe un límite global compartido para la generación de modelos en toda la plataforma.
 
-## Seguridad
-
-- La API Key se cifra localmente mediante el mecanismo Android Keystore utilizado por Maid Native.
-- La clave de three.ws se guarda separada de las credenciales de chat y se envía solo a `three.ws`.
-- Las URLs devueltas se validan como HTTPS antes de mostrarlas o abrirlas.
-- La subida de fotos se limita a seis imágenes por generación y 8 MiB por imagen.
-
-## Límites y disponibilidad
-
-La generación depende de una cuenta gratuita de three.ws, del estado de sus motores y de los límites de uso aplicados por el proveedor. La aplicación consulta la disponibilidad y presenta los errores del servicio. No anuncia generación ilimitada.
-
-Las funciones de mayor calidad, proveedores externos o herramientas que no pertenezcan al servidor gratuito pueden tener coste. La app no invoca deliberadamente los endpoints de pago `/api/mcp-3d` ni el sistema x402.
+La app no llama deliberadamente a los endpoints de pago `/api/mcp-3d`, a motores externos ni al sistema x402. Las cuotas y disponibilidad pueden cambiar según el proveedor.
 
 ## Build
 
-El proyecto Android está dentro de este directorio. Consulta `ANDROID_SETUP.md` para abrirlo y compilarlo en Android Studio.
+El proyecto Android está en este directorio. Consulta `ANDROID_SETUP.md` para abrirlo y compilarlo en Android Studio.
