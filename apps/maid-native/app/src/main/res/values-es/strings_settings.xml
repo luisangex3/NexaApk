@@ -7,7 +7,7 @@
     <string name="settings_allow_http_chip">Permitir HTTP</string>
     <string name="retry_title">Reintentos</string>
     <string name="retry_count">Cantidad de reintentos</string>
-    <string name="retry_count_summary">Volver a enviar una solicitud que haya fallado</string>
+    <string name="retry_count_summary">Reintentar fallos temporales de conexión antes de rendirse</string>
     <string name="retry_first_wait">Primera espera</string>
     <string name="retry_first_wait_summary">Antes del primer reintento</string>
     <string name="retry_first_wait_fixed_summary">Antes de cada reintento</string>
