@@ -16,6 +16,12 @@ import kotlin.random.Random
 class RetryTest {
 
     @Test
+    fun `transient retries are enabled by default`() {
+        assertEquals(2, Retry.Policy().retries)
+        assertEquals(Retry.DEFAULT_RETRIES, Retry.Policy().normalized().retries)
+    }
+
+    @Test
     fun `transient failures are retried`() {
         listOf(408, 409, 429, 500, 502, 503).forEach {
             assertTrue("HTTP $it", Retry.isRetryable(HttpStatusException(it)))
