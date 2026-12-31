@@ -80,7 +80,7 @@ class ThreeWsClient {
     private fun toModel(json: JSONObject, prompt: String): ThreeWsModel {
         val source = json.optString("glbUrl").ifBlank { json.optString("glb_url") }
         val uri = runCatching { URI(source) }.getOrNull()
-        if (uri?.scheme != "https" || uri.rawPath.isNullOrBlank()) {
+        if (uri == null || uri.scheme != "https" || uri.rawPath.isNullOrBlank() || uri.userInfo != null) {
             throw ThreeWsException("three.ws no devolvió una dirección GLB HTTPS válida.")
         }
         val preview = if (uri.rawPath.startsWith("/forge/")) BASE_URL + "/cdn" + uri.rawPath else source
