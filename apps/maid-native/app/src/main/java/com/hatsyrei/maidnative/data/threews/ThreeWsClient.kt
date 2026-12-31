@@ -238,6 +238,177 @@ class ThreeWsClient {
         )
     }
 
+    /**
+     * Free 3D Studio for Teams actions. The MCP route gives the app the same
+     * model pipeline without relying on the paid /api/mcp-3d server.
+     */
+    suspend fun makeGameReady(
+        glbUrl: String,
+        apiKey: String,
+        engine: String = "godot",
+        polyBudget: Int = 6000,
+        lodCount: Int = 3,
+        textureSize: Int = 1024,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        checkedHttpsUrl(glbUrl)
+        require(engine in setOf("unity", "unreal", "godot", "threejs"))
+        require(polyBudget in 500..100000)
+        require(lodCount in 1..3)
+        require(textureSize in setOf(512, 1024, 2048))
+        val args = JSONObject()
+            .put("glb_url", glbUrl)
+            .put("engine", engine)
+            .put("poly_budget", polyBudget)
+            .put("lod_count", lodCount)
+            .put("texture_size", textureSize)
+        callStudioTool("make_game_ready", args, apiKey)
+    }
+
+    suspend fun makeTurntable(
+        glbUrl: String,
+        apiKey: String,
+        aspect: String = "landscape",
+        seconds: Int = 5,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        checkedHttpsUrl(glbUrl)
+        require(aspect in setOf("square", "landscape", "portrait"))
+        require(seconds in 3..8)
+        val args = JSONObject()
+            .put("glb_url", glbUrl)
+            .put("aspect", aspect)
+            .put("seconds", seconds)
+        callStudioTool("make_turntable", args, apiKey)
+    }
+
+    /**
+     * Ask the live MCP tool schema what rig_and_animate requires, then fill
+     * only understood fields. This avoids guessing a provider-specific schema.
+     */
+    suspend fun rigAndAnimate(glbUrl: String, apiKey: String): JSONObject = withContext(Dispatchers.IO) {
+        checkedHttpsUrl(glbUrl)
+        val toolList = callStudioRpc("tools/list", JSONObject(), apiKey)
+        val tools = toolList.optJSONArray("tools")
+            ?: throw ThreeWsException("three.ws no devolvió la lista de herramientas.")
+        var schema: JSONObject? = null
+        for (index in 0 until tools.length()) {
+            val item = tools.optJSONObject(index) ?: continue
+            if (item.optString("name") == "rig_and_animate") {
+                schema = item.optJSONObject("inputSchema")
+                break
+            }
+        }
+        val inputSchema = schema ?: throw ThreeWsException(
+            "Tu servidor three.ws no ofrece la herramienta gratuita rig_and_animate."
+        )
+        val properties = inputSchema.optJSONObject("properties") ?: JSONObject()
+        val required = inputSchema.optJSONArray("required") ?: JSONArray()
+        val args = JSONObject()
+        for (index in 0 until required.length()) {
+            val name = required.optString(index)
+            when (name) {
+                "glb_url", "model_url" -> args.put(name, glbUrl)
+                "animation", "motion", "preset", "clip" -> {
+                    val property = properties.optJSONObject(name)
+                    val options = property?.optJSONArray("enum")
+                    val selected = if (options != null && options.length() > 0) {
+                        options.optString(0)
+                    } else {
+                        "idle"
+                    }
+                    args.put(name, selected)
+                }
+                "animations" -> args.put(name, JSONArray().put("idle"))
+                else -> throw ThreeWsException(
+                    "La herramienta rig_and_animate exige un parámetro que esta versión aún no reconoce: $name."
+                )
+            }
+        }
+        if (!args.has("glb_url") && properties.has("glb_url")) args.put("glb_url", glbUrl)
+        if (!args.has("model_url") && properties.has("model_url")) args.put("model_url", glbUrl)
+        callStudioTool("rig_and_animate", args, apiKey)
+    }
+
+    suspend fun getStudioJob(jobId: String, apiKey: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(jobId.isNotBlank())
+            callStudioTool("get_job", JSONObject().put("job_id", jobId), apiKey)
+        }
+
+    private fun callStudioTool(name: String, args: JSONObject, apiKey: String): JSONObject {
+        if (apiKey.isBlank()) throw ThreeWsException("Añade tu API Key de three.ws.")
+        return callStudioRpc(
+            method = "tools/call",
+            params = JSONObject().put("name", name).put("arguments", args),
+            apiKey = apiKey,
+        )
+    }
+
+    private fun callStudioRpc(method: String, params: JSONObject, apiKey: String): JSONObject {
+        val envelope = JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", System.currentTimeMillis())
+            .put("method", method)
+            .put("params", params)
+        val request = Request.Builder()
+            .url("$BASE_URL/api/mcp-studio/teams")
+            .header("Authorization", "Bearer ${apiKey.trim()}")
+            .header("Accept", "application/json, text/event-stream")
+            .post(envelope.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return Http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val body = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                throw ThreeWsException(
+                    errorMessage(body, "Error HTTP ${response.code} al ejecutar la herramienta 3D."),
+                    response.code,
+                    response.header("Retry-After")?.toIntOrNull(),
+                )
+            }
+            val payload = if (raw.trimStart().startsWith("data:") || raw.contains("\ndata:")) {
+                raw.lineSequence()
+                    .filter { it.trimStart().startsWith("data:") }
+                    .map { it.substringAfter("data:").trim() }
+                    .lastOrNull { it.isNotBlank() }
+                    ?: throw ThreeWsException("El servidor MCP de three.ws devolvió un evento vacío.")
+            } else {
+                raw.trim()
+            }
+            val envelopeResponse = runCatching { JSONObject(payload) }.getOrElse {
+                throw ThreeWsException("No se pudo interpretar la respuesta MCP de three.ws.")
+            }
+            envelopeResponse.optJSONObject("error")?.let { rpcError ->
+                throw ThreeWsException(errorMessage(rpcError, "La herramienta 3D devolvió un error MCP."))
+            }
+            val result = envelopeResponse.optJSONObject("result")
+                ?: throw ThreeWsException("La respuesta MCP no contiene result.")
+            if (result.optBoolean("isError", false)) {
+                throw ThreeWsException(mcpText(result).ifBlank { "La herramienta 3D falló." })
+            }
+            result.optJSONObject("structuredContent")?.let { return@use it }
+            val textContent = mcpText(result)
+            if (textContent.isNotBlank()) {
+                runCatching { JSONObject(textContent) }.getOrElse {
+                    JSONObject().put("message", textContent)
+                }
+            } else {
+                result
+            }
+        }
+    }
+
+    private fun mcpText(result: JSONObject): String {
+        val content = result.optJSONArray("content") ?: return ""
+        val parts = buildList {
+            for (index in 0 until content.length()) {
+                val item = content.optJSONObject(index) ?: continue
+                val text = item.optString("text")
+                if (text.isNotBlank()) add(text)
+            }
+        }
+        return parts.joinToString("\n")
+    }
+
     private fun modelFrom(json: JSONObject, prompt: String): ThreeWsModel {
         val source = json.optString("glb_url").ifBlank { json.optString("glbUrl") }
         val uri = checkedHttpsUri(source)
