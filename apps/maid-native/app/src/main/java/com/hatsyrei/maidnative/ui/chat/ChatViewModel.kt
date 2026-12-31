@@ -356,7 +356,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { client.listModels(OpenAiClient.Config(s.baseURL, s.apiKey, s.model)) }
+                    runCatching { client.listModels(OpenAiClient.Config(s.baseURL, s.apiKey, s.model), s.retry) }
                 }
                 result.onSuccess { fetched ->
                     val ids = fetched.map { it.id }
