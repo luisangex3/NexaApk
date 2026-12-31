@@ -182,6 +182,7 @@ internal fun DrawerContent(
     onPin: (String, Boolean) -> Unit,
     onArchive: (String, Boolean) -> Unit,
     onShowArchive: (Boolean) -> Unit,
+    onOpenThreeDStudio: () -> Unit,
     onRename: (String, String) -> Unit,
     onDeleteChat: (String) -> Unit,
     onExport: (String) -> Unit,
@@ -225,6 +226,16 @@ internal fun DrawerContent(
                             onImport = onImport,
                             onBackupAll = onBackupAll,
                         )
+                    }
+                }
+                if (!showArchive) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Start,
+                    ) {
+                        DrawerActionChip("Studio 3D", ImageIcon, onClick = onOpenThreeDStudio)
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))

@@ -174,6 +174,10 @@ fun ChatScreen(
                     onPin = actions.setPinned,
                     onArchive = actions.setArchived,
                     onShowArchive = actions.showArchive,
+                    onOpenThreeDStudio = {
+                        scope.launch { drawerState.close() }
+                        onOpenThreeDStudio()
+                    },
                     onRename = { id, title -> dialog = ChatDialog.Rename(id, title) },
                     onDeleteChat = { id -> dialog = ChatDialog.DeleteChat(id) },
                     onExport = { id ->
@@ -528,7 +532,10 @@ private fun ChatScaffold(
                 ) {
                     if (conversation.isEmpty()) {
                         item(key = "__welcome__") {
-                            ChatWelcomePanel(onPrompt = actions.submit)
+                            ChatWelcomePanel(
+                                onPrompt = actions.submit,
+                                onOpenThreeDStudio = onOpenThreeDStudio,
+                            )
                         }
                     }
                     // Roles differ in structure (footnote, reasoning, branch
@@ -676,24 +683,46 @@ private fun ChatScaffold(
 }
 
 @Composable
-private fun ChatWelcomePanel(onPrompt: (String) -> Unit) {
+private fun ChatWelcomePanel(
+    onPrompt: (String) -> Unit,
+    onOpenThreeDStudio: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 72.dp, bottom = 44.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
         Text("✦", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text("¿Qué quieres hacer hoy?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text("Pregunta, crea, aprende o convierte una idea en algo real.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
+        Text(
+            "¿En qué puedo ayudarte?",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            "Pregunta lo que quieras o empieza con una idea.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.AssistChip(onClick = { onPrompt("Explícame este tema paso a paso: ") }, label = { Text("Aprender") })
-            androidx.compose.material3.AssistChip(onClick = { onPrompt("Ayúdame a escribir código para: ") }, label = { Text("Programar") })
+            androidx.compose.material3.AssistChip(
+                onClick = { onPrompt("Explícame este tema paso a paso: ") },
+                label = { Text("Aprender") },
+            )
+            androidx.compose.material3.AssistChip(
+                onClick = { onPrompt("Ayúdame a escribir código para: ") },
+                label = { Text("Programar") },
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.AssistChip(onClick = { onPrompt("Dame ideas para mi videojuego: ") }, label = { Text("Ideas para juegos") })
-            androidx.compose.material3.AssistChip(onClick = { onPrompt("Quiero crear un modelo 3D de: ") }, label = { Text("Crear en 3D") })
+            androidx.compose.material3.AssistChip(
+                onClick = { onPrompt("Dame ideas para mi videojuego: ") },
+                label = { Text("Ideas para juegos") },
+            )
+            androidx.compose.material3.AssistChip(
+                onClick = onOpenThreeDStudio,
+                label = { Text("Crear modelo 3D") },
+            )
         }
     }
 }
