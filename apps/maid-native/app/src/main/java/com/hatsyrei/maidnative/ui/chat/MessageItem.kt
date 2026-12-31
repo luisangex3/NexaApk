@@ -107,19 +107,40 @@ import kotlinx.coroutines.withContext
 private fun MessageCard(
     pressed: Boolean,
     gestures: Modifier,
+    isUser: Boolean = false,
+    isSystem: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(chatBubbleColor(), shape)
-            // Darken (dim) the card while pressed as the long-press cue.
-            .background(if (pressed) Color.Black.copy(alpha = 0.18f) else Color.Transparent, shape)
-            .then(gestures)
-            .padding(14.dp),
-        content = content,
+    // ChatGPT-like transcript: user turns are compact right-aligned bubbles;
+    // assistant replies sit directly on the canvas instead of a card.
+    val shape = RoundedCornerShape(
+        when {
+            isUser -> 24.dp
+            isSystem -> 16.dp
+            else -> 0.dp
+        },
     )
+    val container = when {
+        isUser -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isSystem -> chatBubbleColor()
+        else -> Color.Transparent
+    }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(if (isUser) 0.88f else 1f)
+                .align(if (isUser) Alignment.CenterEnd else Alignment.CenterStart)
+                .background(container, shape)
+                // Darken the active turn while pressed as the long-press cue.
+                .background(if (pressed) Color.Black.copy(alpha = 0.18f) else Color.Transparent, shape)
+                .then(gestures)
+                .padding(
+                    horizontal = if (isUser || isSystem) 14.dp else 0.dp,
+                    vertical = if (isUser || isSystem) 12.dp else 5.dp,
+                ),
+            content = content,
+        )
+    }
 }
 
 /**
@@ -150,6 +171,7 @@ internal fun SystemPromptCard(
                 onTap = { expanded = !expanded },
             )
         },
+        isSystem = true,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -243,6 +265,7 @@ internal fun MessageItem(
     MessageCard(
         pressed = menu.pressed,
         gestures = Modifier.tapMenuGestures(menu),
+        isUser = isUser,
     ) {
         Box {
             TapContextMenu(
