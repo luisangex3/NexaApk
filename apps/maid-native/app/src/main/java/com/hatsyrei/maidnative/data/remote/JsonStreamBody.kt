@@ -56,8 +56,38 @@ internal class JsonStreamBody private constructor(
         private val segments = ArrayList<Segment>()
         private val pending = StringBuilder()
 
-        /** Appends raw JSON text; the caller is responsible for its validity. */
-        fun json(text: String): Builder = apply { pending.append(text) }
+        /**
+         * Appends raw JSON in bounded UTF-16 chunks. Flushing small byte segments
+         * keeps a long conversation from becoming one large temporary StringBuilder
+         * plus a second equally large UTF-8 copy when the request body is built.
+         * Chunk boundaries never split a UTF-16 surrogate pair.
+         */
+        fun json(text: String): Builder = apply {
+            var offset = 0
+            while (offset < text.length) {
+                val room = MAX_PENDING_CHARS - pending.length
+                if (room <= 0) {
+                    flush()
+                    continue
+                }
+                var end = (offset + room).coerceAtMost(text.length)
+                if (
+                    end < text.length &&
+                    end > offset &&
+                    Character.isHighSurrogate(text[end - 1]) &&
+                    Character.isLowSurrogate(text[end])
+                ) {
+                    end--
+                }
+                if (end == offset) {
+                    flush()
+                    continue
+                }
+                pending.append(text, offset, end)
+                offset = end
+                if (pending.length >= MAX_PENDING_CHARS) flush()
+            }
+        }
 
         /** Appends [file]'s bytes as base64, which needs no JSON escaping. */
         fun encoded(file: File): Builder = apply {
@@ -78,6 +108,7 @@ internal class JsonStreamBody private constructor(
     }
 
     private companion object {
+        const val MAX_PENDING_CHARS = 16 * 1024
         val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }
