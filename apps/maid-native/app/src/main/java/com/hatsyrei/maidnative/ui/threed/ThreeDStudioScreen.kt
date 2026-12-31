@@ -256,7 +256,7 @@ fun ThreeDStudioScreen(
                         }
                         Surface(color = stateColor, shape = RoundedCornerShape(50), modifier = Modifier.size(9.dp)) {}
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Generación gratuita", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Text("Conexión three.ws", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                             Text(
                                 availability?.headline ?: if (checkingAvailability) "Comprobando servicio…" else "No se pudo consultar el estado.",
                                 style = MaterialTheme.typography.bodySmall,

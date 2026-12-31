@@ -100,10 +100,6 @@ class ThreeWsClient {
     }
 
     /**
-     * Uploads one selected Android photo through three.ws' short-lived signed PUT.
-     * The public URL is temporary and is only used as a reference for the model job.
-     */
-    /**
      * Uses three.ws' documented get_photo_upload_url MCP tool, then PUTs the
      * selected bytes to its short-lived signed URL.
      */
