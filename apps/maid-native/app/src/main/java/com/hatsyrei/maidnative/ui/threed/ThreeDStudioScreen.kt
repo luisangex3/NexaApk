@@ -121,12 +121,17 @@ fun ThreeDStudioScreen(
         scope.launch {
             runCatching {
                 val first = action(activeKey)
-                val jobId = first.optString("job_id").ifBlank { first.optString("jobId") }
+                val jobId = first.optString("job_id")
+                    .ifBlank { first.optString("jobId") }
+                    .ifBlank { first.optString("turntable_job_id") }
                 if (jobId.isNotBlank()) client.waitForStudioJob(jobId, activeKey) else first
             }.onSuccess { result ->
                 studioResult = result
                 studioResultLabel = label
-                val newGlb = findHttpsUrl(result, setOf("glb_url", "glbUrl", "model_url"))
+                val newGlb = findHttpsUrl(
+                    result,
+                    setOf("rigged_glb_url", "animated_glb_url", "glb_url", "glbUrl", "model_url", "modelUrl"),
+                )
                 if (!newGlb.isNullOrBlank() && newGlb != model?.glbUrl) {
                     model = model?.copy(
                         glbUrl = newGlb,
@@ -629,10 +634,10 @@ fun ThreeDStudioScreen(
                                         if (detail.isNotBlank()) {
                                             Text(detail, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        val zip = findHttpsUrl(result, setOf("zip_url", "archive_url", "download_url"))
-                                        val mp4 = findHttpsUrl(result, setOf("mp4_url", "video_url"))
-                                        val gif = findHttpsUrl(result, setOf("gif_url"))
-                                        val glb = findHttpsUrl(result, setOf("glb_url", "glbUrl", "model_url"))
+                                        val zip = findHttpsUrl(result, setOf("zip_url", "archive_url", "package_url", "download_url"))
+                                        val mp4 = findHttpsUrl(result, setOf("turntable_mp4_url", "mp4_url", "video_url"))
+                                        val gif = findHttpsUrl(result, setOf("turntable_gif_url", "gif_url"))
+                                        val glb = findHttpsUrl(result, setOf("rigged_glb_url", "animated_glb_url", "glb_url", "glbUrl", "model_url", "modelUrl"))
                                         zip?.let { url ->
                                             TextButton(onClick = {
                                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
