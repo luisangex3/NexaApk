@@ -183,17 +183,14 @@ open class OpenAiClient {
     }
 
     /** GET {base}/models -> the models the endpoint offers. Throws on failure. */
-    fun listModels(config: Config): List<ModelInfo> {
+    fun listModels(config: Config, retry: Retry.Policy = Retry.Policy()): List<ModelInfo> {
         val base = normalize(config.baseURL)
         val request = Request.Builder()
             .url("$base/models")
             .applyBearerToken(config.apiKey)
             .get()
             .build()
-        val entries = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw HttpStatusException(response.code, HttpStatusException.detailOf(errorBody(response)))
-            }
+        val entries = executeWithRetry(request, retry).use { response ->
             val body = boundedBody(response)
             val data = JSONObject(body).optJSONArray("data") ?: JSONArray()
             (0 until data.length()).mapNotNull { data.optJSONObject(it) }
@@ -224,6 +221,46 @@ open class OpenAiClient {
             if (props != null) return models.map { it.copy(modalities = props) }
         }
         return models
+    }
+
+    /**
+     * GET /models is safe to repeat. Retry transient network and server failures
+     * using the same bounded backoff as chat, while surfacing auth/configuration
+     * errors immediately. Callers run this on Dispatchers.IO.
+     */
+    private fun executeWithRetry(request: Request, policy: Retry.Policy): okhttp3.Response {
+        val normalized = policy.normalized()
+        var attempt = 0
+        while (true) {
+            val response = try {
+                client.newCall(request).execute()
+            } catch (failure: IOException) {
+                if (attempt >= normalized.retries || !Retry.isRetryable(failure)) throw failure
+                attempt++
+                waitBeforeRetry(attempt, failure, normalized)
+                continue
+            }
+
+            if (response.isSuccessful) return response
+            val failure = HttpStatusException(
+                response.code,
+                HttpStatusException.detailOf(errorBody(response)),
+                HttpStatusException.retryAfterOf(response.headers),
+            )
+            response.close()
+            if (attempt >= normalized.retries || !Retry.isRetryable(failure)) throw failure
+            attempt++
+            waitBeforeRetry(attempt, failure, normalized)
+        }
+    }
+
+    private fun waitBeforeRetry(attempt: Int, failure: Throwable, policy: Retry.Policy) {
+        try {
+            Thread.sleep(Retry.delayMs(attempt, failure, policy))
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("Model request retry was interrupted", interrupted)
+        }
     }
 
     /**
