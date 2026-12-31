@@ -224,6 +224,99 @@ class ThreeWsClient {
      * Free 3D Studio for Teams actions. The MCP route gives the app the same
      * model pipeline without relying on the paid /api/mcp-3d server.
      */
+    /** Read the account's latest finished models. */
+    suspend fun listMyModels(apiKey: String, limit: Int = 12): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(limit in 1..48)
+            callStudioTool("list_my_models", JSONObject().put("limit", limit), apiKey)
+        }
+
+    /** Create a new model version by describing a change in plain language. */
+    suspend fun editModel(
+        glbUrl: String,
+        instruction: String,
+        apiKey: String,
+        previousPrompt: String? = null,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        checkedHttpsUrl(glbUrl)
+        val clean = instruction.trim()
+        require(clean.length in 2..500) { "Describe el cambio en un máximo de 500 caracteres." }
+        val args = JSONObject()
+            .put("glb_url", glbUrl)
+            .put("instruction", clean)
+            .put("idempotency_key", UUID.randomUUID().toString())
+        previousPrompt?.trim()?.takeIf { it.isNotBlank() }?.let {
+            args.put("previous_prompt", it.take(1000))
+        }
+        runModelTool("edit_model", args, apiKey)
+    }
+
+    /** Create a new styled version; the original model remains unchanged. */
+    suspend fun restyleModel(
+        glbUrl: String,
+        style: String,
+        apiKey: String,
+        customStyle: String? = null,
+        previousPrompt: String? = null,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        checkedHttpsUrl(glbUrl)
+        require(style in RESTYLE_STYLES) { "Selecciona un estilo compatible." }
+        if (style == "custom" && customStyle.isNullOrBlank()) {
+            throw ThreeWsException("Describe el estilo personalizado.")
+        }
+        val args = JSONObject()
+            .put("glb_url", glbUrl)
+            .put("style", style)
+            .put("idempotency_key", UUID.randomUUID().toString())
+        customStyle?.trim()?.takeIf { style == "custom" && it.isNotBlank() }?.let {
+            args.put("custom_style", it.take(200))
+        }
+        previousPrompt?.trim()?.takeIf { it.isNotBlank() }?.let {
+            args.put("previous_prompt", it.take(1000))
+        }
+        runModelTool("restyle_model", args, apiKey)
+    }
+
+    /** Return an AR-capable link for Android Scene Viewer and iOS Quick Look. */
+    suspend fun createArLink(glbUrl: String, apiKey: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            checkedHttpsUrl(glbUrl)
+            callStudioTool("ar_link", JSONObject().put("glb_url", glbUrl), apiKey)
+        }
+
+    private suspend fun runModelTool(
+        name: String,
+        args: JSONObject,
+        apiKey: String,
+    ): JSONObject {
+        var result = callStudioTool(name, args, apiKey)
+        var retries = 0
+        while (result.optString("status").equals("busy", ignoreCase = true) &&
+            retries < MAX_BUSY_RETRIES
+        ) {
+            delay(result.optInt("retry_after", 5).coerceIn(2, 60) * 1000L)
+            result = callStudioTool(name, args, apiKey)
+            retries++
+        }
+        if (result.optString("status").equals("busy", ignoreCase = true) ||
+            result.optString("status").equals("failed", ignoreCase = true) ||
+            result.optString("status").equals("error", ignoreCase = true)
+        ) {
+            throw toolFailure(result, "No se pudo completar la operación 3D.")
+        }
+        val jobId = findString(result, "job_id", "jobId")
+        if (jobId != null && result.optString("status").lowercase() in setOf("pending", "queued", "running")) {
+            val final = waitForStudioJob(jobId, apiKey)
+            if (final.optString("status").equals("failed", ignoreCase = true) ||
+                final.optString("status").equals("error", ignoreCase = true)
+            ) {
+                throw toolFailure(final, "El trabajo 3D falló.")
+            }
+            return final
+        }
+        return result
+    }
+
     suspend fun makeGameReady(
         glbUrl: String,
         apiKey: String,
@@ -514,6 +607,10 @@ class ThreeWsClient {
         private const val STUDIO_JOB_POLL_MS = 4_000L
         private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
         private val PHOTO_SUBJECTS = setOf("product", "object", "artwork", "character_design", "place_or_scene")
+        private val RESTYLE_STYLES = setOf(
+            "low_poly", "voxel", "brick", "voronoi", "clay", "toon", "plush",
+            "metallic", "wood", "marble", "glass", "gold", "custom",
+        )
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
