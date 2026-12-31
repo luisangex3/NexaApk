@@ -57,21 +57,45 @@ class ThreeWsException(
 /**
  * three.ws Forge client.
  *
- * POST /api/forge supports free Draft and Standard generation. Polling
- * GET /api/forge?job=... is keyless; the returned job id is the capability.
- * GLB inspection is also keyless at GET /api/3d/inspect.
+ * The application talks to the free 3D Studio for Teams MCP server over
+ * JSON-RPC Streamable HTTP. Generation, photo uploads and job polling use its
+ * documented tools; GLB inspection uses the dedicated inspection endpoint.
  */
 class ThreeWsClient {
 
     suspend fun availability(): ThreeWsAvailability = withContext(Dispatchers.IO) {
-        val json = executeJson(Request.Builder().url("$BASE_URL/api/forge?status=1").get().build())
+        val json = callStudioRpc("tools/list", JSONObject(), apiKey = "")
+        val tools = json.optJSONArray("tools")
+        var createModel: JSONObject? = null
+        if (tools != null) {
+            for (index in 0 until tools.length()) {
+                val tool = tools.optJSONObject(index) ?: continue
+                if (tool.optString("name") == "create_model") {
+                    createModel = tool
+                    break
+                }
+            }
+        }
+        val properties = createModel?.optJSONObject("inputSchema")
+            ?.optJSONObject("properties")
+        val supportsText = properties?.has("prompt") == true
+        val supportsPhotos = properties?.has("photo_urls") == true
+        val reachable = createModel != null
         ThreeWsAvailability(
-            state = json.optString("state", "unknown"),
-            code = json.optString("code", "unknown"),
-            headline = json.optString("headline", "Estado de generación no disponible."),
-            advice = json.optString("advice", ""),
-            acceptsText = json.optJSONObject("accepts")?.optBoolean("text", false) ?: false,
-            acceptsPhotos = json.optJSONObject("accepts")?.optBoolean("photo", false) ?: false,
+            state = if (reachable) "healthy" else "degraded",
+            code = if (reachable) "mcp_ready" else "model_tool_missing",
+            headline = if (reachable) {
+                "Servidor MCP conectado. Los motores se validan al generar."
+            } else {
+                "El servidor responde, pero no anuncia create_model."
+            },
+            advice = if (reachable) {
+                "Texto: ${if (supportsText) "sí" else "no"} · Fotos: ${if (supportsPhotos) "sí" else "no"}. Si un motor está temporalmente caído, three.ws devolverá el motivo."
+            } else {
+                "Comprueba la cuenta y la clave API de three.ws."
+            },
+            acceptsText = supportsText,
+            acceptsPhotos = supportsPhotos,
         )
     }
 
@@ -442,10 +466,13 @@ class ThreeWsClient {
             .put("id", System.currentTimeMillis())
             .put("method", method)
             .put("params", params)
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url("$BASE_URL/api/mcp-studio/teams")
-            .header("Authorization", "Bearer ${apiKey.trim()}")
             .header("Accept", "application/json, text/event-stream")
+        if (apiKey.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer ${apiKey.trim()}")
+        }
+        val request = requestBuilder
             .post(envelope.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         return Http.client.newCall(request).execute().use { response ->
