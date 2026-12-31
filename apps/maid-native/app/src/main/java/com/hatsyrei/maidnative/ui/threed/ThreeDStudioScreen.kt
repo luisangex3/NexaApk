@@ -103,6 +103,11 @@ fun ThreeDStudioScreen(
     var studioBusyLabel by remember { mutableStateOf<String?>(null) }
     var studioResultLabel by remember { mutableStateOf<String?>(null) }
     var studioResult by remember { mutableStateOf<JSONObject?>(null) }
+    var editInstruction by rememberSaveable { mutableStateOf("") }
+    var selectedStyle by rememberSaveable { mutableStateOf("low_poly") }
+    var libraryItems by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var libraryBusy by remember { mutableStateOf(false) }
+    var libraryMessage by remember { mutableStateOf<String?>(null) }
 
     fun startStudioAction(
         label: String,
@@ -672,6 +677,175 @@ fun ThreeDStudioScreen(
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                             }) { Text("Ver en realidad aumentada") }
                         }
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171717)),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Editar y personalizar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(
+                                    value = editInstruction,
+                                    onValueChange = { editInstruction = it.take(500) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 2,
+                                    maxLines = 4,
+                                    label = { Text("Describe el cambio") },
+                                    placeholder = { Text("Añade un visor, cambia el color a rojo, aumenta el tamaño…") },
+                                    supportingText = { Text("${editInstruction.length}/500") },
+                                )
+                                Button(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = studioBusyLabel == null && editInstruction.trim().length >= 2,
+                                    onClick = {
+                                        startStudioAction("Editar modelo") { key ->
+                                            client.editModel(
+                                                glbUrl = generated.downloadUrl,
+                                                instruction = editInstruction,
+                                                apiKey = key,
+                                                previousPrompt = generated.prompt,
+                                            )
+                                        }
+                                    },
+                                ) { Text("Aplicar cambio con IA") }
+                                Text("Cambiar estilo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    listOf(
+                                        "low_poly" to "Low poly",
+                                        "voxel" to "Voxel",
+                                        "brick" to "Ladrillos",
+                                        "toon" to "Toon",
+                                        "clay" to "Arcilla",
+                                        "metallic" to "Metálico",
+                                        "plush" to "Peluche",
+                                        "wood" to "Madera",
+                                    ).forEach { (value, label) ->
+                                        FilterChip(
+                                            selected = selectedStyle == value,
+                                            onClick = { selectedStyle = value },
+                                            label = { Text(label) },
+                                        )
+                                    }
+                                }
+                                FilledTonalButton(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = studioBusyLabel == null,
+                                    onClick = {
+                                        startStudioAction("Estilo $selectedStyle") { key ->
+                                            client.restyleModel(
+                                                glbUrl = generated.downloadUrl,
+                                                style = selectedStyle,
+                                                apiKey = key,
+                                                previousPrompt = generated.prompt,
+                                            )
+                                        }
+                                    },
+                                ) { Text("Generar nueva versión con ese estilo") }
+                                Text(
+                                    "La versión original se conserva; editar o cambiar el estilo crea otra versión.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171717)),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Mis modelos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Recupera modelos guardados en tu cuenta three.ws.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    FilledTonalButton(
+                                        enabled = !libraryBusy,
+                                        onClick = {
+                                            libraryBusy = true
+                                            libraryMessage = null
+                                            scope.launch {
+                                                runCatching { client.listMyModels(keyInput.ifBlank { apiKey }, 24) }
+                                                    .onSuccess { result ->
+                                                        libraryItems = extractModelItems(result)
+                                                        libraryMessage = if (libraryItems.isEmpty()) {
+                                                            "Todavía no hay modelos terminados en esta cuenta."
+                                                        } else {
+                                                            "${libraryItems.size} modelos encontrados."
+                                                        }
+                                                    }
+                                                    .onFailure { libraryMessage = it.message ?: "No se pudo cargar la biblioteca." }
+                                                libraryBusy = false
+                                            }
+                                        },
+                                    ) {
+                                        if (libraryBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        else Text("Actualizar")
+                                    }
+                                }
+                                libraryMessage?.let {
+                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                libraryItems.forEach { item ->
+                                    val title = item.optString("title").ifBlank {
+                                        item.optString("name").ifBlank { "Modelo 3D" }
+                                    }
+                                    val itemGlb = findHttpsUrl(item, setOf("glb_url", "glbUrl", "model_url", "modelUrl"))
+                                    if (itemGlb != null) {
+                                        Surface(
+                                            color = Color(0xFF222222),
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(title, fontWeight = FontWeight.Medium)
+                                                    Text("GLB guardado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                TextButton(onClick = {
+                                                    model = ThreeWsModel(
+                                                        prompt = item.optString("prompt"),
+                                                        glbUrl = itemGlb,
+                                                        downloadUrl = itemGlb,
+                                                        viewerUrl = findHttpsUrl(item, setOf("viewer_url", "viewerUrl")),
+                                                        arUrl = findHttpsUrl(item, setOf("ar_url", "arUrl")),
+                                                        tier = item.optString("quality", "standard"),
+                                                        rigged = item.optBoolean("rigged", false),
+                                                    )
+                                                    inspection = null
+                                                    scope.launch {
+                                                        inspection = runCatching { client.inspect(itemGlb) }.getOrNull()
+                                                    }
+                                                }) { Text("Abrir") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        FilledTonalButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = studioBusyLabel == null,
+                            onClick = {
+                                startStudioAction("Enlace AR") { key ->
+                                    client.createArLink(generated.downloadUrl, key)
+                                }
+                            },
+                        ) { Text("Crear enlace de realidad aumentada") }
                     }
                 }
             }
@@ -699,6 +873,22 @@ fun ThreeDStudioScreen(
     }
 }
 
+
+private fun extractModelItems(json: JSONObject): List<JSONObject> {
+    for (key in listOf("items", "models", "creations", "results")) {
+        val array = json.optJSONArray(key)
+        if (array != null) {
+            return buildList {
+                for (index in 0 until array.length()) {
+                    array.optJSONObject(index)?.let(::add)
+                }
+            }
+        }
+    }
+    val data = json.optJSONObject("data")
+    if (data != null && data !== json) return extractModelItems(data)
+    return emptyList()
+}
 
 private fun findHttpsUrl(json: JSONObject, preferredKeys: Set<String>): String? {
     for (key in preferredKeys) {
