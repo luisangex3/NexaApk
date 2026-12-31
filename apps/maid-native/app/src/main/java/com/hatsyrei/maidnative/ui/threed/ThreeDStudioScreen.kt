@@ -430,7 +430,7 @@ fun ThreeDStudioScreen(
                                             prompt = prompt,
                                             apiKey = key,
                                             tier = tier,
-                                            imageUrls = photoUrls,
+                                            photoUrls = photoUrls,
                                             photoSubject = if (photoUrls.isEmpty()) null else photoSubject,
                                         )
                                     }.onSuccess { generated ->
