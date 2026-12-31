@@ -341,7 +341,7 @@ fun ThreeDStudioScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                "Usa vistas del mismo objeto: frontal, lateral y trasera. Máximo 8 MB por foto.",
+                                "Usa vistas del mismo objeto: frontal, lateral y trasera. Máximo 8 MB por foto. No se aceptan fotos de personas reales.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

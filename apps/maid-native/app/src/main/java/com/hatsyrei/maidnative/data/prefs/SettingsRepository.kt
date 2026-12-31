@@ -174,7 +174,10 @@ class SettingsRepository(private val context: Context) {
             baseURL = baseURL,
             apiKey = apiKey ?: "",
             apiKeyUnreadable = apiKey == null,
-            threeWsApiKey = decodeThreeWsApiKey(prefs[KEY_THREE_WS_API_KEY] ?: "") ?: "",
+            threeWsApiKey = prefs[KEY_THREE_WS_API_KEY]
+                ?.takeIf { it.isNotBlank() }
+                ?.let { decodeThreeWsApiKey(it) }
+                .orEmpty(),
             allowCleartext = prefs[KEY_ALLOW_CLEARTEXT] ?: false,
             retry = Retry.Policy(
                 retries = prefs[KEY_RETRIES] ?: 0,

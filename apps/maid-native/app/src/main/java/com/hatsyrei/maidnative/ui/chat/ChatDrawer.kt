@@ -235,7 +235,7 @@ internal fun DrawerContent(
                             .padding(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.Start,
                     ) {
-                        DrawerActionChip("Studio 3D", ImageIcon, onClick = onOpenThreeDStudio)
+                        DrawerActionChip("Studio 3D", AddIcon, onClick = onOpenThreeDStudio)
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
