@@ -144,10 +144,10 @@ class ThreeWsClient {
         photoUrls.forEach(::checkedHttpsUrl)
 
         val args = JSONObject()
-            .put("quality", tier)
             .put("idempotency_key", UUID.randomUUID().toString())
         if (photoUrls.isEmpty()) {
             args.put("prompt", clean)
+            args.put("quality", tier)
         } else {
             args.put("photo_urls", JSONArray(photoUrls))
             args.put("photo_subject", photoSubject)
@@ -510,6 +510,7 @@ class ThreeWsClient {
     companion object {
         const val BASE_URL = "https://three.ws"
         private const val MAX_STUDIO_JOB_POLLS = 90
+        private const val MAX_BUSY_RETRIES = 3
         private const val STUDIO_JOB_POLL_MS = 4_000L
         private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
         private val PHOTO_SUBJECTS = setOf("product", "object", "artwork", "character_design", "place_or_scene")
