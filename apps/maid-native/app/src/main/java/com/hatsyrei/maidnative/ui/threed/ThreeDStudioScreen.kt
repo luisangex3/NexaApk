@@ -643,6 +643,15 @@ fun ThreeDStudioScreen(
                                         val mp4 = findHttpsUrl(result, setOf("turntable_mp4_url", "mp4_url", "video_url"))
                                         val gif = findHttpsUrl(result, setOf("turntable_gif_url", "gif_url"))
                                         val glb = findHttpsUrl(result, setOf("rigged_glb_url", "animated_glb_url", "glb_url", "glbUrl", "model_url", "modelUrl"))
+                                        val androidAr = findHttpsUrl(
+                                            result,
+                                            setOf("android_ar_url", "android_url", "scene_viewer_url", "sceneViewerUrl", "ar_url", "arUrl"),
+                                        )
+                                        val iosAr = findHttpsUrl(
+                                            result,
+                                            setOf("ios_ar_url", "ios_url", "quick_look_url", "quickLookUrl"),
+                                        )
+                                        val webViewer = findHttpsUrl(result, setOf("viewer_url", "viewerUrl", "web_url"))
                                         zip?.let { url ->
                                             TextButton(onClick = {
                                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -667,6 +676,21 @@ fun ThreeDStudioScreen(
                                                     rigged = true,
                                                 )
                                             }) { Text("Usar GLB riggeado ↻") }
+                                        }
+                                        androidAr?.let { url ->
+                                            TextButton(onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }) { Text("Abrir en Android Scene Viewer ↗") }
+                                        }
+                                        iosAr?.let { url ->
+                                            TextButton(onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }) { Text("Abrir en Apple Quick Look ↗") }
+                                        }
+                                        webViewer?.let { url ->
+                                            TextButton(onClick = {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }) { Text("Abrir visor 3D ↗") }
                                         }
                                     }
                                 }
