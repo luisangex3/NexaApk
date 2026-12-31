@@ -116,96 +116,77 @@ class ThreeWsClient {
             publicUrl
         }
 
+    /**
+     * Uses the official free 3D Studio for Teams create_model MCP tool.
+     * The live schema uses quality, photo_urls and photo_subject.
+     */
     suspend fun generate(
         prompt: String,
         apiKey: String,
         tier: String,
-        imageUrls: List<String> = emptyList(),
+        photoUrls: List<String> = emptyList(),
         photoSubject: String? = null,
-        rigOnGenerate: Boolean = false,
     ): ThreeWsModel = withContext(Dispatchers.IO) {
         val clean = prompt.trim()
-        if (imageUrls.isEmpty() && clean.length !in 3..1000) {
+        if (photoUrls.isEmpty() && clean.length !in 3..1000) {
             throw ThreeWsException("Describe un solo objeto con entre 3 y 1000 caracteres.")
         }
-        if (imageUrls.isNotEmpty() && imageUrls.size !in 1..6) {
+        if (photoUrls.isNotEmpty() && photoUrls.size !in 1..6) {
             throw ThreeWsException("Selecciona entre 1 y 6 fotos del mismo objeto.")
         }
         if (apiKey.isBlank()) throw ThreeWsException("Añade tu API Key de three.ws.")
         if (tier !in setOf("draft", "standard")) {
-            throw ThreeWsException("Selecciona una calidad gratuita válida.")
+            throw ThreeWsException("Selecciona Draft o Standard. High puede consumir créditos.")
         }
-        if (imageUrls.isNotEmpty() && (photoSubject == null || photoSubject !in PHOTO_SUBJECTS)) {
+        if (photoUrls.isNotEmpty() && (photoSubject == null || photoSubject !in PHOTO_SUBJECTS)) {
             throw ThreeWsException("Selecciona qué muestran las fotos.")
         }
-        val body = JSONObject()
-            .put("tier", tier)
-            .put("output_format", "glb")
-        if (imageUrls.isEmpty()) {
-            body.put("prompt", clean)
+        photoUrls.forEach(::checkedHttpsUrl)
+
+        val args = JSONObject()
+            .put("quality", tier)
+            .put("idempotency_key", UUID.randomUUID().toString())
+        if (photoUrls.isEmpty()) {
+            args.put("prompt", clean)
         } else {
-            body.put("image_urls", JSONArray(imageUrls))
-            body.put("photo_subject", photoSubject)
-            if (clean.isNotBlank()) body.put("prompt", clean)
-            // AniGen is an explicit, single-photo rig-on-generation lane. It may
-            // be unavailable on a deployment, so it is opt-in rather than default.
-            if (rigOnGenerate) {
-                if (imageUrls.size != 1 || photoSubject != "character_design") {
-                    throw ThreeWsException("El rig automático necesita una sola foto de diseño de personaje.")
-                }
-                body.put("backend", "anigen")
-            }
+            args.put("photo_urls", JSONArray(photoUrls))
+            args.put("photo_subject", photoSubject)
+            if (clean.isNotBlank()) args.put("prompt", clean)
         }
-        val request = Request.Builder()
-            .url("$BASE_URL/api/forge")
-            .header("Authorization", "Bearer ${apiKey.trim()}")
-            .header("Idempotency-Key", UUID.randomUUID().toString())
-            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .build()
 
-        val initial = executeJson(request)
-        when (initial.optString("status").lowercase()) {
-            "done" -> modelFrom(initial, clean.ifBlank { "Modelo creado desde fotos" })
-            "queued", "running", "pending" -> {
-                val jobId = initial.optString("job_id").ifBlank { initial.optString("job") }
-                if (jobId.isBlank()) throw ThreeWsException("three.ws no devolvió el identificador del trabajo.")
-                poll(jobId, clean.ifBlank { "Modelo creado desde fotos" }, initial)
-            }
-            "failed", "error" -> throw ThreeWsException(errorMessage(initial, "La generación 3D falló."))
-            else -> {
-                if (initial.has("glb_url") || initial.has("glbUrl")) {
-                    modelFrom(initial, clean.ifBlank { "Modelo creado desde fotos" })
-                } else throw ThreeWsException("Respuesta de three.ws no reconocida.")
-            }
+        var initial = callStudioTool("create_model", args, apiKey)
+        var retries = 0
+        while (initial.optString("status").equals("busy", ignoreCase = true) && retries < MAX_BUSY_RETRIES) {
+            val retryAfter = initial.optInt("retry_after", 5).coerceIn(2, 60)
+            delay(retryAfter * 1000L)
+            initial = callStudioTool("create_model", args, apiKey)
+            retries += 1
         }
-    }
 
-    private suspend fun poll(jobId: String, prompt: String, initial: JSONObject): ThreeWsModel {
-        val url = "$BASE_URL/api/forge?job=${URLEncoder.encode(jobId, Charsets.UTF_8.name())}"
-        var response = initial
-        repeat(MAX_POLLS) {
-            val wait = response.optInt("retry_after",
-                response.optInt("retryAfter", response.optInt("eta_remaining_seconds", 4)))
-                .coerceIn(2, 30)
-            delay(wait * 1000L)
-            try {
-                response = executeJson(Request.Builder().url(url).get().build())
-            } catch (rate: ThreeWsException) {
-                if (rate.statusCode != 429 && rate.statusCode != 503) throw rate
-                delay((rate.retryAfterSeconds ?: 5).coerceIn(2, 60) * 1000L)
-                return@repeat
-            }
-            when (response.optString("status").lowercase()) {
-                "done" -> return modelFrom(response, prompt)
-                "failed", "error" -> throw ThreeWsException(errorMessage(response, "El servidor no pudo generar el modelo."))
-                "queued", "running", "pending" -> Unit
-                else -> if (response.has("glb_url") || response.has("glbUrl")) return modelFrom(response, prompt)
-                    else throw ThreeWsException("Respuesta de seguimiento 3D no reconocida.")
-            }
+        if (initial.optString("status").equals("busy", ignoreCase = true)) {
+            throw toolFailure(initial, "El generador está ocupado. Inténtalo de nuevo más tarde.")
         }
-        throw ThreeWsException(
-            "El trabajo sigue procesándose. Puedes volver a intentarlo más tarde; three.ws conserva la tarea.",
-        )
+        if (initial.optString("status").equals("failed", ignoreCase = true) ||
+            initial.optString("status").equals("error", ignoreCase = true)
+        ) {
+            throw toolFailure(initial, "La generación 3D falló.")
+        }
+
+        val finished = when (initial.optString("status").lowercase()) {
+            "pending", "queued", "running" -> {
+                val jobId = findString(initial, "job_id", "jobId")
+                    ?: throw ThreeWsException("three.ws no devolvió el identificador del trabajo.")
+                waitForStudioJob(jobId, apiKey)
+            }
+            else -> initial
+        }
+
+        if (finished.optString("status").equals("failed", ignoreCase = true) ||
+            finished.optString("status").equals("error", ignoreCase = true)
+        ) {
+            throw toolFailure(finished, "El servidor no pudo generar el modelo.")
+        }
+        modelFrom(finished, clean.ifBlank { "Modelo creado desde fotos" })
     }
 
     suspend fun inspect(glbUrl: String): ThreeWsInspection = withContext(Dispatchers.IO) {
