@@ -8,7 +8,7 @@
     <string name="settings_allow_http_chip">Allow HTTP</string>
     <string name="retry_title">Retry</string>
     <string name="retry_count">Retries</string>
-    <string name="retry_count_summary">Resend a request that failed</string>
+    <string name="retry_count_summary">Retry temporary connection failures before giving up</string>
     <string name="retry_first_wait">First wait</string>
     <string name="retry_first_wait_summary">Before the first retry</string>
     <string name="retry_first_wait_fixed_summary">Before every retry</string>
