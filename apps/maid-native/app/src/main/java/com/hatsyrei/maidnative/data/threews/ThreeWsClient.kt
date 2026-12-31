@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
+import java.util.UUID
 
 data class ThreeWsModel(
     val prompt: String,
@@ -159,6 +160,7 @@ class ThreeWsClient {
         val request = Request.Builder()
             .url("$BASE_URL/api/forge")
             .header("Authorization", "Bearer ${apiKey.trim()}")
+            .header("Idempotency-Key", UUID.randomUUID().toString())
             .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
@@ -307,7 +309,7 @@ class ThreeWsClient {
             val name = required.optString(index)
             when (name) {
                 "glb_url", "model_url" -> args.put(name, glbUrl)
-                "animation", "motion", "preset", "clip" -> {
+                "animation", "motion", "preset", "clip", "animation_name", "motion_name", "motion_preset", "preset_name" -> {
                     val property = properties.optJSONObject(name)
                     val options = property?.optJSONArray("enum")
                     val selected = if (options != null && options.length() > 0) {
