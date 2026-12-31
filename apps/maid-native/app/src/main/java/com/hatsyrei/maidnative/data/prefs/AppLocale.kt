@@ -16,7 +16,7 @@ import java.util.Locale
  */
 object AppLocale {
     /** Must match res/xml/locales_config.xml. */
-    val supported = listOf("en", "zh-CN")
+    val supported = listOf("en", "es", "zh-CN")
 
     // SharedPreferences, not DataStore: attachBaseContext needs it synchronously.
     private const val PREFS = "app-locale"

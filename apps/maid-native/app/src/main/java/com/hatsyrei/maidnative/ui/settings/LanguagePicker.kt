@@ -93,5 +93,6 @@ internal fun LanguagePicker() {
 private fun languageName(tag: String): String = when (tag) {
     "" -> stringResource(R.string.language_system)
     "zh-CN" -> stringResource(R.string.language_zh_cn)
+    "es" -> stringResource(R.string.language_es)
     else -> stringResource(R.string.language_en)
 }

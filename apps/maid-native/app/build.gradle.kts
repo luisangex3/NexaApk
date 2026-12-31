@@ -64,7 +64,7 @@ android {
 
     androidResources {
         // Only the app's own languages; drops the AndroidX libraries' other translations from resources.arsc.
-        localeFilters += listOf("en", "zh-rCN")
+        localeFilters += listOf("en", "es", "zh-rCN")
         // OkHttp reads this only to parse cookies, and no client here has a CookieJar.
         ignoreAssetsPatterns += "!PublicSuffixDatabase.list"
     }
