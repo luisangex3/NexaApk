@@ -72,7 +72,7 @@ Click any screenshot to view it full size.</sub>
 **Personalisation**
 - AMOLED black theme with a custom accent colour
 - Custom names, avatars and composer art
-- English and Simplified Chinese
+- English, Spanish and Simplified Chinese
 
 See [SPEC.md](SPEC.md) for the details behind each feature.
 

@@ -29,7 +29,7 @@ La clave se crea en el panel de three.ws como clave de agente y se guarda cifrad
 - `list_my_models`: recupera los últimos modelos terminados de la cuenta, con enlaces al visor, AR y GLB.
 - `ar_link`: genera el enlace Scene Viewer para Android, Quick Look para iOS y visor web para escritorio.
 
-La aplicación descubre el esquema de `rig_and_animate` mediante `tools/list` antes de invocarlo. Las tareas asíncronas se consultan con `get_job`.
+La aplicación descubre el esquema de `rig_and_animate` mediante `tools/list` antes de invocarlo. Las tareas asíncronas se consultan con `get_job`. Cuando una herramienta de escritura devuelve `busy`, la app espera `retry_after` y repite la misma operación y argumentos; las herramientas que aceptan `idempotency_key` reutilizan esa clave durante el reintento.
 
 ## Edición, estilos y biblioteca
 
