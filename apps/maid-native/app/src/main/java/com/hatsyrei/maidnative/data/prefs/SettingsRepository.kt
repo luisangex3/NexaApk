@@ -54,6 +54,8 @@ class SettingsRepository(private val context: Context) {
          * matters: "no key" and "unreadable key" call for different fixes.
          */
         val apiKeyUnreadable: Boolean = false,
+        /** three.ws credential encrypted with Android Keystore. */
+        val threeWsApiKey: String = "",
         /**
          * Whether plain-HTTP endpoints may be contacted at all. Off by default,
          * because an API key sent over HTTP is readable by anything on the same
@@ -172,6 +174,7 @@ class SettingsRepository(private val context: Context) {
             baseURL = baseURL,
             apiKey = apiKey ?: "",
             apiKeyUnreadable = apiKey == null,
+            threeWsApiKey = decodeThreeWsApiKey(prefs[KEY_THREE_WS_API_KEY] ?: "") ?: "",
             allowCleartext = prefs[KEY_ALLOW_CLEARTEXT] ?: false,
             retry = Retry.Policy(
                 retries = prefs[KEY_RETRIES] ?: 0,
@@ -258,6 +261,14 @@ class SettingsRepository(private val context: Context) {
         return SecretCipher.decode(stored).also { decodedApiKey = stored to it }
     }
 
+    @Volatile
+    private var decodedThreeWsApiKey: Pair<String, String?>? = null
+
+    private fun decodeThreeWsApiKey(stored: String): String? {
+        decodedThreeWsApiKey?.let { (cipher, plain) -> if (cipher == stored) return plain }
+        return SecretCipher.decode(stored).also { decodedThreeWsApiKey = stored to it }
+    }
+
     /**
      * Points the app at [value], and drops the stored API key when that moves to
      * a different origin than the key was entered for. Returns the origin whose
@@ -302,6 +313,16 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs.putKey(cipher, prefs[KEY_BASE_URL] ?: DEFAULT_BASE_URL)
         }
+    }
+
+    /** Stores the three.ws key separately from chat-provider credentials. */
+    suspend fun setThreeWsApiKey(value: String): Unit = withContext(Dispatchers.IO) {
+        val cipher = SecretCipher.encode(value.trim())
+        context.dataStore.edit { prefs ->
+            if (cipher.isEmpty()) prefs.remove(KEY_THREE_WS_API_KEY)
+            else prefs[KEY_THREE_WS_API_KEY] = cipher
+        }
+        decodedThreeWsApiKey = null
     }
 
     suspend fun setModel(value: String) = edit(KEY_MODEL, value)
@@ -690,7 +711,7 @@ class SettingsRepository(private val context: Context) {
         const val MIN_AVATAR_SIZE = 30
         const val MAX_AVATAR_SIZE = 42
         const val AVATAR_SIZE_STEP = 2
-        const val DEFAULT_AVATAR_SIZE = 36
+        const val DEFAULT_AVATAR_SIZE = AVATAR_HIDDEN
 
         /** Snaps to the slider's grid; anything below its first stop means hidden. */
         fun normalizeAvatarSize(dp: Int): Int = when {
@@ -707,6 +728,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_BASE_URL = stringPreferencesKey("open-ai-base-url")
         private val KEY_API_KEY = stringPreferencesKey("open-ai-api-key")
         private val KEY_API_KEY_ORIGIN = stringPreferencesKey("open-ai-api-key-origin")
+        private val KEY_THREE_WS_API_KEY = stringPreferencesKey("three-ws-api-key")
         private val KEY_ALLOW_CLEARTEXT = booleanPreferencesKey("allow-cleartext-endpoints")
         private val KEY_RETRIES = intPreferencesKey("request-retries")
         private val KEY_RETRY_FIRST_WAIT = longPreferencesKey("retry-first-wait-ms")

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Attachment
@@ -81,6 +82,7 @@ fun ChatScreen(
     streaming: State<StreamingText?>,
     actions: ChatActions,
     promptPresets: List<PromptPreset>,
+    onOpenThreeDStudio: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     // One slot rather than four independent flags: the dialogs are mutually
@@ -201,6 +203,7 @@ fun ChatScreen(
                     listState = listState,
                     actions = actions,
                     onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenThreeDStudio = onOpenThreeDStudio,
                     onOpenAttachment = { viewing = it },
                     onOpenFile = { root, file -> viewingFile = root to file },
                     onRelinkFile = relink,
@@ -375,6 +378,7 @@ private fun ChatScaffold(
     listState: LazyListState,
     actions: ChatActions,
     onOpenDrawer: () -> Unit,
+    onOpenThreeDStudio: () -> Unit,
     onOpenAttachment: (Attachment) -> Unit,
     onOpenFile: (rootId: String, LinkedFile) -> Unit,
     onRelinkFile: (rootId: String, LinkedFile) -> Unit,
@@ -421,6 +425,9 @@ private fun ChatScaffold(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenThreeDStudio) {
+                        Text("3D", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
                     IconButton(onClick = actions.openSettings) {
                         Icon(
                             Icons.Filled.Settings,
@@ -519,13 +526,10 @@ private fun ChatScaffold(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "__system_prompt__") {
-                        SystemPromptCard(
-                            prompt = state.systemPrompt,
-                            enabled = !state.busy,
-                            onEdit = { onDialog(ChatDialog.SystemPrompt(state.systemPrompt)) },
-                            onPresets = { onDialog(ChatDialog.SavedPrompts) },
-                        )
+                    if (conversation.isEmpty()) {
+                        item(key = "__welcome__") {
+                            ChatWelcomePanel(onPrompt = actions.submit)
+                        }
                     }
                     // Roles differ in structure (footnote, reasoning, branch
                     // controls), so keep their subtrees out of each other's
@@ -667,6 +671,29 @@ private fun ChatScaffold(
                 thinkingLevels = state.endpointModels.levels(state.settings.model, state.settings.thinkingLevels),
                 onThinking = actions.setChatThinking,
             )
+        }
+    }
+}
+
+@Composable
+private fun ChatWelcomePanel(onPrompt: (String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 72.dp, bottom = 44.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        Text("✦", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        Text("¿Qué quieres hacer hoy?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text("Pregunta, crea, aprende o convierte una idea en algo real.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.AssistChip(onClick = { onPrompt("Explícame este tema paso a paso: ") }, label = { Text("Aprender") })
+            androidx.compose.material3.AssistChip(onClick = { onPrompt("Ayúdame a escribir código para: ") }, label = { Text("Programar") })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.AssistChip(onClick = { onPrompt("Dame ideas para mi videojuego: ") }, label = { Text("Ideas para juegos") })
+            androidx.compose.material3.AssistChip(onClick = { onPrompt("Quiero crear un modelo 3D de: ") }, label = { Text("Crear en 3D") })
         }
     }
 }

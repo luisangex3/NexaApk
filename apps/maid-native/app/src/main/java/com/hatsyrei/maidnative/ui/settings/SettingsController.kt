@@ -106,6 +106,9 @@ internal class SettingsController(
     fun setApiKey(value: String) =
         scope.launch { guardCredentials { repo.setApiKey(value) } }
 
+    /** Saves the three.ws key; caller surfaces Android Keystore errors. */
+    suspend fun setThreeWsApiKey(value: String) = repo.setThreeWsApiKey(value)
+
     /** The settings collector refetches (or blocks) the models once the write lands. */
     fun setAllowCleartext(enabled: Boolean) =
         scope.launch { repo.setAllowCleartext(enabled) }

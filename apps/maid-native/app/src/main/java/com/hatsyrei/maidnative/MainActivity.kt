@@ -36,6 +36,7 @@ import com.hatsyrei.maidnative.ui.chat.clearThumbnailCache
 import com.hatsyrei.maidnative.ui.markdown.clearMarkdownParseCache
 import com.hatsyrei.maidnative.ui.settings.SettingsActions
 import com.hatsyrei.maidnative.ui.settings.ModelProfilesScreen
+import com.hatsyrei.maidnative.ui.threed.ThreeDStudioScreen
 import com.hatsyrei.maidnative.ui.settings.SettingsScreen
 import com.hatsyrei.maidnative.ui.theme.LocalNameplate
 import com.hatsyrei.maidnative.ui.theme.MaidNativeTheme
@@ -113,7 +114,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** In navigation order: each one opens from the one before and Back returns to it. */
-private enum class Screen { Chat, Settings, Models }
+private enum class Screen { Chat, Settings, Models, ThreeD }
 
 @Composable
 private fun MaidNativeApp(viewModel: ChatViewModel) {
@@ -247,7 +248,17 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
                     streaming = streaming,
                     actions = chatActions,
                     promptPresets = promptPresets,
+                    onOpenThreeDStudio = { screen = Screen.ThreeD },
                 )
+
+                Screen.ThreeD -> {
+                    BackHandler { screen = Screen.Chat }
+                    ThreeDStudioScreen(
+                        apiKey = state.settings.threeWsApiKey,
+                        onSaveApiKey = settings::setThreeWsApiKey,
+                        onBack = { screen = Screen.Chat },
+                    )
+                }
 
                 Screen.Settings -> {
                     BackHandler { screen = Screen.Chat }
