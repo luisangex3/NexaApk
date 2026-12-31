@@ -2,10 +2,12 @@ package com.hatsyrei.maidnative.ui.threed
 
 import android.content.Intent
 import android.net.Uri
+import android.content.ContentResolver
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +86,8 @@ fun ThreeDStudioScreen(
     var keyInput by remember(apiKey) { mutableStateOf(apiKey) }
     var revealKey by rememberSaveable { mutableStateOf(false) }
     var prompt by rememberSaveable { mutableStateOf("") }
+    var selectedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var photoSubject by rememberSaveable { mutableStateOf("object") }
     var model by remember { mutableStateOf<ThreeWsModel?>(null) }
     var inspection by remember { mutableStateOf<ThreeWsInspection?>(null) }
     var availability by remember { mutableStateOf<ThreeWsAvailability?>(null) }
@@ -93,6 +99,13 @@ fun ThreeDStudioScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
     var pendingDownload by remember { mutableStateOf<ThreeWsModel?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 6),
+    ) { uris ->
+        selectedPhotos = uris.take(6)
+        errorMessage = null
+    }
 
     val downloadLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("model/gltf-binary")
@@ -255,15 +268,72 @@ fun ThreeDStudioScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Describe tu modelo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Crear modelo 3D", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Genera desde texto o usa varias fotos de referencia.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilledTonalButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    photoPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                            ) { Text(if (selectedPhotos.isEmpty()) "Añadir fotos" else "Cambiar fotos") }
+                            if (selectedPhotos.isNotEmpty()) {
+                                FilledTonalButton(onClick = { selectedPhotos = emptyList() }) { Text("Quitar") }
+                            }
+                        }
+                        if (selectedPhotos.isNotEmpty()) {
+                            Text(
+                                "${selectedPhotos.size} de 6 fotos seleccionadas",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                "Usa vistas del mismo objeto: frontal, lateral y trasera. Máximo 8 MB por foto.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text("¿Qué muestran las fotos?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(
+                                    "object" to "Objeto",
+                                    "product" to "Producto",
+                                    "artwork" to "Obra",
+                                    "character_design" to "Diseño de personaje",
+                                    "place_or_scene" to "Escena",
+                                ).forEach { (value, label) ->
+                                    FilterChip(
+                                        selected = photoSubject == value,
+                                        onClick = { photoSubject = value },
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = prompt,
                             onValueChange = { prompt = it.take(1000); errorMessage = null },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 4,
                             maxLines = 7,
-                            placeholder = { Text("Ejemplo: una pistola futurista compacta, negra mate, con detalles metálicos…") },
-                            supportingText = { Text(prompt.length.toString() + "/1000 · Un solo objeto") },
+                            placeholder = {
+                                Text(
+                                    if (selectedPhotos.isEmpty()) "Ejemplo: una pistola futurista compacta, negra mate, con detalles metálicos…"
+                                    else "Detalles opcionales para guiar la reconstrucción desde las fotos…",
+                                )
+                            },
+                            supportingText = { Text(prompt.length.toString() + "/1000 · Una sola idea") },
                         )
                         Text("Calidad", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,7 +365,8 @@ fun ThreeDStudioScreen(
                             }) { Text("Criatura") }
                         }
                         Button(
-                            enabled = !busy && keyInput.ifBlank { apiKey }.isNotBlank() && prompt.trim().length >= 3,
+                            enabled = !busy && keyInput.ifBlank { apiKey }.isNotBlank() &&
+                                (prompt.trim().length >= 3 || selectedPhotos.isNotEmpty()),
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 busy = true
@@ -304,7 +375,18 @@ fun ThreeDStudioScreen(
                                 inspection = null
                                 scope.launch {
                                     runCatching {
-                                        client.generate(prompt, keyInput.ifBlank { apiKey }, tier)
+                                        val key = keyInput.ifBlank { apiKey }
+                                        val photoUrls = selectedPhotos.map { uri ->
+                                            val (bytes, contentType) = readPhoto(context.contentResolver, uri)
+                                            client.uploadPhoto(bytes, contentType, key)
+                                        }
+                                        client.generate(
+                                            prompt = prompt,
+                                            apiKey = key,
+                                            tier = tier,
+                                            imageUrls = photoUrls,
+                                            photoSubject = if (photoUrls.isEmpty()) null else photoSubject,
+                                        )
                                     }.onSuccess { generated ->
                                         model = generated
                                         inspection = runCatching { client.inspect(generated.downloadUrl) }.getOrNull()
@@ -321,9 +403,9 @@ fun ThreeDStudioScreen(
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.size(8.dp))
                                 Text("Generando…")
-                            } else Text("Generar modelo 3D")
+                            } else Text(if (selectedPhotos.isEmpty()) "Generar modelo 3D" else "Generar desde fotos")
                         }
-                        Text("Draft y Standard son gratuitos. El rigging, los niveles High y algunos motores externos pueden tener coste.",
+                        Text("La generación usa los motores gratuitos disponibles de three.ws. Cada cuenta necesita una cuenta three.ws; las opciones de mayor calidad y algunos motores externos pueden tener coste.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -426,6 +508,34 @@ fun ThreeDStudioScreen(
             }
         }
     }
+}
+
+
+private fun readPhoto(resolver: ContentResolver, uri: Uri): Pair<ByteArray, String> {
+    val rawType = resolver.getType(uri)?.substringBefore(";")?.lowercase()
+    val contentType = when (rawType) {
+        "image/jpg", "image/jpeg" -> "image/jpeg"
+        "image/png" -> "image/png"
+        "image/webp" -> "image/webp"
+        else -> throw IllegalArgumentException("Formato no compatible. Usa JPG, PNG o WebP.")
+    }
+    val output = java.io.ByteArrayOutputStream()
+    val input = resolver.openInputStream(uri)
+        ?: throw IllegalArgumentException("No se pudo leer la foto seleccionada.")
+    input.use { stream ->
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > 8 * 1024 * 1024) {
+                throw IllegalArgumentException("Cada foto debe pesar como máximo 8 MB.")
+            }
+            output.write(buffer, 0, count)
+        }
+    }
+    return output.toByteArray() to contentType
 }
 
 private fun formatBytes(bytes: Long): String = when {
