@@ -410,27 +410,63 @@ class ThreeWsClient {
     }
 
     private fun modelFrom(json: JSONObject, prompt: String): ThreeWsModel {
-        val source = json.optString("glb_url").ifBlank { json.optString("glbUrl") }
+        val source = findString(json, "glb_url", "glbUrl", "model_url", "modelUrl")
+            ?: throw ThreeWsException(errorMessage(json, "three.ws terminó el trabajo pero no devolvió el enlace GLB."))
         val uri = checkedHttpsUri(source)
         val preview = if (uri.host == "three.ws" && uri.rawPath.orEmpty().startsWith("/forge/")) {
-            "$BASE_URL/cdn${uri.rawPath}"
+            "$BASE_URL/cdn\${uri.rawPath}"
         } else source
-        val viewer = json.optString("viewer_url").ifBlank { json.optString("viewerUrl") }
-            .takeIf { it.startsWith("https://") }
-            ?: "$BASE_URL/viewer?src=${URLEncoder.encode(preview, Charsets.UTF_8.name())}"
-        val ar = json.optString("ar_url").ifBlank { json.optString("arUrl") }
-            .takeIf { it.startsWith("https://") }
-        val creation = json.optString("creation_id").ifBlank { json.optString("creationId") }
+        val viewer = findString(json, "viewer_url", "viewerUrl")
+            ?.takeIf { it.startsWith("https://") }
+            ?: "$BASE_URL/viewer?src=\${URLEncoder.encode(preview, Charsets.UTF_8.name())}"
+        val ar = findString(json, "ar_url", "arUrl")?.takeIf { it.startsWith("https://") }
+        val creation = findString(json, "creation_id", "creationId", "id")
+        val quality = findString(json, "quality", "tier") ?: "standard"
+        val jointCount = findString(json, "joint_count", "jointCount")?.toIntOrNull() ?: 0
+        val rigged = json.optBoolean("rigged", false) ||
+            json.optBoolean("has_skeleton", false) || jointCount > 0
         return ThreeWsModel(
             prompt = prompt,
             glbUrl = source,
             downloadUrl = preview,
             viewerUrl = viewer,
             arUrl = ar,
-            tier = json.optString("tier", "draft"),
-            rigged = json.optBoolean("rigged", false),
-            jointCount = json.optInt("joint_count", json.optInt("jointCount", 0)),
-            creationId = creation.takeIf { it.isNotBlank() },
+            tier = quality,
+            rigged = rigged,
+            jointCount = jointCount,
+            creationId = creation,
+        )
+    }
+
+    private fun findString(json: JSONObject, vararg keys: String): String? {
+        for (key in keys) {
+            when (val value = json.opt(key)) {
+                is String -> if (value.isNotBlank()) return value
+                is Number -> return value.toString()
+            }
+        }
+        val iterator = json.keys()
+        while (iterator.hasNext()) {
+            when (val value = json.opt(iterator.next())) {
+                is JSONObject -> findString(value, *keys)?.let { return it }
+                is JSONArray -> {
+                    for (index in 0 until value.length()) {
+                        val item = value.optJSONObject(index) ?: continue
+                        findString(item, *keys)?.let { return it }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun toolFailure(json: JSONObject, fallback: String): ThreeWsException {
+        val reason = findString(json, "reason", "message", "error") ?: fallback
+        val remedy = findString(json, "remedy")
+        val retryAfter = findString(json, "retry_after", "retryAfter")?.toIntOrNull()
+        return ThreeWsException(
+            if (!remedy.isNullOrBlank()) "$reason $remedy" else reason,
+            retryAfterSeconds = retryAfter,
         )
     }
 
@@ -473,7 +509,6 @@ class ThreeWsClient {
 
     companion object {
         const val BASE_URL = "https://three.ws"
-        private const val MAX_POLLS = 180
         private const val MAX_STUDIO_JOB_POLLS = 90
         private const val STUDIO_JOB_POLL_MS = 4_000L
         private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
