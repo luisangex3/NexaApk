@@ -79,6 +79,10 @@ class ThreeWsClient {
      * Uploads one selected Android photo through three.ws' short-lived signed PUT.
      * The public URL is temporary and is only used as a reference for the model job.
      */
+    /**
+     * Uses three.ws' documented get_photo_upload_url MCP tool, then PUTs the
+     * selected bytes to its short-lived signed URL.
+     */
     suspend fun uploadPhoto(bytes: ByteArray, contentType: String, apiKey: String): String =
         withContext(Dispatchers.IO) {
             val accepted = setOf("image/jpeg", "image/png", "image/webp")
@@ -88,30 +92,25 @@ class ThreeWsClient {
             }
             if (apiKey.isBlank()) throw ThreeWsException("Añade tu API Key de three.ws.")
 
-            val requestBody = JSONObject()
+            val args = JSONObject()
                 .put("content_type", contentType)
                 .put("size_bytes", bytes.size)
-                .toString()
-                .toRequestBody(JSON_MEDIA_TYPE)
-            val signRequest = Request.Builder()
-                .url("$BASE_URL/api/forge-upload")
-                .header("Authorization", "Bearer ${apiKey.trim()}")
-                .post(requestBody)
-                .build()
-            val signedResponse = executeJson(signRequest)
-            val signed = signedResponse.optJSONObject("data") ?: signedResponse
-            val uploadUrl = signed.optString("upload_url").ifBlank { signed.optString("uploadUrl") }
-            val publicUrl = signed.optString("public_url").ifBlank { signed.optString("publicUrl") }
+            val signed = callStudioTool("get_photo_upload_url", args, apiKey)
+            val uploadUrl = findString(signed, "upload_url", "uploadUrl")
+                ?: throw ThreeWsException("three.ws no devolvió el enlace temporal de subida.")
+            val publicUrl = findString(signed, "public_url", "publicUrl")
+                ?: throw ThreeWsException("three.ws no devolvió la URL pública de la foto.")
             checkedHttpsUrl(uploadUrl)
             checkedHttpsUrl(publicUrl)
-            val putRequest = Request.Builder()
+
+            val request = Request.Builder()
                 .url(uploadUrl)
                 .put(bytes.toRequestBody(contentType.toMediaType()))
                 .header("Content-Type", contentType)
                 .build()
-            Http.client.newCall(putRequest).execute().use { response ->
+            Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    throw ThreeWsException("No se pudo subir la foto (HTTP ${response.code}).", response.code)
+                    throw ThreeWsException("No se pudo subir la foto (HTTP \${response.code}).", response.code)
                 }
             }
             publicUrl
