@@ -24,8 +24,19 @@ La clave se crea en el panel de three.ws como clave de agente y se guarda cifrad
 - `make_game_ready`: optimiza polígonos, LOD y texturas para Godot, Unity, Unreal o three.js.
 - `rig_and_animate`: auto-rig y aplicación de un movimiento de la biblioteca de 113 clips.
 - `make_turntable`: crea un vídeo MP4 y GIF de giro 360°.
+- `edit_model`: crea una nueva versión a partir de instrucciones en lenguaje natural; conserva el modelo anterior.
+- `restyle_model`: crea una variante low-poly, voxel, brick, voronoi, clay, toon, plush, metallic, wood, marble, glass, gold o custom.
+- `list_my_models`: recupera los últimos modelos terminados de la cuenta, con enlaces al visor, AR y GLB.
+- `ar_link`: genera el enlace Scene Viewer para Android, Quick Look para iOS y visor web para escritorio.
 
 La aplicación descubre el esquema de `rig_and_animate` mediante `tools/list` antes de invocarlo. Las tareas asíncronas se consultan con `get_job`.
+
+## Edición, estilos y biblioteca
+
+- La edición en lenguaje natural crea una versión derivada: no reemplaza el GLB original.
+- El cambio de estilo también crea una variante separada. Low-poly, voxel, brick y voronoi son estilos geométricos; toon, clay, plush, metallic, wood, marble, glass y gold cambian el aspecto/material. Los estilos pueden utilizar motores distintos y fallar si el motor remoto no está configurado.
+- La biblioteca solo lista modelos de la cuenta autenticada. No busca ni muestra los modelos privados de otros usuarios.
+- El enlace AR devuelve una URL que dirige a Scene Viewer en Android, Quick Look en iOS y al visor 3D en escritorio.
 
 ## Texto a 3D
 
