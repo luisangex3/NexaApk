@@ -198,7 +198,7 @@ internal class SettingsController(
         return try {
             Result.success(
                 withContext(Dispatchers.IO) {
-                    client.listModels(OpenAiClient.Config(preset.baseURL, preset.apiKey, ""))
+                    client.listModels(OpenAiClient.Config(preset.baseURL, preset.apiKey, ""), s.retry)
                         .associate { it.id to it.modalities }
                 },
             )
