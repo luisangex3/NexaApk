@@ -208,4 +208,4 @@ private fun seconds(ms: Long): String =
     stringResource(R.string.retry_seconds, DecimalFormat("0.##").format(ms / 1000.0))
 
 /** What turning retries on starts from; the original app's fixed count. */
-private const val DEFAULT_RETRIES = 3
+private const val DEFAULT_RETRIES = Retry.DEFAULT_RETRIES
