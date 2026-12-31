@@ -27,6 +27,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,9 +56,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.hatsyrei.maidnative.data.remote.Http
 import com.hatsyrei.maidnative.data.threews.ThreeWsClient
+import com.hatsyrei.maidnative.data.threews.ThreeWsException
 import com.hatsyrei.maidnative.data.threews.ThreeWsModel
+import com.hatsyrei.maidnative.data.threews.ThreeWsInspection
+import com.hatsyrei.maidnative.data.threews.ThreeWsAvailability
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +83,11 @@ fun ThreeDStudioScreen(
     var revealKey by rememberSaveable { mutableStateOf(false) }
     var prompt by rememberSaveable { mutableStateOf("") }
     var model by remember { mutableStateOf<ThreeWsModel?>(null) }
+    var inspection by remember { mutableStateOf<ThreeWsInspection?>(null) }
+    var availability by remember { mutableStateOf<ThreeWsAvailability?>(null) }
+    var checkingAvailability by remember { mutableStateOf(true) }
+    var previewExpanded by remember { mutableStateOf(false) }
+    var tier by rememberSaveable { mutableStateOf("standard") }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -110,6 +123,20 @@ fun ThreeDStudioScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        availability = runCatching { client.availability() }.getOrNull()
+        checkingAvailability = false
+    }
+
+    fun refreshAvailability() {
+        if (checkingAvailability) return
+        checkingAvailability = true
+        scope.launch {
+            availability = runCatching { client.availability() }.getOrNull()
+            checkingAvailability = false
+        }
+    }
+
     Scaffold(
         containerColor = Color.Black,
         topBar = {
@@ -137,12 +164,48 @@ fun ThreeDStudioScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Crea objetos 3D para tus juegos", style = MaterialTheme.typography.headlineSmall,
+                    Text("Convierte tus ideas en modelos 3D", style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold)
-                    Text("Escribe una descripción, genera el GLB y examínalo con controles táctiles.",
+                    Text("Describe un objeto, genera su GLB, gíralo, inspecciónalo y descárgalo para tu juego.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF141414),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val stateColor = when (availability?.state) {
+                            "healthy" -> Color(0xFF63C98B)
+                            "degraded" -> Color(0xFFFFC46B)
+                            "unavailable" -> Color(0xFFFF837B)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Surface(color = stateColor, shape = RoundedCornerShape(50), modifier = Modifier.size(9.dp)) {}
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Generación gratuita", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                availability?.headline ?: if (checkingAvailability) "Comprobando servicio…" else "No se pudo consultar el estado.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (!availability?.advice.isNullOrBlank()) {
+                                Text(availability!!.advice, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        TextButton(onClick = { refreshAvailability() }, enabled = !checkingAvailability) {
+                            Text(if (checkingAvailability) "…" else "Actualizar")
+                        }
+                    }
+                }
+            }
+
             item {
                 Card(
                     shape = RoundedCornerShape(22.dp),
@@ -180,7 +243,7 @@ fun ThreeDStudioScreen(
                             }
                         }) { Text("Obtener API Key ↗") }
                         savedMessage?.let { Text(it, color = Color(0xFF69C58D), style = MaterialTheme.typography.bodySmall) }
-                        Text("La clave se cifra con Android Keystore y no se comparte con tus proveedores de chat.",
+                        Text("La clave se cifra con Android Keystore y solo se envía a three.ws.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -202,6 +265,19 @@ fun ThreeDStudioScreen(
                             placeholder = { Text("Ejemplo: una pistola futurista compacta, negra mate, con detalles metálicos…") },
                             supportingText = { Text(prompt.length.toString() + "/1000 · Un solo objeto") },
                         )
+                        Text("Calidad", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = tier == "draft",
+                                onClick = { tier = "draft" },
+                                label = { Text("Draft · rápido") },
+                            )
+                            FilterChip(
+                                selected = tier == "standard",
+                                onClick = { tier = "standard" },
+                                label = { Text("Standard · detalle") },
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
                                 prompt = "Personaje de videojuego de cuerpo completo, armadura táctica futurista, materiales PBR."
@@ -225,10 +301,18 @@ fun ThreeDStudioScreen(
                                 busy = true
                                 errorMessage = null
                                 model = null
+                                inspection = null
                                 scope.launch {
-                                    runCatching { client.generate(prompt, keyInput.ifBlank { apiKey }) }
-                                        .onSuccess { model = it }
-                                        .onFailure { errorMessage = it.message ?: "No se pudo generar el modelo." }
+                                    runCatching {
+                                        client.generate(prompt, keyInput.ifBlank { apiKey }, tier)
+                                    }.onSuccess { generated ->
+                                        model = generated
+                                        inspection = runCatching { client.inspect(generated.downloadUrl) }.getOrNull()
+                                    }.onFailure { failure ->
+                                        val retry = (failure as? ThreeWsException)?.retryAfterSeconds
+                                        errorMessage = failure.message.orEmpty() +
+                                            if (retry != null) " Vuelve a intentarlo en $retry segundos." else ""
+                                    }
                                     busy = false
                                 }
                             },
@@ -239,7 +323,7 @@ fun ThreeDStudioScreen(
                                 Text("Generando…")
                             } else Text("Generar modelo 3D")
                         }
-                        Text("La modalidad gratuita entrega un GLB de borrador sin esqueleto ni rigging. Las funciones avanzadas pueden tener coste.",
+                        Text("Draft y Standard son gratuitos. El rigging, los niveles High y algunos motores externos pueden tener coste.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -257,22 +341,60 @@ fun ThreeDStudioScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Modelo generado", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Text("GLB · " + generated.tier, style = MaterialTheme.typography.labelMedium,
+                                Text(
+                                    "GLB · " + generated.tier.uppercase() +
+                                        if (generated.rigged) " · CON ESQUELETO" else " · MALLA ESTÁTICA",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("✓", color = Color(0xFF69C58D), fontWeight = FontWeight.Bold)
                         }
                         ModelPreview(generated.downloadUrl)
+                        FilledTonalButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { previewExpanded = true },
+                        ) { Text("Ampliar visor 3D") }
                         Text(generated.prompt, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        inspection?.let { stats ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF171717)),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Inspección del modelo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.weight(1f))
+                                        Text(if (stats.valid) "Válido" else "Revisar", color = if (stats.valid) Color(0xFF69C58D) else Color(0xFFFFC46B))
+                                    }
+                                    Text(
+                                        "${stats.triangles} triángulos · ${stats.vertices} vértices · ${formatBytes(stats.sizeBytes)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        "${stats.textures} texturas · ${stats.animations} animaciones · ${stats.joints} articulaciones",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (stats.errors > 0 || stats.warnings > 0) {
+                                        Text("${stats.errors} errores · ${stats.warnings} advertencias", color = Color(0xFFFFC46B), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(modifier = Modifier.weight(1f), onClick = {
                                 pendingDownload = generated
                                 downloadLauncher.launch("modelo-3d.glb")
                             }) { Text("Descargar GLB ↓") }
                             FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
-                                val link = generated.viewerUrl ?: "https://three.ws/viewer?src=" + Uri.encode(generated.downloadUrl)
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
-                            }) { Text("Visor web ↗") }
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, generated.viewerUrl ?: generated.downloadUrl)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(share, "Compartir modelo 3D")) }
+                            }) { Text("Compartir ↗") }
                         }
                         generated.arUrl?.let { link ->
                             FilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = {
@@ -284,23 +406,53 @@ fun ThreeDStudioScreen(
             }
         }
     }
+    if (previewExpanded && model != null) {
+        Dialog(
+            onDismissRequest = { previewExpanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF080808)) {
+                Column(Modifier.fillMaxSize().padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Vista previa 3D", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { previewExpanded = false }) { Text("Cerrar") }
+                    }
+                    ModelPreview(model!!.downloadUrl, expanded = true, modifier = Modifier.weight(1f))
+                    Text("Arrastra para girar · Pellizca para acercar",
+                        modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes <= 0L -> "Tamaño desconocido"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format("%.1f KB", bytes / 1024.0)
+    else -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
 @Composable
-private fun ModelPreview(glbUrl: String) {
+private fun ModelPreview(glbUrl: String, expanded: Boolean = false, modifier: Modifier = Modifier) {
     val html = remember(glbUrl) {
         val safe = glbUrl.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
         """<!doctype html><html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
         <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
         <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111}
-        model-viewer{width:100%;height:100%;background:#111;--poster-color:#111}
+        model-viewer{width:100%;height:100%;background:#111;--poster-color:#111;touch-action:pan-y}
         .hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#aaa;font:12px sans-serif;pointer-events:none}</style>
-        </head><body><model-viewer src="$safe" camera-controls auto-rotate shadow-intensity="1" exposure="1"></model-viewer>
+        </head><body><model-viewer src="$safe" camera-controls auto-rotate auto-rotate-delay="1800" rotation-per-second="22deg" shadow-intensity="1" exposure="1" interaction-prompt="none"></model-viewer>
         <div class="hint">Arrastra para girar · Pellizca para acercar</div></body></html>"""
     }
     AndroidView(
-        modifier = Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF111111)),
+        modifier = modifier
+            .then(if (expanded) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(330.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF111111)),
         factory = { context ->
             WebView(context).apply {
                 settings.javaScriptEnabled = true
