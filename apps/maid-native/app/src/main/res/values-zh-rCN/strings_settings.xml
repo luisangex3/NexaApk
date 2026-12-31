@@ -1,0 +1,164 @@
+<resources>
+    <!-- Settings screen -->
+    <string name="settings_endpoint">接口</string>
+    <string name="settings_saved_endpoints">已保存的接口</string>
+    <string name="settings_base_url">接口地址</string>
+    <string name="settings_api_key_label">API 密钥（本地接口可不填）</string>
+    <string name="settings_api_key_unreadable">保存的 API 密钥已无法在此设备上解密，请重新输入以替换。</string>
+    <string name="settings_allow_http_chip">允许 HTTP</string>
+    <string name="retry_title">重试</string>
+    <string name="retry_count">重试次数</string>
+    <string name="retry_count_summary">重新发送失败的请求</string>
+    <string name="retry_first_wait">首次等待</string>
+    <string name="retry_first_wait_summary">第一次重试前</string>
+    <string name="retry_first_wait_fixed_summary">每次重试前</string>
+    <string name="retry_max_wait">最长等待</string>
+    <string name="retry_max_wait_summary">每次等待翻倍，最多到此</string>
+    <string name="retry_fixed">固定间隔</string>
+    <string name="retry_fixed_summary">每次重试等待相同时间</string>
+    <string name="retry_off">关闭</string>
+    <string name="retry_on">开启</string>
+    <string name="retry_seconds">%1$s 秒</string>
+    <string name="settings_model">模型</string>
+    <string name="settings_no_models">尚未加载模型。请点击扫描按钮，或刷新以获取 /models。</string>
+    <string name="settings_refresh_models">刷新模型</string>
+    <string name="settings_thinking">思考模式</string>
+    <string name="settings_thinking_summary">模型思考的强度</string>
+    <string name="thinking_off">关闭</string>
+    <string name="advanced_title">高级设置</string>
+    <string name="thinking_levels_help">滑块等级，从低到高。每个等级按原样作为 reasoning_effort 发送；拖动手柄可调整位置。</string>
+    <string name="thinking_add_level">添加等级</string>
+    <string name="thinking_remove_level">移除等级</string>
+    <string name="thinking_reorder">拖动以排序</string>
+    <string name="thinking_move_up">上移</string>
+    <string name="thinking_move_down">下移</string>
+    <string name="thinking_reset_levels">重置</string>
+    <string name="thinking_replay">保留思考内容</string>
+    <string name="thinking_replay_summary">将之前的思考内容发回给模型。</string>
+    <!-- 已保存接口的模型设置 -->
+    <string name="models_title">高级设置</string>
+    <string name="endpoint_advanced_summary">高级接口配置</string>
+    <string name="models_no_presets">这些设置属于已保存的接口。请先通过书签按钮保存当前接口。</string>
+    <string name="models_whitelist">白名单模式</string>
+    <string name="models_whitelist_summary">未配置的模型将被隐藏</string>
+    <string name="models_empty">尚未配置任何模型。点击 + 添加模型以设置名称、大小或隐藏。</string>
+    <string name="models_filter">筛选</string>
+    <string name="models_col_model">模型</string>
+    <string name="models_col_context">上下文</string>
+    <string name="models_col_effort">强度</string>
+    <string name="models_unset">—</string>
+    <string name="models_not_listed">未列出</string>
+    <string name="models_levels_none">无</string>
+    <string name="models_hide">从模型列表中隐藏</string>
+    <string name="models_show">在模型列表中显示</string>
+    <string name="models_add">添加模型</string>
+    <string name="models_add_confirm">添加</string>
+    <string name="models_search">搜索模型</string>
+    <string name="models_search_clear">清除搜索</string>
+    <string name="models_hide_confirm">隐藏</string>
+    <string name="models_levels_set">强度等级:%1$s</string>
+    <string name="models_levels_unset">强度等级:全局</string>
+    <string name="models_add_none">该接口列出的所有模型都已有对应行。</string>
+    <string name="models_select_all">全选</string>
+    <string name="models_select_none">全不选</string>
+    <string name="models_select">选择</string>
+    <string name="models_show_action">显示</string>
+    <string name="models_remove_many_title">移除行</string>
+    <plurals name="models_selected">
+        <item quantity="other">已选择 %d 项</item>
+    </plurals>
+    <plurals name="models_remove_many">
+        <item quantity="other">清除此接口上为 %d 个模型设置的内容?</item>
+    </plurals>
+    <string name="models_name_title">显示名称</string>
+    <string name="models_context_description">该接口为此模型提供的上下文窗口(token 数)。留空表示不设置。</string>
+    <string name="models_levels_title">强度等级</string>
+    <string name="models_input_auto">自动</string>
+    <string name="models_input_yes">支持</string>
+    <string name="models_input_no">不支持</string>
+    <string name="models_input_title">模态</string>
+    <string name="models_input_description">模型接受的输入类型。“自动”以接口报告的为准。</string>
+    <string name="models_input_reported_yes">接口报告：支持</string>
+    <string name="models_input_reported_no">接口报告：不支持</string>
+    <string name="models_input_reported_none">接口未报告</string>
+    <string name="models_remove">移除</string>
+    <string name="models_remove_title">移除行</string>
+    <string name="models_remove_message">清除此接口上为 %1$s 设置的内容?</string>
+
+    <!-- Chat section -->
+    <string name="settings_chat">聊天</string>
+    <string name="settings_profiles">名称与头像</string>
+    <string name="settings_data">数据</string>
+    <string name="settings_your_avatar">你的头像</string>
+    <string name="settings_your_name">你的名称</string>
+    <string name="settings_assistant_avatar">助手头像</string>
+    <string name="settings_assistant_name">助手名称</string>
+    <string name="settings_default_system_prompt">默认系统提示词</string>
+    <string name="settings_default_system_prompt_description">新会话以此提示词开始，已有会话保留各自的提示词。</string>
+    <string name="settings_auto_title">自动命名新会话</string>
+    <string name="settings_auto_title_summary">让模型为“新建会话”重新命名。会额外消耗少量 token。</string>
+    <string name="settings_auto_scroll">启用自动滚动</string>
+    <string name="settings_auto_scroll_summary">自动滚动到最新消息的顶部。</string>
+    <string name="settings_export_media">导出媒体附件</string>
+    <string name="settings_export_media_summary">导出会话时包含附加的图片和音频。</string>
+    <string name="settings_avatar_size">头像大小</string>
+    <string name="settings_avatar_size_value">%1$d dp</string>
+    <string name="settings_avatar_size_hidden">隐藏</string>
+    <string name="settings_avatar_select_image">选择图片</string>
+    <string name="settings_avatar_change_image">更换图片</string>
+
+    <!-- Endpoint presets -->
+    <string name="preset_save_title">保存接口</string>
+    <string name="preset_rename_title">重命名预设</string>
+    <string name="preset_delete_title">删除预设</string>
+    <string name="preset_delete_message">将从此设备删除“%1$s”及其保存的 API 密钥。</string>
+    <string name="preset_save_current">保存当前接口</string>
+    <string name="preset_empty">暂无预设。预设会一起保存接口地址和 API 密钥，方便一键切换接口。</string>
+    <string name="preset_key_unreadable">密钥无法解密，请重新保存</string>
+    <string name="preset_in_use">使用中</string>
+    <string name="preset_options">预设选项</string>
+    <string name="preset_name_label">预设名称</string>
+    <string name="preset_replaces_existing">将替换已有预设</string>
+    <string name="preset_no_api_key">未设置 API 密钥</string>
+
+    <!-- Endpoint scan -->
+    <string name="scan_for_endpoint">扫描接口</string>
+    <string name="scan_endpoint_found">已找到接口</string>
+    <string name="scan_options_title">扫描选项</string>
+    <string name="scan_options_summary">使用此端口在本地子网探测兼容 OpenAI 协议的接口。</string>
+    <string name="scan_port">端口</string>
+    <string name="scan_port_invalid">请输入 1 至 65535 之间的端口号</string>
+    <string name="scan_subnet">子网</string>
+    <plurals name="scan_addresses_probed">
+        <item quantity="other">将探测 %1$d 个地址</item>
+    </plurals>
+    <string name="scan_action">扫描</string>
+
+    <!-- Theme -->
+    <string name="settings_app">应用</string>
+    <string name="theme_accent">主题色</string>
+    <string name="theme_tint_surfaces">界面着色</string>
+    <string name="theme_tint_surfaces_summary">使用主题色为消息卡片、菜单、对话框和输入框着色。</string>
+    <string name="theme_composer_background">输入框背景</string>
+    <string name="theme_nameplate_none">无</string>
+    <string name="theme_nameplate_blossom">花语</string>
+    <string name="theme_nameplate_twilight">暮光</string>
+    <string name="theme_nameplate_moonflower">月光花</string>
+    <string name="theme_nameplate_neon_clouds">霓云</string>
+    <string name="theme_nameplate_sunflower">向日葵</string>
+    <string name="theme_choose">选择</string>
+    <string name="theme_choose_image">选择图片</string>
+    <string name="theme_composer_hint">输入时逐渐淡出。图片会裁剪以适应输入框，并复制到应用内保存。</string>
+
+    <!-- Colour picker -->
+    <string name="color_selected">已选择</string>
+    <string name="color_picker_title">主题颜色</string>
+    <string name="color_select">选择</string>
+
+    <!-- About -->
+    <string name="about_title">关于</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_source">源代码</string>
+    <string name="about_report_issue">反馈问题</string>
+    <string name="about_license">许可证</string>
+</resources>

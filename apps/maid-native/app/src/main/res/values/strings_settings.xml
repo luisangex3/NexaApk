@@ -1,0 +1,168 @@
+<resources>
+    <!-- Settings screen -->
+    <string name="settings_endpoint">Endpoint</string>
+    <string name="settings_saved_endpoints">Saved endpoints</string>
+    <string name="settings_base_url">Base URL</string>
+    <string name="settings_api_key_label">API key (optional for local endpoints)</string>
+    <string name="settings_api_key_unreadable">The stored API key can no longer be decrypted on this device. Enter it again to replace it.</string>
+    <string name="settings_allow_http_chip">Allow HTTP</string>
+    <string name="retry_title">Retry</string>
+    <string name="retry_count">Retries</string>
+    <string name="retry_count_summary">Resend a request that failed</string>
+    <string name="retry_first_wait">First wait</string>
+    <string name="retry_first_wait_summary">Before the first retry</string>
+    <string name="retry_first_wait_fixed_summary">Before every retry</string>
+    <string name="retry_max_wait">Longest wait</string>
+    <string name="retry_max_wait_summary">Each wait doubles, up to this</string>
+    <string name="retry_fixed">Fixed interval</string>
+    <string name="retry_fixed_summary">Wait the same time every retry</string>
+    <string name="retry_off">Off</string>
+    <string name="retry_on">On</string>
+    <string name="retry_seconds">%1$s s</string>
+    <string name="settings_model">Model</string>
+    <string name="settings_no_models">No models loaded. Tap the scan button or refresh to fetch /models.</string>
+    <string name="settings_refresh_models">Refresh models</string>
+    <string name="settings_thinking">Thinking</string>
+    <string name="settings_thinking_summary">How hard the model thinks</string>
+    <string name="thinking_off">Off</string>
+    <string name="advanced_title">Advanced</string>
+    <string name="thinking_levels_help">Slider levels, lowest first. Each is sent as reasoning_effort, as typed; drag a handle to move one.</string>
+    <string name="thinking_add_level">Add level</string>
+    <string name="thinking_remove_level">Remove level</string>
+    <string name="thinking_reorder">Drag to reorder</string>
+    <string name="thinking_move_up">Move up</string>
+    <string name="thinking_move_down">Move down</string>
+    <string name="thinking_reset_levels">Reset</string>
+    <string name="thinking_replay">Preserve thinking</string>
+    <string name="thinking_replay_summary">Sends earlier thinking back to the model.</string>
+    <!-- Per-model settings of saved endpoints -->
+    <string name="models_title">Advanced</string>
+    <string name="endpoint_advanced_summary">Advanced endpoint configuration</string>
+    <string name="models_no_presets">These settings belong to a saved endpoint. Save this one from the bookmark button first.</string>
+    <string name="models_whitelist">Whitelist mode</string>
+    <string name="models_whitelist_summary">Unconfigured models will be hidden</string>
+    <string name="models_empty">No models configured yet. Tap + to add models to name, size or hide.</string>
+    <string name="models_filter">Filter</string>
+    <string name="models_col_model">Model</string>
+    <string name="models_col_context">Context</string>
+    <string name="models_col_effort">Effort</string>
+    <string name="models_unset">—</string>
+    <string name="models_not_listed">not listed</string>
+    <string name="models_levels_none">none</string>
+    <string name="models_hide">Hide from the model list</string>
+    <string name="models_show">Show in the model list</string>
+    <string name="models_add">Add models</string>
+    <string name="models_add_confirm">Add</string>
+    <string name="models_search">Search models</string>
+    <string name="models_search_clear">Clear search</string>
+    <string name="models_hide_confirm">Hide</string>
+    <string name="models_levels_set">Effort levels: %1$s</string>
+    <string name="models_levels_unset">Effort levels: global</string>
+    <string name="models_add_none">Every model this endpoint lists already has a row.</string>
+    <string name="models_select_all">Select all</string>
+    <string name="models_select_none">Select none</string>
+    <string name="models_select">Select</string>
+    <string name="models_show_action">Show</string>
+    <string name="models_remove_many_title">Remove rows</string>
+    <plurals name="models_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="models_remove_many">
+        <item quantity="one">Forget what is set for %d model on this endpoint?</item>
+        <item quantity="other">Forget what is set for %d models on this endpoint?</item>
+    </plurals>
+    <string name="models_name_title">Display name</string>
+    <string name="models_context_description">The context window this endpoint gives the model, in tokens. Leave empty for none.</string>
+    <string name="models_levels_title">Effort levels</string>
+    <string name="models_input_auto">Auto</string>
+    <string name="models_input_yes">Yes</string>
+    <string name="models_input_no">No</string>
+    <string name="models_input_title">Modality</string>
+    <string name="models_input_description">What the model accepts. Auto follows what the endpoint reports.</string>
+    <string name="models_input_reported_yes">Reported: yes</string>
+    <string name="models_input_reported_no">Reported: no</string>
+    <string name="models_input_reported_none">Not reported</string>
+    <string name="models_remove">Remove</string>
+    <string name="models_remove_title">Remove row</string>
+    <string name="models_remove_message">Forget what is set for %1$s on this endpoint?</string>
+
+    <!-- Chat section -->
+    <string name="settings_chat">Chat</string>
+    <string name="settings_profiles">Names &amp; avatars</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_your_avatar">Your profile picture</string>
+    <string name="settings_your_name">Your name</string>
+    <string name="settings_assistant_avatar">Assistant profile picture</string>
+    <string name="settings_assistant_name">Assistant name</string>
+    <string name="settings_default_system_prompt">Default system prompt</string>
+    <string name="settings_default_system_prompt_description">New chats start with this prompt. Existing chats keep their own.</string>
+    <string name="settings_auto_title">Name new chats</string>
+    <string name="settings_auto_title_summary">Asks the model to rename New chat. Uses a few extra tokens.</string>
+    <string name="settings_auto_scroll">Enable autoscroll</string>
+    <string name="settings_auto_scroll_summary">Scrolls to the top of the latest message automatically.</string>
+    <string name="settings_export_media">Export media</string>
+    <string name="settings_export_media_summary">Includes attached images and audio in exported conversations.</string>
+    <string name="settings_avatar_size">Profile picture size</string>
+    <string name="settings_avatar_size_value">%1$d dp</string>
+    <string name="settings_avatar_size_hidden">Hidden</string>
+    <string name="settings_avatar_select_image">Select image</string>
+    <string name="settings_avatar_change_image">Change image</string>
+
+    <!-- Endpoint presets -->
+    <string name="preset_save_title">Save endpoint</string>
+    <string name="preset_rename_title">Rename preset</string>
+    <string name="preset_delete_title">Delete preset</string>
+    <string name="preset_delete_message">\"%1$s\" and its stored API key will be removed from this device.</string>
+    <string name="preset_save_current">Save current endpoint</string>
+    <string name="preset_empty">Nothing saved yet. A preset keeps a Base URL and its API key together, so switching endpoints takes one tap.</string>
+    <string name="preset_key_unreadable">Key can\'t be decrypted — re-save</string>
+    <string name="preset_in_use">In use</string>
+    <string name="preset_options">Preset options</string>
+    <string name="preset_name_label">Preset name</string>
+    <string name="preset_replaces_existing">Replaces an existing preset</string>
+    <string name="preset_no_api_key">No API key</string>
+
+    <!-- Endpoint scan -->
+    <string name="scan_for_endpoint">Scan for endpoint</string>
+    <string name="scan_endpoint_found">Endpoint found</string>
+    <string name="scan_options_title">Scan options</string>
+    <string name="scan_options_summary">The local subnet is probed on this port for an OpenAI-compatible endpoint.</string>
+    <string name="scan_port">Port</string>
+    <string name="scan_port_invalid">Enter a port between 1 and 65535</string>
+    <string name="scan_subnet">Subnet</string>
+    <plurals name="scan_addresses_probed">
+        <item quantity="one">%1$d address probed</item>
+        <item quantity="other">%1$d addresses probed</item>
+    </plurals>
+    <string name="scan_action">Scan</string>
+
+    <!-- Theme -->
+    <string name="settings_app">App</string>
+    <string name="theme_accent">Accent</string>
+    <string name="theme_tint_surfaces">Tint surfaces</string>
+    <string name="theme_tint_surfaces_summary">Colours message cards, menus, dialogs and the composer with the accent.</string>
+    <string name="theme_composer_background">Composer background</string>
+    <string name="theme_nameplate_none">None</string>
+    <string name="theme_nameplate_blossom">Blossom</string>
+    <string name="theme_nameplate_twilight">Twilight</string>
+    <string name="theme_nameplate_moonflower">Moonflower</string>
+    <string name="theme_nameplate_neon_clouds">Neon clouds</string>
+    <string name="theme_nameplate_sunflower">Sunflower</string>
+    <string name="theme_choose">Choose</string>
+    <string name="theme_choose_image">Choose an image</string>
+    <string name="theme_composer_hint">Fades out while you type. Images are cropped to the pill and copied into the app.</string>
+
+    <!-- Colour picker -->
+    <string name="color_selected">Selected</string>
+    <string name="color_picker_title">Accent colour</string>
+    <string name="color_select">Select</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_source">Source code</string>
+    <string name="about_report_issue">Report an issue</string>
+    <string name="about_license">Licence</string>
+    <string name="about_license_summary" translatable="false">MIT © 2026 HatsyRei</string>
+</resources>

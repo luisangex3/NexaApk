@@ -1,0 +1,81 @@
+<resources>
+    <string name="chat_conversations">Conversations</string>
+    <string name="chat_rename_title">Rename conversation</string>
+    <string name="chat_system_prompt">System prompt</string>
+    <string name="chat_system_prompt_description">Applies to this conversation, including messages already sent.</string>
+    <string name="chat_delete_message_title">Delete message</string>
+    <string name="chat_delete_message_confirm">Delete this message and everything below it? This can\'t be undone.</string>
+    <string name="chat_delete_conversation_title">Delete conversation</string>
+    <string name="chat_delete_conversation_confirm">Delete this conversation permanently? This can\'t be undone.</string>
+
+    <string name="chat_message_placeholder">Message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_retrying">Retrying (%1$d/%2$d)…</string>
+    <string name="chat_add_attachment">Add attachment</string>
+    <string name="chat_attach_image">Image</string>
+    <string name="chat_attach_audio">Audio</string>
+    <string name="chat_attach_text_file">Text file</string>
+    <string name="chat_link_file">Link file</string>
+    <string name="chat_new_file">New file</string>
+    <string name="chat_prefill">Prefill reply</string>
+    <string name="chat_prefill_description">The reply starts with this text and the model continues it. Endpoints without prefill support may ignore it or reject the request.</string>
+    <string name="chat_prefill_name">Reply prefill</string>
+    <string name="chat_compact">Compact</string>
+    <string name="chat_write_compaction">Write compaction</string>
+    <string name="chat_compaction">Compaction</string>
+    <string name="chat_compaction_auto">Auto</string>
+    <string name="chat_compaction_manual">Manual</string>
+    <string name="chat_compaction_description">Only the system prompt, this card and the messages after it are sent to the model.</string>
+    <string name="chat_thinking_default">Default (%1$s)</string>
+    <string name="context_warning_near">Context nearly full: %1$s / %2$s tokens</string>
+    <string name="context_warning_full">Context full: %1$s / %2$s tokens</string>
+    <string name="chat_remove_item">Remove %1$s</string>
+    <string name="chat_jump_to_latest">Jump to latest message</string>
+
+    <string name="chat_system">System</string>
+    <string name="chat_edit_system_prompt">Edit system prompt</string>
+    <string name="chat_regenerate">Regenerate</string>
+    <string name="chat_revise">Revise</string>
+    <string name="chat_modify">Modify</string>
+    <string name="chat_previous_branch">Previous branch</string>
+    <string name="chat_next_branch">Next branch</string>
+    <string name="chat_show_reasoning">Show reasoning</string>
+    <string name="chat_hide_reasoning">Hide reasoning</string>
+    <plurals name="chat_footnote_tokens">
+        <item quantity="one">%1$s token</item>
+        <item quantity="other">%1$s tokens</item>
+    </plurals>
+    <string name="chat_footnote_stopped">stopped</string>
+
+    <!-- Foreground service notification while a reply streams -->
+    <string name="generation_channel">Reply generation</string>
+    <string name="generation_notification">Generating a reply…</string>
+
+    <string name="chat_select_model">select a model</string>
+    <string name="chat_no_matching_models">No matching models</string>
+    <string name="chat_search_models">Search models</string>
+    <string name="code_copy">Copy code</string>
+    <string name="code_copied">Code copied</string>
+
+    <!-- Saved system prompts -->
+    <string name="prompt_presets_title">Saved system prompts</string>
+    <string name="prompt_save_current">Save current system prompt</string>
+    <string name="prompt_new">New system prompt</string>
+    <string name="prompt_empty">Nothing saved yet. Saved system prompts can be applied to any chat, or set as the default for new chats.</string>
+    <string name="prompt_save_title">Save system prompt</string>
+    <string name="prompt_edit_title">Edit system prompt</string>
+    <string name="prompt_text_label">Prompt</string>
+    <string name="prompt_delete_message">\"%1$s\" will be removed. Chats already using it keep their prompt.</string>
+    <string name="prompt_replace_title">Replace system prompt</string>
+    <string name="prompt_replace_message">This chat\'s current system prompt isn\'t saved and will be lost. To keep it, cancel and save it first.</string>
+    <string name="prompt_replace_confirm">Replace</string>
+
+    <!-- Sheet shown when another app shares content to this one -->
+    <string name="share_title">Share to…</string>
+    <string name="share_existing">Existing…</string>
+    <string name="share_choose_model">Model</string>
+    <string name="share_models_loading">Loading models…</string>
+    <string name="share_models_unavailable">The model list isn\'t available. You can still pick a chat; the current model stays selected.</string>
+    <string name="share_no_model">None of the listed models can take this.</string>
+    <string name="share_unsupported">Files in red can\'t be attached and will be left out. Images, WAV and MP3 audio, and text files are supported.</string>
+</resources>
