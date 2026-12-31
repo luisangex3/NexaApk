@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -73,44 +74,121 @@ class ThreeWsClient {
         )
     }
 
-    suspend fun generate(prompt: String, apiKey: String, tier: String): ThreeWsModel =
+    /**
+     * Uploads one selected Android photo through three.ws' short-lived signed PUT.
+     * The public URL is temporary and is only used as a reference for the model job.
+     */
+    suspend fun uploadPhoto(bytes: ByteArray, contentType: String, apiKey: String): String =
         withContext(Dispatchers.IO) {
-            val clean = prompt.trim()
-            if (clean.length !in 3..1000) {
-                throw ThreeWsException("Describe un solo objeto con entre 3 y 1000 caracteres.")
+            val accepted = setOf("image/jpeg", "image/png", "image/webp")
+            if (contentType !in accepted) throw ThreeWsException("Usa una foto JPG, PNG o WebP.")
+            if (bytes.isEmpty() || bytes.size > MAX_PHOTO_BYTES) {
+                throw ThreeWsException("Cada foto debe pesar como máximo 8 MB.")
             }
             if (apiKey.isBlank()) throw ThreeWsException("Añade tu API Key de three.ws.")
-            if (tier !in setOf("draft", "standard")) {
-                throw ThreeWsException("Selecciona una calidad gratuita válida.")
-            }
 
-            val body = JSONObject()
-                .put("prompt", clean)
-                .put("tier", tier)
-                .put("output_format", "glb")
+            val requestBody = JSONObject()
+                .put("content_type", contentType)
+                .put("size_bytes", bytes.size)
                 .toString()
                 .toRequestBody(JSON_MEDIA_TYPE)
-            val request = Request.Builder()
-                .url("$BASE_URL/api/forge")
+            val signRequest = Request.Builder()
+                .url("$BASE_URL/api/forge-upload")
                 .header("Authorization", "Bearer ${apiKey.trim()}")
-                .post(body)
+                .post(requestBody)
                 .build()
-
-            val initial = executeJson(request)
-            when (initial.optString("status").lowercase()) {
-                "done" -> modelFrom(initial, clean)
-                "queued", "running", "pending" -> {
-                    val jobId = initial.optString("job_id").ifBlank { initial.optString("job") }
-                    if (jobId.isBlank()) throw ThreeWsException("three.ws no devolvió el identificador del trabajo.")
-                    poll(jobId, clean, initial)
-                }
-                "failed", "error" -> throw ThreeWsException(errorMessage(initial, "La generación 3D falló."))
-                else -> {
-                    if (initial.has("glb_url") || initial.has("glbUrl")) modelFrom(initial, clean)
-                    else throw ThreeWsException("Respuesta de three.ws no reconocida.")
+            val signed = executeJson(signRequest).optJSONObject("data")
+                ?: executeJsonFallback(signRequest)
+            val uploadUrl = signed.optString("upload_url").ifBlank { signed.optString("uploadUrl") }
+            val publicUrl = signed.optString("public_url").ifBlank { signed.optString("publicUrl") }
+            checkedHttpsUrl(uploadUrl)
+            checkedHttpsUrl(publicUrl)
+            val putRequest = Request.Builder()
+                .url(uploadUrl)
+                .put(bytes.toRequestBody(contentType.toMediaType()))
+                .header("Content-Type", contentType)
+                .build()
+            Http.client.newCall(putRequest).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw ThreeWsException("No se pudo subir la foto (HTTP ${response.code}).", response.code)
                 }
             }
+            publicUrl
         }
+
+    private fun executeJsonFallback(request: Request): JSONObject {
+        return Http.client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful) {
+                throw ThreeWsException(errorMessage(json, "Error HTTP ${response.code} al solicitar la subida."), response.code)
+            }
+            json
+        }
+    }
+
+    suspend fun generate(
+        prompt: String,
+        apiKey: String,
+        tier: String,
+        imageUrls: List<String> = emptyList(),
+        photoSubject: String? = null,
+        rigOnGenerate: Boolean = false,
+    ): ThreeWsModel = withContext(Dispatchers.IO) {
+        val clean = prompt.trim()
+        if (imageUrls.isEmpty() && clean.length !in 3..1000) {
+            throw ThreeWsException("Describe un solo objeto con entre 3 y 1000 caracteres.")
+        }
+        if (imageUrls.isNotEmpty() && imageUrls.size !in 1..6) {
+            throw ThreeWsException("Selecciona entre 1 y 6 fotos del mismo objeto.")
+        }
+        if (apiKey.isBlank()) throw ThreeWsException("Añade tu API Key de three.ws.")
+        if (tier !in setOf("draft", "standard")) {
+            throw ThreeWsException("Selecciona una calidad gratuita válida.")
+        }
+        if (imageUrls.isNotEmpty() && photoSubject !in PHOTO_SUBJECTS) {
+            throw ThreeWsException("Selecciona qué muestran las fotos.")
+        }
+        val body = JSONObject()
+            .put("tier", tier)
+            .put("output_format", "glb")
+        if (imageUrls.isEmpty()) {
+            body.put("prompt", clean)
+        } else {
+            body.put("image_urls", JSONArray(imageUrls))
+            body.put("photo_subject", photoSubject)
+            if (clean.isNotBlank()) body.put("prompt", clean)
+            // AniGen is an explicit, single-photo rig-on-generation lane. It may
+            // be unavailable on a deployment, so it is opt-in rather than default.
+            if (rigOnGenerate) {
+                if (imageUrls.size != 1 || photoSubject != "character_design") {
+                    throw ThreeWsException("El rig automático necesita una sola foto de diseño de personaje.")
+                }
+                body.put("backend", "anigen")
+            }
+        }
+        val request = Request.Builder()
+            .url("$BASE_URL/api/forge")
+            .header("Authorization", "Bearer ${apiKey.trim()}")
+            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        val initial = executeJson(request)
+        when (initial.optString("status").lowercase()) {
+            "done" -> modelFrom(initial, clean.ifBlank { "Modelo creado desde fotos" })
+            "queued", "running", "pending" -> {
+                val jobId = initial.optString("job_id").ifBlank { initial.optString("job") }
+                if (jobId.isBlank()) throw ThreeWsException("three.ws no devolvió el identificador del trabajo.")
+                poll(jobId, clean.ifBlank { "Modelo creado desde fotos" }, initial)
+            }
+            "failed", "error" -> throw ThreeWsException(errorMessage(initial, "La generación 3D falló."))
+            else -> {
+                if (initial.has("glb_url") || initial.has("glbUrl")) {
+                    modelFrom(initial, clean.ifBlank { "Modelo creado desde fotos" })
+                } else throw ThreeWsException("Respuesta de three.ws no reconocida.")
+            }
+        }
+    }
 
     private suspend fun poll(jobId: String, prompt: String, initial: JSONObject): ThreeWsModel {
         val url = "$BASE_URL/api/forge?job=${URLEncoder.encode(jobId, Charsets.UTF_8.name())}"
@@ -236,6 +314,8 @@ class ThreeWsClient {
     companion object {
         const val BASE_URL = "https://three.ws"
         private const val MAX_POLLS = 180
+        private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
+        private val PHOTO_SUBJECTS = setOf("product", "object", "artwork", "character_design", "place_or_scene")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
