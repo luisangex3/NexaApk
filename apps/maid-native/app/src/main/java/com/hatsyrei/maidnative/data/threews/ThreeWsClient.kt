@@ -134,7 +134,7 @@ class ThreeWsClient {
                 .build()
             Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    throw ThreeWsException("No se pudo subir la foto (HTTP \${response.code}).", response.code)
+                    throw ThreeWsException("No se pudo subir la foto (HTTP ${response.code}).", response.code)
                 }
             }
             publicUrl
@@ -534,11 +534,11 @@ class ThreeWsClient {
             ?: throw ThreeWsException(errorMessage(json, "three.ws terminó el trabajo pero no devolvió el enlace GLB."))
         val uri = checkedHttpsUri(source)
         val preview = if (uri.host == "three.ws" && uri.rawPath.orEmpty().startsWith("/forge/")) {
-            "$BASE_URL/cdn\${uri.rawPath}"
+            "$BASE_URL/cdn${uri.rawPath}"
         } else source
         val viewer = findString(json, "viewer_url", "viewerUrl")
             ?.takeIf { it.startsWith("https://") }
-            ?: "$BASE_URL/viewer?src=\${URLEncoder.encode(preview, Charsets.UTF_8.name())}"
+            ?: "$BASE_URL/viewer?src=${URLEncoder.encode(preview, Charsets.UTF_8.name())}"
         val ar = findString(json, "ar_url", "arUrl")?.takeIf { it.startsWith("https://") }
         val creation = findString(json, "creation_id", "creationId", "id")
         val quality = findString(json, "quality", "tier") ?: "standard"
