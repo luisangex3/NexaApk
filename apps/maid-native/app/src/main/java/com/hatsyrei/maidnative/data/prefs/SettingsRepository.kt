@@ -63,8 +63,9 @@ class SettingsRepository(private val context: Context) {
          */
         val allowCleartext: Boolean = false,
         /**
-         * How chat requests the endpoint failed before accepting are sent again.
-         * Off by default so a misconfigured endpoint says so at once.
+         * Automatic recovery for temporary connection/server failures. Retries
+         * stop as soon as the endpoint accepts a streamed reply, preventing
+         * duplicate generations when a connection drops mid-answer.
          */
         val retry: Retry.Policy = Retry.Policy(),
         val model: String = "",
