@@ -1,0 +1,21 @@
+<resources>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_rename">Renombrar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_dismiss">Descartar</string>
+    <string name="action_copy">Copiar</string>
+    <string name="action_back">Volver</string>
+    <string name="action_remove">Quitar</string>
+    <string name="action_change">Cambiar</string>
+    <string name="action_allow">Permitir</string>
+    <string name="action_deny">Denegar</string>
+    <string name="action_import">Importar</string>
+    <string name="action_export">Exportar</string>
+    <string name="settings">Ajustes</string>
+    <string name="language_title">Idioma</string>
+    <string name="language_app_language">Idioma de la aplicación</string>
+    <string name="language_system">Predeterminado del sistema</string>
+</resources>
