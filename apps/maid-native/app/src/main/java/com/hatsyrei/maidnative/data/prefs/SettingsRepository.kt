@@ -180,7 +180,7 @@ class SettingsRepository(private val context: Context) {
                 .orEmpty(),
             allowCleartext = prefs[KEY_ALLOW_CLEARTEXT] ?: false,
             retry = Retry.Policy(
-                retries = prefs[KEY_RETRIES] ?: 0,
+                retries = prefs[KEY_RETRIES] ?: Retry.DEFAULT_RETRIES,
                 firstWaitMs = prefs[KEY_RETRY_FIRST_WAIT],
                 maxWaitMs = prefs[KEY_RETRY_MAX_WAIT],
                 fixed = prefs[KEY_RETRY_FIXED] ?: false,
